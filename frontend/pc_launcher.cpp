@@ -1958,9 +1958,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     F.popup = 0;
 #ifdef _WIN32
                     Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
 #endif
 #ifdef __ANDROID__
                     Launcher::PopupGl() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && JavaBool("threeDsCanForceOpenGl");
@@ -2019,7 +2019,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     return;
                 }
                 // (Put On This PC: the native Windows program built from the player's ROM, the same dialog; PC_NATIVE)
-                if (item == 9 && valid && Launcher::NativeDsBuildable(games[selected]))
+                // (English Emerald too: its native program, widescreen and Emerald 3DS's 3D world)
+                if (item == 9 && valid && (Launcher::NativeDsBuildable(games[selected]) || Launcher::NativeGbaBuildable(games[selected])))
                 {
                     N3ds::SetupOpenAndGo(fo.dir, games[selected], 6);
                     F.dialog = 21; F.drow = 0;
@@ -2118,9 +2119,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 F.popup = 0; // (A on a game: its menu, Play first)
 #ifdef _WIN32
                 Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
-                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+                    Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
 #endif
 #ifdef __ANDROID__
                 Launcher::PopupGl() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && JavaBool("threeDsCanForceOpenGl");
@@ -3924,10 +3925,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (selected < (int)games.size()) // (its rows first, as Game Options sets them: ITEM_ROWS)
             {
                 Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack;
-                Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+                Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
             }
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
-            if (selected < (int)games.size()) Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]);
+            if (selected < (int)games.size()) Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativePc() = Launcher::NativeGbaBuildable(games[selected]);
 #endif
             Launcher::Focus().popup = atoi(testItem); testItem = nullptr; choose();
         }
@@ -5272,8 +5273,9 @@ bool Start(int& argc, char**& argv)
 #endif
 #if defined(SSR_N3DS_PC) && (defined(_WIN32) || defined(FULLDEX_NATIVE_PC_LINUX))
         // A DS game with its native program on this PC (Put On This PC): that program plays it, then the list again.
-        // (A ROM it was not made from, or one it can't start, plays here as before.)
-        if (games[chosen].platform == Launcher::DS)
+        // (A ROM it was not made from, or one it can't start, plays here as before.) English Emerald the same way,
+        // on its GBA save.
+        if (games[chosen].platform == Launcher::DS || Launcher::NativeGbaBuildable(games[chosen]))
         {
             const std::string exe = N3ds::NativePcProgram(fo.dir, games[chosen]);
             if (!exe.empty())
@@ -5286,7 +5288,9 @@ bool Start(int& argc, char**& argv)
                 }
                 DiscordPresence::Playing(Launcher::TitleCase(games[chosen].name));
                 const auto start = std::chrono::steady_clock::now();
-                if (N3ds::NativePcPlay(exe, games[chosen], fo.saves + "/" + games[chosen].saveName, N3ds::MenuLanguage(), Launcher::TitleCase(games[chosen].name)))
+                const std::string save = games[chosen].platform == Launcher::GBA && !games[chosen].folder.empty()
+                                       ? games[chosen].folder + "/" + games[chosen].saveName : fo.saves + "/" + games[chosen].saveName;
+                if (N3ds::NativePcPlay(exe, games[chosen], save, N3ds::MenuLanguage(), Launcher::TitleCase(games[chosen].name)))
                 {
                     PlayTime::Add(fo.settings, (long long)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count(), rom);
                     DiscordPresence::InLauncher();

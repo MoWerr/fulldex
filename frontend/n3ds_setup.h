@@ -41,8 +41,10 @@ inline std::string NativeFolder(const std::string& code)
 {
     // (one program per game, whatever the ROM's language: it reads its files from the ROM)
     const std::string c = code.substr(0, 3);
-    return c == "IPK" ? "fulldex-native-heartgold" : c == "IPG" ? "fulldex-native-soulsilver" : c == "CPU" ? "fulldex-native-platinum" : c == "IRA" ? "fulldex-native-white" : "fulldex-native-black";
+    return c == "BPE" ? "fulldex-native-emerald" : c == "IPK" ? "fulldex-native-heartgold" : c == "IPG" ? "fulldex-native-soulsilver" : c == "CPU" ? "fulldex-native-platinum" : c == "IRA" ? "fulldex-native-white" : "fulldex-native-black";
 }
+// (English Emerald (BPEE): pokeemerald-multiplatform with Emerald 3DS 0.4.0's 3D world, from the Emerald kit)
+inline bool NativeIsEmerald(const std::string& code) { return !code.compare(0, 3, "BPE"); }
 // (HeartGold / SoulSilver: the decompiled game (Pokemon-PC's pokeheartgold-pc, downloaded at its pin) on libntr,
 // built by hgss\hgss_build.py; Black and White: eidos on aletheia, by eidos\fulldex\native_build.py)
 inline bool NativeIsHgss(const std::string& code) { return !code.compare(0, 3, "IPK") || !code.compare(0, 3, "IPG"); }
@@ -144,6 +146,20 @@ inline const char* kNativeHgssPcBat =
     "echo step: copy\r\n"
     "rem (the laid-out game and its objects go; the downloaded source archive stays for next time)\r\n"
     "for %%d in (tree pokeheartgold-pc obj_win_heartgold obj_win_soulsilver out-win) do if exist \"%FD_WORK%\\%%d\" rmdir /s /q \"%FD_WORK%\\%%d\"\r\n"
+    "echo done\r\n";
+
+// Emerald's (kind 6): the Emerald kit's build script, run by the Python of Emerald 3DS 0.4.0's builder in the kit.
+inline const char* kNativeEmeraldPcBat =
+    "@echo off\r\n"
+    "rem Written by FullDex (Put On This PC): native Pokemon Emerald (widescreen and 3D), from the player's ROM.\r\n"
+    "setlocal\r\n"
+    "cd /d \"%FD_EKIT%\" || (echo error: tools & exit /b 1)\r\n"
+    "if not exist \"emerald3ds\\emerald3ds-builder-cli.exe\" (echo error: tools & exit /b 1)\r\n"
+    "if not exist \"%FD_OUT%\" mkdir \"%FD_OUT%\"\r\n"
+    "if exist \"%FD_OUT%\\%FD_NAME%.exe\" del /q \"%FD_OUT%\\%FD_NAME%.exe\"\r\n"
+    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --name \"%FD_NAME%\"\r\n"
+    "if errorlevel 1 exit /b 1\r\n"
+    "if not exist \"%FD_OUT%\\%FD_NAME%.exe\" (echo error: build & exit /b 1)\r\n"
     "echo done\r\n";
 
 inline const char* kNativeBlackPcBat =
@@ -710,6 +726,52 @@ inline bool NativeGetWinKit(const std::string& appDir, std::string& why)
     if (!NativeHaveWinKit(appDir)) { why = "The tools download was not complete. Try again."; return false; }
     return true;
 }
+// The Emerald kit (Put On This PC, English Emerald): downloaded once, again when FullDex names a newer one;
+// FULLDEX_EMERALD_KIT names a folder to use instead (the zip unpacked by hand).
+inline const char* kNativeEmeraldKitUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-emerald-2.0/FullDex-Emerald-Kit-2.0.zip";
+inline std::string NativeEmeraldKitDir(const std::string& appDir)
+{
+    if (const char* t = getenv("FULLDEX_EMERALD_KIT")) if (*t) return t;
+    return appDir + "/ds/builder/emerald-kit";
+}
+inline bool NativeHaveEmeraldKit(const std::string& appDir)
+{
+    std::error_code ec;
+    const std::string t = NativeEmeraldKitDir(appDir);
+    for (const char* f : { "/emerald_build.py", "/emerald-win.fdr", "/emerald3ds/emerald3ds-builder-cli.exe" })
+        if (!std::filesystem::is_regular_file(W(t + f), ec)) return false;
+    if (const char* e = getenv("FULLDEX_EMERALD_KIT")) if (*e) return true;
+    std::ifstream f(std::filesystem::path(W(t + "/fulldex-kit.txt")));
+    std::string got;
+    std::getline(f, got);
+    return got == kNativeEmeraldKitUrl;
+}
+inline bool NativeGetEmeraldKit(const std::string& appDir, std::string& why)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const std::string base = appDir + "/ds/builder", zip = base + "/emerald-kit-download.zip", unz = base + "/unzipped-emerald";
+    fs::create_directories(W(base), ec);
+    fs::remove_all(W(unz), ec);
+    auto log = [](const std::string& l) { fprintf(stderr, "[ds setup] %s\n", l.c_str()); };
+    int code = SetupRun(L"curl.exe -L --fail --silent --show-error -o \"" + W(zip) + L"\" \"" + W(kNativeEmeraldKitUrl) + L"\"", base, log);
+    if (code != 0) { why = "Couldn't download the tools. Check the internet connection and try again."; return false; }
+    fs::create_directories(W(unz), ec);
+    code = SetupRun(L"tar.exe -xf \"" + W(zip) + L"\" -C \"" + W(unz) + L"\"", base, log);
+    fs::remove(W(zip), ec);
+    if (code != 0) { why = "Couldn't unpack the tools."; return false; }
+    // (the kit is the folder holding emerald_build.py, wherever the zip put it)
+    fs::path found;
+    for (fs::recursive_directory_iterator it(W(unz), ec), end; !ec && it != end; it.increment(ec))
+        if (it->path().filename() == "emerald_build.py") { found = it->path().parent_path(); break; }
+    if (found.empty()) { why = "The tools download was not complete. Try again."; return false; }
+    fs::remove_all(W(base + "/emerald-kit"), ec);
+    fs::rename(found, W(base + "/emerald-kit"), ec);
+    if (ec) { why = "Couldn't put the tools in place."; return false; }
+    fs::remove_all(W(unz), ec);
+    { std::ofstream f(std::filesystem::path(W(base + "/emerald-kit/fulldex-kit.txt"))); f << kNativeEmeraldKitUrl << "\n"; }
+    return NativeHaveEmeraldKit(appDir);
+}
 // (Put On This PC: where each program goes, in a folder of its own)
 inline std::string NativePcDir(const std::string& appDir, const std::string& code) { return appDir + "/ds/native/" + NativeFolder(code); }
 
@@ -773,7 +835,8 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         j.told = false;
         j.packPictures = 0;
         for (auto& p : j.packs) p->added = false;
-        j.needTools = j.kind == 6 ? !NativeHaveTools(j.appDir) || !NativeHaveWinKit(j.appDir)
+        j.needTools = j.kind == 6 && NativeIsEmerald(j.code) ? !NativeHaveEmeraldKit(j.appDir)
+                    : j.kind == 6 ? !NativeHaveTools(j.appDir) || !NativeHaveWinKit(j.appDir)
                     : !SetupHaveTools(j.appDir) || (j.kind == 4 && !NativeHaveTools(j.appDir));
         j.out = j.kind == 6 ? NativePcDir(j.appDir, j.code)
               : j.kind == 4 ? (toFolder ? j.appDir + "/ds/for-switch/" + NativeFolder(j.code) : drive + "/switch/" + NativeFolder(j.code))
@@ -805,9 +868,11 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         namespace fs = std::filesystem;
         std::error_code ec;
         std::string why;
-        if (needTools && kind != 5 && !SetupHaveTools(appDir) && !SetupGetTools(appDir, why)) fail(why);
-        if (needTools && (kind == 4 || kind == 6) && j.error.empty() && !NativeHaveTools(appDir) && !NativeGetTools(appDir, why)) fail(why);
-        if (needTools && kind == 6 && j.error.empty() && !NativeHaveWinKit(appDir) && !NativeGetWinKit(appDir, why)) fail(why);
+        const bool emerald = kind == 6 && NativeIsEmerald(code);   // (its own kit, nothing of the DS builders)
+        if (needTools && emerald && !NativeHaveEmeraldKit(appDir) && !NativeGetEmeraldKit(appDir, why)) fail(why);
+        if (needTools && !emerald && kind != 5 && !SetupHaveTools(appDir) && !SetupGetTools(appDir, why)) fail(why);
+        if (needTools && !emerald && (kind == 4 || kind == 6) && j.error.empty() && !NativeHaveTools(appDir) && !NativeGetTools(appDir, why)) fail(why);
+        if (needTools && !emerald && kind == 6 && j.error.empty() && !NativeHaveWinKit(appDir) && !NativeGetWinKit(appDir, why)) fail(why);
         const std::string tools = SetupToolsDir(appDir);
         if (j.error.empty())
         {
@@ -831,7 +896,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             }
             // (kind 4: the build's own room here: about 4 GB the first time, its downloads kept for the next)
             ULARGE_INTEGER here {};
-            if ((kind == 4 || kind == 6) && j.error.empty() && GetDiskFreeSpaceExW(W(appDir).c_str(), &here, nullptr, nullptr))
+            if ((kind == 4 || kind == 6) && !emerald && j.error.empty() && GetDiskFreeSpaceExW(W(appDir).c_str(), &here, nullptr, nullptr))
             {
                 // (HeartGold / SoulSilver: the source archive, the laid-out game and its objects, about 1 GB)
                 const bool hgss = NativeIsHgss(code) || NativeIsPlat(code);   // (Platinum: about the same)
@@ -849,11 +914,12 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         {
             const std::string bat = kind == 6 ? appDir + "/ds/builder/pc.bat" : kind == 4 ? appDir + "/ds/builder/switch.bat" : appDir + "/3ds/builder/" + (kind == 1 ? "switch.bat" : kind == 3 ? "ios.bat" : "android.bat");
             fs::create_directories(W(appDir + (kind == 4 || kind == 6 ? "/ds/builder" : "/3ds/builder")), ec);
-            if (FILE* f = _wfopen(W(bat).c_str(), L"wb")) { fputs(kind == 6 ? (NativeIsHgss(code) ? kNativeHgssPcBat : NativeIsPlat(code) ? kNativePlatPcBat : kNativeBlackPcBat) : kind == 4 ? (NativeIsHgss(code) ? kNativeHgssSwitchBat : NativeIsPlat(code) ? kNativePlatSwitchBat : kNativeSwitchBat) : kind == 1 ? kSwitchBat : kind == 3 ? kIosBat : kAndroidBat, f); fclose(f); }
+            if (FILE* f = _wfopen(W(bat).c_str(), L"wb")) { fputs(kind == 6 ? (emerald ? kNativeEmeraldPcBat : NativeIsHgss(code) ? kNativeHgssPcBat : NativeIsPlat(code) ? kNativePlatPcBat : kNativeBlackPcBat) : kind == 4 ? (NativeIsHgss(code) ? kNativeHgssSwitchBat : NativeIsPlat(code) ? kNativePlatSwitchBat : kNativeSwitchBat) : kind == 1 ? kSwitchBat : kind == 3 ? kIosBat : kAndroidBat, f); fclose(f); }
             if (kind == 4 || kind == 6)
             {
                 SetEnvironmentVariableW(L"FD_NTOOLS", W(Slashes(NativeToolsDir(appDir))).c_str());
                 SetEnvironmentVariableW(L"FD_WORK", W(Slashes(NativeWorkDir(appDir, code))).c_str());
+                SetEnvironmentVariableW(L"FD_EKIT", W(Slashes(NativeEmeraldKitDir(appDir))).c_str());
             }
             if (kind == 3)
             {
@@ -980,8 +1046,36 @@ inline uint64_t NativePcFingerprint(const std::string& rom)
     fclose(f);
     return ok ? h : 0;
 }
+// (English Emerald: FNV-1a over the whole ROM, which its build wrote to roms.txt beside the program)
+inline uint64_t NativeGbaFingerprint(const std::string& rom)
+{
+    FILE* f = _wfopen(W(rom).c_str(), L"rb");
+    if (!f) return 0;
+    uint64_t h = 0xcbf29ce484222325ull;
+    unsigned char buf[65536];
+    for (size_t got; (got = fread(buf, 1, sizeof buf, f)) > 0;)
+        for (size_t i = 0; i < got; i++) { h ^= buf[i]; h *= 0x100000001b3ull; }
+    fclose(f);
+    return h;
+}
 inline std::string NativePcProgram(const std::string& appDir, const Launcher::Game& g)
 {
+    if (Launcher::NativeGbaBuildable(g))
+    {
+        const std::string dir = NativePcDir(appDir, g.code), exe = dir + "/" + NativeFolder(g.code) + ".exe";
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(W(exe), ec)) return "";
+        const uint64_t fp = NativeGbaFingerprint(g.rom);
+        if (FILE* rf = _wfopen(W(dir + "/roms.txt").c_str(), L"r"))
+        {
+            char line[128], cc[16];
+            unsigned long long v = 0;
+            while (fgets(line, sizeof line, rf))
+                if (sscanf(line, "%15s %llx", cc, &v) == 2 && v == fp) { fclose(rf); return exe; }
+            fclose(rf);
+        }
+        return "";
+    }
     if (!Launcher::NativeDsBuildable(g)) return "";
     const std::string dir = NativePcDir(appDir, g.code), name = NativeFolder(g.code), exe = dir + "/" + name + ".exe";
     std::error_code ec;
@@ -1296,7 +1390,8 @@ inline void SetupFill(Launcher::GlassFocus& F)
         double est[5] = { j.needTools ? 1.0 : 0.0, 3.5, sw ? 1.5 : 0.0, sw && !j.toFolder ? 1.5 : ios ? 0.5 : 0.3,
                           ios ? 0.0 : packMb / (sw && !j.toFolder ? 40.0 : 150.0) / 60.0 };
         if (nat) { est[0] = j.needTools ? 2.0 : 0.0; est[1] = j.needTools ? 7.0 : 5.0; est[2] = 2.5; est[3] = 0.2; }
-        if (pc) { est[0] = j.needTools ? 4.0 : 0.0; est[3] = 0.1; } // (the first time: the Windows kit as well, about 140 MB)
+        if (pc) { est[0] = j.needTools ? 4.0 : 0.0; est[3] = 0.1; }
+        if (pc && NativeIsEmerald(j.code)) { est[0] = j.needTools ? 1.0 : 0.0; est[1] = 0.3; est[2] = 3.0; } // (the kit: about 25 MB) // (the first time: the Windows kit as well, about 140 MB)
         if (nat && (NativeIsHgss(j.code) || NativeIsPlat(j.code))) { est[1] = 2.5; est[2] = 0.3; } // (HeartGold / SoulSilver: one compile of the game's C, then the link) // (the first build downloads its compilers too)
         double total = 0, doneMin = 0;
         for (int s = 0; s < 5; s++) total += est[s];

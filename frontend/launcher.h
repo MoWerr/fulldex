@@ -349,12 +349,16 @@ inline bool& PopupNativeDs() { static bool b = false; return b; }
 // (HeartGold, SoulSilver and Platinum: the US code with the ROM's own files, so English, French, German, Italian
 // and Spanish; Black: eidos plays its French, German, Italian and Spanish cartridges laid out as English Black's)
 inline bool NativeDsDecompCode(const std::string& c) { return c.size() == 4 && (!c.compare(0, 3, "IPK") || !c.compare(0, 3, "IPG") || !c.compare(0, 3, "CPU")) && strchr("EFDIS", c[3]); }
+// (and English Emerald: its native PC program, from pokeemerald-multiplatform with Emerald 3DS 0.4.0's 3D world,
+// built on this PC from the player's ROM: Put On This PC only, n3ds_setup.h kind 6; Windows)
+inline bool NativeGbaBuildable(const Game& g) { return g.platform == GBA && g.code == "BPEE" && !g.comingSoon && !g.hack; }
+inline bool& PopupNativePc() { static bool b = false; return b; }
 inline bool NativeDsBuildable(const Game& g) { return g.platform == DS && ((g.code.size() == 4 && (!g.code.compare(0, 3, "IRB") || !g.code.compare(0, 3, "IRA")) && strchr("OFDIS", g.code[3])) || NativeDsDecompCode(g.code)) && !g.comingSoon && !g.hack; }
 // (and Put On This PC after it, item 9 for these games: the native Windows program, built on this PC; PC_NATIVE)
 #ifdef FULLDEX_NATIVE_PC_LINUX
 inline int PopupExtra() { return PopupNativeDs() ? 1 : 0; } // (Linux: Put On This PC)
 #else
-inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? 2 : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
+inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? 2 : PopupNativePc() ? 1 : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
 #endif
 // (Android: a 3DS game's menu has Launch With OpenGL under Play, item 12, when the kit can start one
 // launch with OpenGL (GameActivity.threeDsCanForceOpenGl, #323); set as the menu opens. Popup3ds and
@@ -373,7 +377,7 @@ inline int PopupItem(int row)
 inline std::string PopupLabel(const Game& g, int i)
 {
     if (i == 8) return "Put On My Switch";
-    if (i == 9) return g.platform == DS ? "Put On This PC" : "Put On My Phone";
+    if (i == 9) return g.platform == DS || g.platform == GBA ? "Put On This PC" : "Put On My Phone";
     if (i == 10) return "Put On My iPhone";
     if (i == 11) return "HD Texture Pack"; // (Windows, a 3DS game: its HD texture pack for playing here, n3ds_setup.h kind 5)
     if (i == 12) return "Launch With OpenGL"; // (Android, a 3DS game: this launch with OpenGL ES, #323)
@@ -8895,6 +8899,7 @@ inline void DrawGlass(Canvas& c, const std::vector<Game>& games, const View& v, 
             // (Not for a ROM hack: the Switch and phone programs play only the games' own title ids.)
             Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
             PopupNativeDs() = NativeDsBuildable(g);
+            PopupNativePc() = NativeGbaBuildable(g);
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
             PopupNativeDs() = NativeDsBuildable(g);
 #endif
