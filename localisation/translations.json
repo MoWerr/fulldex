@@ -1888,7 +1888,19 @@
       "Gentle": "Amable",
       "Sassy": "Grosera",
       "Careful": "Cauta",
-      "Quirky": "Rara"
+      "Quirky": "Rara",
+      "BATTLE SPEED": "VELOCIDAD DE COMBATE",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "LA VELOCIDAD DE LOS COMBATES. LA MÚSICA MANTIENE SU VELOCIDAD Y EL AVANCE RÁPIDO SIGUE YENDO MÁS RÁPIDO.",
+      "1X": "1X",
+      "RANDOMISE WILD POKEMON": "ALEATORIZAR POKÉMON SALVAJES",
+      "RANDOMISE STARTERS": "ALEATORIZAR INICIALES",
+      "RANDOMISE TRAINERS": "ALEATORIZAR ENTRENADORES",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "SÍ: CADA POKÉMON SALVAJE SE CAMBIA POR OTRO, SIEMPRE IGUAL EN ESTA PARTIDA. LOS DATOS DEL JUEGO NO CAMBIAN: DESACTÍVALO PARA VOLVER.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "SÍ: LOS TRES INICIALES DE LA MOCHILA DEL PROFESOR ABEDUL SE CAMBIAN POR OTROS. ELÍGELO ANTES DE ESCOGER UNO.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "SÍ: LOS POKÉMON DE CADA ENTRENADOR SE CAMBIAN POR OTROS, SIEMPRE IGUAL EN ESTA PARTIDA.",
+      "A record of a Nuzlocke run": "Un registro de un desafío Nuzlocke",
+      "RUN RESET": "DESAFÍO REINICIADO",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatorio: estos son los Pokémon originales del juego, no los que encontrarás."
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3778,7 +3790,19 @@
       "Gentle": "Gentile",
       "Sassy": "Vivace",
       "Careful": "Cauta",
-      "Quirky": "Furba"
+      "Quirky": "Furba",
+      "BATTLE SPEED": "VELOCITÀ LOTTA",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "LA VELOCITÀ DELLE LOTTE. LA MUSICA MANTIENE LA SUA VELOCITÀ E L'AVANZAMENTO RAPIDO VA ANCORA PIÙ VELOCE.",
+      "1X": "1X",
+      "RANDOMISE WILD POKEMON": "POKÉMON SELVATICI CASUALI",
+      "RANDOMISE STARTERS": "STARTER CASUALI",
+      "RANDOMISE TRAINERS": "ALLENATORI CASUALI",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "SÌ: OGNI POKÉMON SELVATICO È SOSTITUITO DA UN ALTRO, SEMPRE ALLO STESSO MODO PER QUESTO SALVATAGGIO. I DATI DEL GIOCO NON CAMBIANO: DISATTIVALO PER TORNARE.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "SÌ: I TRE STARTER NELLA BORSA DEL PROFESSOR BIRCH SONO SOSTITUITI DA ALTRI. SCEGLILO PRIMA DI PRENDERNE UNO.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "SÌ: I POKÉMON DI OGNI ALLENATORE SONO SOSTITUITI DA ALTRI, SEMPRE ALLO STESSO MODO PER QUESTO SALVATAGGIO.",
+      "A record of a Nuzlocke run": "Un registro di una sfida Nuzlocke",
+      "RUN RESET": "SFIDA AZZERATA",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Casuale: questi sono i Pokémon originali del gioco, non quelli che incontri."
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5668,7 +5692,19 @@
       "Gentle": "Gentil",
       "Sassy": "Malpoli",
       "Careful": "Prudent",
-      "Quirky": "Bizarre"
+      "Quirky": "Bizarre",
+      "BATTLE SPEED": "VITESSE DES COMBATS",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "LA VITESSE DES COMBATS. LA MUSIQUE GARDE SA PROPRE VITESSE, ET L'AVANCE RAPIDE VA ENCORE PLUS VITE.",
+      "1X": "1X",
+      "RANDOMISE WILD POKEMON": "POKÉMON SAUVAGES ALÉATOIRES",
+      "RANDOMISE STARTERS": "STARTERS ALÉATOIRES",
+      "RANDOMISE TRAINERS": "DRESSEURS ALÉATOIRES",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "OUI : CHAQUE POKÉMON SAUVAGE EST REMPLACÉ PAR UN AUTRE, TOUJOURS DE LA MÊME FAÇON POUR CETTE SAUVEGARDE. LES DONNÉES DU JEU NE CHANGENT PAS : DÉSACTIVE POUR REVENIR.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "OUI : LES TROIS STARTERS DU SAC DU PROFESSEUR SEKO SONT REMPLACÉS PAR D'AUTRES. CHOISIS-LE AVANT D'EN PRENDRE UN.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "OUI : LES POKÉMON DE CHAQUE DRESSEUR SONT REMPLACÉS PAR D'AUTRES, TOUJOURS DE LA MÊME FAÇON POUR CETTE SAUVEGARDE.",
+      "A record of a Nuzlocke run": "Le suivi d'une partie Nuzlocke",
+      "RUN RESET": "PARTIE REMISE À ZÉRO",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aléatoire : ce sont les Pokémon d'origine du jeu, pas ceux que tu rencontres."
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7558,7 +7594,19 @@
       "Gentle": "Zart",
       "Sassy": "Forsch",
       "Careful": "Sacht",
-      "Quirky": "Kauzig"
+      "Quirky": "Kauzig",
+      "BATTLE SPEED": "KAMPFTEMPO",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "WIE SCHNELL KÄMPFE LAUFEN. DIE MUSIK BEHÄLT IHR TEMPO, UND DER SCHNELLVORLAUF IST NOCH SCHNELLER.",
+      "1X": "1X",
+      "RANDOMISE WILD POKEMON": "WILDE POKÉMON ZUFÄLLIG",
+      "RANDOMISE STARTERS": "STARTER ZUFÄLLIG",
+      "RANDOMISE TRAINERS": "TRAINER ZUFÄLLIG",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "AN: JEDES WILDE POKÉMON WIRD GEGEN EIN ANDERES GETAUSCHT, FÜR DIESEN SPIELSTAND IMMER GLEICH. DIE DATEN DES SPIELS BLEIBEN: AUS STELLT ES ZURÜCK.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "AN: DIE DREI STARTER IN PROFESSOR BIRKS TASCHE WERDEN GEGEN ANDERE GETAUSCHT. VOR DER WAHL EINSTELLEN.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "AN: DIE POKÉMON JEDES TRAINERS WERDEN GEGEN ANDERE GETAUSCHT, FÜR DIESEN SPIELSTAND IMMER GLEICH.",
+      "A record of a Nuzlocke run": "Ein Protokoll eines Nuzlocke-Laufs",
+      "RUN RESET": "LAUF ZURÜCKGESETZT",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Zufällig: Das sind die Pokémon des Spiels, nicht die, die du triffst."
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9448,7 +9496,19 @@
       "Gentle": "おとなしい",
       "Sassy": "なまいき",
       "Careful": "しんちょう",
-      "Quirky": "きまぐれ"
+      "Quirky": "きまぐれ",
+      "BATTLE SPEED": "バトルの速さ",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "バトルの進む速さ。音楽は普段の速さのままで、早送りはさらに速くなります。",
+      "1X": "1倍",
+      "RANDOMISE WILD POKEMON": "野生ポケモンをランダム化",
+      "RANDOMISE STARTERS": "最初のポケモンをランダム化",
+      "RANDOMISE TRAINERS": "トレーナーをランダム化",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "オン：野生ポケモンがそれぞれ別のポケモンになります。このセーブでは毎回同じ組み合わせです。ゲームのデータは変わらず、オフで元に戻ります。",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "オン：オダマキ博士のバッグの3匹が別のポケモンになります。選ぶ前に設定してください。",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "オン：トレーナーのポケモンが別のポケモンになります。このセーブでは毎回同じ組み合わせです。",
+      "A record of a Nuzlocke run": "ナズロックの記録",
+      "RUN RESET": "記録をリセットしました",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "ランダム：これはゲーム本来のポケモンで、実際に出会うポケモンではありません。"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11338,7 +11398,19 @@
       "Gentle": "얌전",
       "Sassy": "건방",
       "Careful": "신중",
-      "Quirky": "변덕"
+      "Quirky": "변덕",
+      "BATTLE SPEED": "배틀 속도",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "배틀이 진행되는 속도. 음악은 원래 속도를 유지하고, 빨리 감기는 여전히 더 빠릅니다.",
+      "1X": "1배",
+      "RANDOMISE WILD POKEMON": "야생 포켓몬 랜덤",
+      "RANDOMISE STARTERS": "스타팅 포켓몬 랜덤",
+      "RANDOMISE TRAINERS": "트레이너 랜덤",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "켜기: 야생 포켓몬이 각각 다른 포켓몬으로 바뀝니다. 이 세이브에서는 항상 같은 방식입니다. 게임 데이터는 바뀌지 않으며 끄면 돌아갑니다.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "켜기: 털보박사의 가방 속 세 마리가 다른 포켓몬으로 바뀝니다. 고르기 전에 설정하세요.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "켜기: 모든 트레이너의 포켓몬이 다른 포켓몬으로 바뀝니다. 이 세이브에서는 항상 같은 방식입니다.",
+      "A record of a Nuzlocke run": "너즐록 기록",
+      "RUN RESET": "기록을 초기화했습니다",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "랜덤: 게임 원래의 포켓몬이며 실제로 만나는 포켓몬이 아닙니다."
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -13228,7 +13300,19 @@
       "Gentle": "温顺",
       "Sassy": "自大",
       "Careful": "慎重",
-      "Quirky": "浮躁"
+      "Quirky": "浮躁",
+      "BATTLE SPEED": "战斗速度",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "战斗进行的速度。音乐保持原速，快进仍然更快。",
+      "1X": "1倍",
+      "RANDOMISE WILD POKEMON": "野生宝可梦随机",
+      "RANDOMISE STARTERS": "初始宝可梦随机",
+      "RANDOMISE TRAINERS": "训练家随机",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "开：每只野生宝可梦都换成另一只，此存档每次都相同。游戏数据不变：关闭即可恢复。",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "开：小田卷博士包里的三只宝可梦换成其他宝可梦。请在选择之前设置。",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "开：每位训练家的宝可梦都换成其他宝可梦，此存档每次都相同。",
+      "A record of a Nuzlocke run": "Nuzlocke 挑战记录",
+      "RUN RESET": "记录已重置",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "随机：这些是游戏原本的宝可梦，不是你会遇到的。"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -15118,7 +15202,19 @@
       "Gentle": "Gentil",
       "Sassy": "Insolente",
       "Careful": "Cuidadoso",
-      "Quirky": "Peculiar"
+      "Quirky": "Peculiar",
+      "BATTLE SPEED": "VELOCIDADE DE BATALHA",
+      "HOW FAST BATTLES RUN. THE MUSIC KEEPS ITS OWN SPEED, AND FAST FORWARD STILL GOES FASTER.": "A VELOCIDADE DAS BATALHAS. A MÚSICA MANTÉM SUA VELOCIDADE E O AVANÇO RÁPIDO AINDA VAI MAIS RÁPIDO.",
+      "1X": "1X",
+      "RANDOMISE WILD POKEMON": "POKÉMON SELVAGENS ALEATÓRIOS",
+      "RANDOMISE STARTERS": "INICIAIS ALEATÓRIOS",
+      "RANDOMISE TRAINERS": "TREINADORES ALEATÓRIOS",
+      "ON: EVERY WILD POKEMON IS SWAPPED FOR ANOTHER, THE SAME WAY EACH TIME FOR THIS SAVE. THE GAME'S OWN DATA IS NOT CHANGED: TURN IT OFF TO GO BACK.": "LIGADO: CADA POKÉMON SELVAGEM É TROCADO POR OUTRO, SEMPRE DO MESMO JEITO NESTE SAVE. OS DADOS DO JOGO NÃO MUDAM: DESLIGUE PARA VOLTAR.",
+      "ON: THE THREE STARTERS IN PROFESSOR BIRCH'S BAG ARE SWAPPED FOR OTHERS. CHOOSE BEFORE PICKING ONE.": "LIGADO: OS TRÊS INICIAIS NA BOLSA DO PROFESSOR BIRCH SÃO TROCADOS POR OUTROS. ESCOLHA ANTES DE PEGAR UM.",
+      "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "LIGADO: OS POKÉMON DE CADA TREINADOR SÃO TROCADOS POR OUTROS, SEMPRE DO MESMO JEITO NESTE SAVE.",
+      "A record of a Nuzlocke run": "Um registro de um desafio Nuzlocke",
+      "RUN RESET": "DESAFIO REINICIADO",
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatório: estes são os Pokémon originais do jogo, não os que você encontra."
     }
   }
 }
