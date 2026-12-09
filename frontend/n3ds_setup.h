@@ -159,7 +159,9 @@ inline const char* kNativeEmeraldPhoneBat =
     "if not exist \"emerald-android-arm64.fdr\" (echo error: tools & exit /b 1)\r\n"
     "if not exist \"%FD_OUT%\" mkdir \"%FD_OUT%\"\r\n"
     "if exist \"%FD_OUT%\\BPEE.so\" del /q \"%FD_OUT%\\BPEE.so\"\r\n"
-    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --phone\r\n"
+    "set FD_HG_ARG=\r\n"
+    "if defined FD_HGSS set FD_HG_ARG=--hgss \"%FD_HGSS%\"\r\n"
+    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --phone %FD_HG_ARG%\r\n"
     "if errorlevel 1 exit /b 1\r\n"
     "if not exist \"%FD_OUT%\\BPEE.so\" (echo error: build & exit /b 1)\r\n"
     "echo done\r\n";
@@ -173,7 +175,9 @@ inline const char* kNativeEmeraldPcBat =
     "if not exist \"emerald3ds\\emerald3ds-builder-cli.exe\" (echo error: tools & exit /b 1)\r\n"
     "if not exist \"%FD_OUT%\" mkdir \"%FD_OUT%\"\r\n"
     "if exist \"%FD_OUT%\\%FD_NAME%.exe\" del /q \"%FD_OUT%\\%FD_NAME%.exe\"\r\n"
-    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --name \"%FD_NAME%\"\r\n"
+    "set FD_HG_ARG=\r\n"
+    "if defined FD_HGSS set FD_HG_ARG=--hgss \"%FD_HGSS%\"\r\n"
+    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --name \"%FD_NAME%\" %FD_HG_ARG%\r\n"
     "if errorlevel 1 exit /b 1\r\n"
     "if not exist \"%FD_OUT%\\%FD_NAME%.exe\" (echo error: build & exit /b 1)\r\n"
     "echo done\r\n";
@@ -826,6 +830,36 @@ inline void SetupOpen(const std::string& appDir, const Launcher::Game& g, int ki
     }
 }
 inline void SetupStart(const std::string& drive, bool toFolder);
+// (native Emerald's followers: the player's HeartGold or SoulSilver ROM, for its walking sprites; the US ones first)
+inline std::string HgssRomNear(const std::string& rom)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::string best;
+    int bestRank = 0;
+    auto look = [&](const fs::path& f) {
+        if (f.extension() != ".nds" && f.extension() != ".NDS") return;
+        FILE* in = _wfopen(f.wstring().c_str(), L"rb");
+        if (!in) return;
+        char code[4] = {};
+        const bool ok = fseek(in, 0x0C, SEEK_SET) == 0 && fread(code, 1, 4, in) == 4;
+        fclose(in);
+        if (!ok || code[0] != 'I' || code[1] != 'P' || (code[2] != 'K' && code[2] != 'G')) return;
+        const int rank = code[3] == 'E' ? 2 : 1;
+        if (rank > bestRank) { bestRank = rank; best = Slashes(std::string(reinterpret_cast<const char*>(f.u8string().c_str()))); }
+    };
+    const fs::path here = fs::path(W(rom)).parent_path(), up = here.parent_path();
+    for (const fs::path& d : { here, up })
+        for (fs::directory_iterator it(d, ec), end; !ec && it != end; it.increment(ec))
+        {
+            if (it->is_directory(ec) && d == up)
+                for (fs::directory_iterator jt(it->path(), ec), e2; !ec && jt != e2; jt.increment(ec)) look(jt->path());
+            else look(it->path());
+            ec.clear();
+        }
+    return best;
+}
+
 inline void SetupOpenAndGo(const std::string& appDir, const Launcher::Game& g, int kind)
 {
     SetupOpen(appDir, g, kind);
@@ -958,6 +992,10 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             const bool copyDump = kind == 1 && fs::file_size(W(out + "/game.3ds"), ec) != fs::file_size(W(rom), ec);
             SetEnvironmentVariableW(L"FD_TOOLS", W(Slashes(tools)).c_str());
             SetEnvironmentVariableW(L"FD_GAME", W(Slashes(rom)).c_str());
+            {
+                const std::string hg = (kind == 6 || kind == 7) ? HgssRomNear(rom) : std::string();
+                SetEnvironmentVariableW(L"FD_HGSS", hg.empty() ? nullptr : W(hg).c_str());
+            }
             SetEnvironmentVariableW(L"FD_OUT", W(Slashes(out)).c_str());
             SetEnvironmentVariableW(L"FD_ID", W(id).c_str());
             SetEnvironmentVariableW(L"FD_NAME", W(kind == 4 || kind == 6 || kind == 7 ? NativeFolder(code) : ProgramName(code)).c_str());
