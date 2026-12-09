@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "game_folders.h" // (ONE FOLDER PER GAME: a game folder's save.sav keeps its states in it)
 namespace FolderSet
 {
 namespace fs = std::filesystem;
@@ -32,7 +33,7 @@ inline std::string& States() { static std::string s; return s; }
 inline std::string& CheatsDir() { static std::string s; return s; }
 inline std::string BaseName(const std::string& p) { const size_t s = p.find_last_of("/\\"); return s == std::string::npos ? p : p.substr(s + 1); }
 // The quick save state of a save (its slots add .slotN): in the states folder, or beside the save.
-inline std::string StateOf(const std::string& save) { return States().empty() ? save + ".state" : States() + "/" + BaseName(save) + ".state"; }
+inline std::string StateOf(const std::string& save) { if (GameFolders::InFolder(save)) return GameFolders::StatesOf(save) + "/" + GameFolders::kSave + ".state"; return States().empty() ? save + ".state" : States() + "/" + BaseName(save) + ".state"; }
 
 inline bool IsDir(const std::string& p) { std::error_code e; return !p.empty() && fs::is_directory(fs::u8path(p), e); }
 inline bool IsFile(const std::string& p) { std::error_code e; return !p.empty() && fs::is_regular_file(fs::u8path(p), e); }

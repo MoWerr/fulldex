@@ -752,6 +752,52 @@ inline bool EndsWithNds(const std::string& name)
 }
 
 // Reads a ROM's game code, title and icon. False if it is not a DS ROM.
+// ONE FOLDER PER GAME (game_folders.h): a DS game's save becomes saves/<game>/save.sav, its files from
+// before moved there the first time (the launcher's log: game-folders.txt beside them). A hack's folder is
+// its name without the version, so a newer version of it finds its save. (SSR_NO_GAME_FOLDERS: as before.)
+inline std::function<std::string(const Game&)>& PlatformSavePath();
+inline std::string GameFolderName(const Game& g)
+{
+    if (!g.hack && g.known)
+    {
+        const std::string f = GameFolders::FolderOfKey(g.saveName);
+        if (!f.empty()) return f;
+    }
+    std::string n = GameFolders::StripVersion(RomHacks::Stem(g.rom));
+    for (const char* p : { "Pokemon ", "Pok\xC3\xA9mon ", "POKEMON ", "pokemon ", "Pkmn " })
+        if (n.rfind(p, 0) == 0 && n.size() > strlen(p)) n = n.substr(strlen(p));
+    n = GameFolders::Clean(n);
+    if (n.empty()) n = GameFolders::Clean(RomHacks::Stem(g.rom));
+    if (n.empty()) n = "Game";
+    if (!GameFolders::FolderOfKey(GameFolders::KeyOfFolder(n)).empty()) n += " (Hack)"; // (never an official game's folder)
+    return n;
+}
+inline void UseGameFolder(Game& g, const std::string& folder)
+{
+    if (getenv("SSR_NO_GAME_FOLDERS") || g.platform != DS || g.saveName.empty() || GameFolders::InFolder(g.saveName)) return;
+    Game old = g;
+    const std::string name = GameFolderName(g);
+    g.saveName = name + "/" + GameFolders::kSave;
+    const std::string oldPath = PlatformSavePath() ? PlatformSavePath()(old) : folder + "/" + old.saveName;
+    const std::string newPath = PlatformSavePath() ? PlatformSavePath()(g) : folder + "/" + g.saveName;
+    const std::string savesDir = GameFolders::DirName(oldPath);
+    struct stat st;
+    {
+        std::string cheats = FolderSet::CheatsDir();
+        if (cheats.empty())
+        {
+            const std::string up = GameFolders::DirName(savesDir);
+            cheats = GameFolders::BaseName(savesDir) == "saves" ? up + "/cheats" : savesDir + "/cheats";
+        }
+        const std::string log = GameFolders::Adopt(savesDir, old.saveName, name, FolderSet::States(), cheats, g.code);
+        if (!log.empty())
+        {
+            if (FILE* f = fopen((savesDir + "/game-folders.txt").c_str(), "a")) { fputs(log.c_str(), f); fclose(f); }
+            fprintf(stderr, "[game folders] %s: %s", name.c_str(), log.c_str());
+        }
+    }
+    g.hasSave = stat(newPath.c_str(), &st) == 0;
+}
 inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
 {
     FILE* f = fopen(rom.c_str(), "rb");
@@ -859,6 +905,7 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
             g.hasSave = true;
         }
     }
+    UseGameFolder(g, folder);
     return true;
 }
 
