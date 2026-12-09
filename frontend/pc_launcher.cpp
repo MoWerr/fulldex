@@ -2030,7 +2030,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     return;
                 }
                 // (English Black: Put On My Switch builds the native Switch program from the player's ROM, the same dialog.)
-                if (item == 8 && valid && Launcher::NativeDsBuildable(games[selected]))
+                // (English Emerald too: the Emerald kit's Switch program with its 3D world)
+                if (item == 8 && valid && (Launcher::NativeDsBuildable(games[selected]) || Launcher::NativeGbaBuildable(games[selected])))
                 {
                     N3ds::SetupOpenAndGo(fo.dir, games[selected], 4);
                     F.dialog = 21; F.drow = 0;

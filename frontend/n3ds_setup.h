@@ -166,6 +166,24 @@ inline const char* kNativeEmeraldPhoneBat =
     "if not exist \"%FD_OUT%\\BPEE.so\" (echo error: build & exit /b 1)\r\n"
     "echo done\r\n";
 
+// Emerald for the Switch (kind 4, Put On My Switch): the same script with --switch, into /switch/fulldex-native-emerald
+// on the SD card: the Switch program rebuilt from the player's ROM, with its 3D world and followers beside it.
+inline const char* kNativeEmeraldSwitchBat =
+    "@echo off\r\n"
+    "rem Written by FullDex (Put On My Switch): native Pokemon Emerald (widescreen and 3D) for the Switch, from the player's ROM.\r\n"
+    "setlocal\r\n"
+    "cd /d \"%FD_EKIT%\" || (echo error: tools & exit /b 1)\r\n"
+    "if not exist \"emerald3ds\\emerald3ds-builder-cli.exe\" (echo error: tools & exit /b 1)\r\n"
+    "if not exist \"emerald-switch.fdr\" (echo error: tools & exit /b 1)\r\n"
+    "if not exist \"%FD_OUT%\" mkdir \"%FD_OUT%\"\r\n"
+    "if exist \"%FD_OUT%\\%FD_NAME%.nro\" del /q \"%FD_OUT%\\%FD_NAME%.nro\"\r\n"
+    "set FD_HG_ARG=\r\n"
+    "if defined FD_HGSS set FD_HG_ARG=--hgss \"%FD_HGSS%\"\r\n"
+    "\"emerald3ds\\emerald3ds-builder-cli.exe\" --run-script \"%FD_EKIT%\\emerald_build.py\" --rom \"%FD_GAME%\" --out \"%FD_OUT%\" --name \"%FD_NAME%\" --switch %FD_HG_ARG%\r\n"
+    "if errorlevel 1 exit /b 1\r\n"
+    "if not exist \"%FD_OUT%\\%FD_NAME%.nro\" (echo error: build & exit /b 1)\r\n"
+    "echo done\r\n";
+
 // Emerald's (kind 6): the Emerald kit's build script, run by the Python of Emerald 3DS 0.4.0's builder in the kit.
 inline const char* kNativeEmeraldPcBat =
     "@echo off\r\n"
@@ -758,7 +776,7 @@ inline bool NativeHaveEmeraldKit(const std::string& appDir)
 {
     std::error_code ec;
     const std::string t = NativeEmeraldKitDir(appDir);
-    for (const char* f : { "/emerald_build.py", "/emerald-win.fdr", "/emerald-android-arm64.fdr", "/emerald3ds/emerald3ds-builder-cli.exe" })
+    for (const char* f : { "/emerald_build.py", "/emerald-win.fdr", "/emerald-android-arm64.fdr", "/emerald-switch.fdr", "/emerald3ds/emerald3ds-builder-cli.exe" })
         if (!std::filesystem::is_regular_file(W(t + f), ec)) return false;
     if (const char* e = getenv("FULLDEX_EMERALD_KIT")) if (*e) return true;
     std::ifstream f(std::filesystem::path(W(t + "/fulldex-kit.txt")));
@@ -885,7 +903,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         j.told = false;
         j.packPictures = 0;
         for (auto& p : j.packs) p->added = false;
-        j.needTools = (j.kind == 6 || j.kind == 7) && NativeIsEmerald(j.code) ? !NativeHaveEmeraldKit(j.appDir)
+        j.needTools = (j.kind == 4 || j.kind == 6 || j.kind == 7) && NativeIsEmerald(j.code) ? !NativeHaveEmeraldKit(j.appDir)
                     : j.kind == 6 ? !NativeHaveTools(j.appDir) || !NativeHaveWinKit(j.appDir)
                     : !SetupHaveTools(j.appDir) || (j.kind == 4 && !NativeHaveTools(j.appDir));
         j.out = j.kind == 6 ? NativePcDir(j.appDir, j.code)
@@ -919,7 +937,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         namespace fs = std::filesystem;
         std::error_code ec;
         std::string why;
-        const bool emerald = (kind == 6 || kind == 7) && NativeIsEmerald(code);   // (its own kit, nothing of the DS builders)
+        const bool emerald = (kind == 4 || kind == 6 || kind == 7) && NativeIsEmerald(code);   // (its own kit, nothing of the DS builders)
         if (needTools && emerald && !NativeHaveEmeraldKit(appDir) && !NativeGetEmeraldKit(appDir, why)) fail(why);
         if (needTools && !emerald && kind != 5 && !SetupHaveTools(appDir) && !SetupGetTools(appDir, why)) fail(why);
         if (needTools && !emerald && (kind == 4 || kind == 6) && j.error.empty() && !NativeHaveTools(appDir) && !NativeGetTools(appDir, why)) fail(why);
@@ -965,7 +983,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
         {
             const std::string bat = kind == 7 ? appDir + "/ds/builder/phone.bat" : kind == 6 ? appDir + "/ds/builder/pc.bat" : kind == 4 ? appDir + "/ds/builder/switch.bat" : appDir + "/3ds/builder/" + (kind == 1 ? "switch.bat" : kind == 3 ? "ios.bat" : "android.bat");
             fs::create_directories(W(appDir + (kind == 4 || kind == 6 || kind == 7 ? "/ds/builder" : "/3ds/builder")), ec);
-            if (FILE* f = _wfopen(W(bat).c_str(), L"wb")) { fputs(kind == 7 ? kNativeEmeraldPhoneBat : kind == 6 ? (emerald ? kNativeEmeraldPcBat : NativeIsHgss(code) ? kNativeHgssPcBat : NativeIsPlat(code) ? kNativePlatPcBat : kNativeBlackPcBat) : kind == 4 ? (NativeIsHgss(code) ? kNativeHgssSwitchBat : NativeIsPlat(code) ? kNativePlatSwitchBat : kNativeSwitchBat) : kind == 1 ? kSwitchBat : kind == 3 ? kIosBat : kAndroidBat, f); fclose(f); }
+            if (FILE* f = _wfopen(W(bat).c_str(), L"wb")) { fputs(kind == 7 ? kNativeEmeraldPhoneBat : kind == 6 ? (emerald ? kNativeEmeraldPcBat : NativeIsHgss(code) ? kNativeHgssPcBat : NativeIsPlat(code) ? kNativePlatPcBat : kNativeBlackPcBat) : kind == 4 ? (emerald ? kNativeEmeraldSwitchBat : NativeIsHgss(code) ? kNativeHgssSwitchBat : NativeIsPlat(code) ? kNativePlatSwitchBat : kNativeSwitchBat) : kind == 1 ? kSwitchBat : kind == 3 ? kIosBat : kAndroidBat, f); fclose(f); }
             if (kind == 4 || kind == 6 || kind == 7)
             {
                 SetEnvironmentVariableW(L"FD_NTOOLS", W(Slashes(NativeToolsDir(appDir))).c_str());
@@ -993,7 +1011,7 @@ inline void SetupStart(const std::string& drive, bool toFolder)
             SetEnvironmentVariableW(L"FD_TOOLS", W(Slashes(tools)).c_str());
             SetEnvironmentVariableW(L"FD_GAME", W(Slashes(rom)).c_str());
             {
-                const std::string hg = (kind == 6 || kind == 7) ? HgssRomNear(rom) : std::string();
+                const std::string hg = (kind == 6 || kind == 7 || (kind == 4 && emerald)) ? HgssRomNear(rom) : std::string();
                 SetEnvironmentVariableW(L"FD_HGSS", hg.empty() ? nullptr : W(hg).c_str());
             }
             SetEnvironmentVariableW(L"FD_OUT", W(Slashes(out)).c_str());
@@ -1398,7 +1416,7 @@ inline void SetupFill(Launcher::GlassFocus& F)
         v.step = 0;
         F.dTitle = "Put " + n + " On Your Switch";
         F.dMsg = nat ? "Take the SD card out of your Switch and put it in this PC: FullDex makes " + n + " a native Switch game from your own ROM and puts it on the card. It takes about 10 minutes."
-                       + std::string(SetupHaveTools(j.appDir) && NativeHaveTools(j.appDir) && std::filesystem::is_directory(W(NativeWorkDir(j.appDir) + "/cache/wasm")) ? ""
+                       + std::string(NativeIsEmerald(j.code) || (SetupHaveTools(j.appDir) && NativeHaveTools(j.appDir) && std::filesystem::is_directory(W(NativeWorkDir(j.appDir) + "/cache/wasm"))) ? ""
                                      : "  The first time, FullDex also downloads the tools it needs (about 800 MB).")
                      : "Take the SD card out of your Switch and put it in this PC: FullDex finds it and does the rest. It uses your own dump and takes 5 to 10 minutes."
                  + std::string(SetupHaveTools(j.appDir) ? "" : "  The first time, FullDex also downloads the Switch tools (about 90 MB).")
@@ -1448,6 +1466,7 @@ inline void SetupFill(Launcher::GlassFocus& F)
         if (nat) { est[0] = j.needTools ? 2.0 : 0.0; est[1] = j.needTools ? 7.0 : 5.0; est[2] = 2.5; est[3] = 0.2; }
         if (pc) { est[0] = j.needTools ? 4.0 : 0.0; est[3] = 0.1; }
         if (phone7) { est[0] = j.needTools ? 1.0 : 0.0; est[1] = 0.3; est[2] = 3.0; est[3] = 0.1; } // (as Emerald for this PC)
+        if (sw && nat && NativeIsEmerald(j.code)) { est[0] = j.needTools ? 1.0 : 0.0; est[1] = 0.3; est[2] = 3.0; est[3] = j.toFolder ? 0.1 : 0.5; } // (its 3D world is most of it)
         if (pc && NativeIsEmerald(j.code)) { est[0] = j.needTools ? 1.0 : 0.0; est[1] = 0.3; est[2] = 3.0; } // (the kit: about 25 MB) // (the first time: the Windows kit as well, about 140 MB)
         if (nat && (NativeIsHgss(j.code) || NativeIsPlat(j.code))) { est[1] = 2.5; est[2] = 0.3; } // (HeartGold / SoulSilver: one compile of the game's C, then the link) // (the first build downloads its compilers too)
         double total = 0, doneMin = 0;

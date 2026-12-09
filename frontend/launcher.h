@@ -358,7 +358,7 @@ inline bool NativeDsBuildable(const Game& g) { return g.platform == DS && ((g.co
 #ifdef FULLDEX_NATIVE_PC_LINUX
 inline int PopupExtra() { return PopupNativeDs() ? 1 : 0; } // (Linux: Put On This PC)
 #else
-inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? 2 : PopupNativePc() ? 2 : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
+inline int PopupExtra() { return Popup3ds() ? 4 : PopupNativeDs() ? 2 : PopupNativePc() ? 3 : 0; } // (3DS: Put On My Switch / Phone / iPhone and HD Texture Pack)
 #endif
 // (Android: a 3DS game's menu has Launch With OpenGL under Play, item 12, when the kit can start one
 // launch with OpenGL (GameActivity.threeDsCanForceOpenGl, #323); set as the menu opens. Popup3ds and
@@ -370,8 +370,8 @@ inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0
 inline int PopupItem(int row)
 {
     if (PopupGl()) { if (row == 1) return 12; if (row > 1) row -= 1; }
-    // (English Emerald on Windows: Put On This PC, then Put On My Phone, item 13)
-    if (PopupNativePc() && !Popup3ds() && !PopupNativeDs()) { if (row == 1) return 9; if (row == 2) return 13; if (row > 2) row -= 2; }
+    // (English Emerald on Windows: Put On This PC, Put On My Switch (item 8), then Put On My Phone (item 13))
+    if (PopupNativePc() && !Popup3ds() && !PopupNativeDs()) { if (row == 1) return 9; if (row == 2) return 8; if (row == 3) return 13; if (row > 3) row -= 3; }
     else if (const int x = PopupExtra()) { if (row >= 1 && row <= x) return row + 7 + (x == 1 ? 1 : 0); if (row > x) row -= x; } // (Linux: its one row is item 9)
     static const int order[] = { 0, 4, 1, 7, 2, 3, 5, 6 };
     return row >= 0 && row < PopupBase() ? (PopupBase() == 8 ? order[row] : order[row < 3 ? row : row + 1]) : row;
