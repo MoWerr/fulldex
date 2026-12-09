@@ -18,6 +18,7 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include <algorithm>
 
 namespace GameFolders
 {
@@ -266,6 +267,58 @@ inline std::string Adopt(const std::string& savesDir, const std::string& oldName
         }
     return log;
 }
+// SAVE FOLDER (the ROMs page): a ROM pointed at another game's folder, when the name guessed is wrong. Kept in
+// <saves>/fulldex-game-folders.txt, a line a ROM: its file name, a tab, the folder. Read by the launcher (DS and
+// GBA) and the GBA player.
+inline std::string ChosenFile(const std::string& savesDir) { return savesDir + "/fulldex-game-folders.txt"; }
+inline std::string Chosen(const std::string& savesDir, const std::string& romFile)
+{
+    FILE* f = fopen(ChosenFile(savesDir).c_str(), "r");
+    if (!f) return "";
+    char buf[1024];
+    std::string out;
+    while (fgets(buf, sizeof buf, f))
+    {
+        std::string l = buf;
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+        const size_t tab = l.find('\t');
+        if (tab != std::string::npos && l.substr(0, tab) == romFile) out = Clean(l.substr(tab + 1));
+    }
+    fclose(f);
+    return out;
+}
+inline bool Choose(const std::string& savesDir, const std::string& romFile, const std::string& folder)
+{
+    std::vector<std::string> lines;
+    if (FILE* f = fopen(ChosenFile(savesDir).c_str(), "r"))
+    {
+        char buf[1024];
+        while (fgets(buf, sizeof buf, f))
+        {
+            std::string l = buf;
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            if (!l.empty() && l.compare(0, romFile.size() + 1, romFile + "\t") != 0) lines.push_back(l);
+        }
+        fclose(f);
+    }
+    if (!folder.empty()) lines.push_back(romFile + "\t" + folder);
+    FILE* f = fopen(ChosenFile(savesDir).c_str(), "w");
+    if (!f) return false;
+    for (const std::string& l : lines) fprintf(f, "%s\n", l.c_str());
+    fclose(f);
+    return true;
+}
+// The game folders there are (each with its save.sav), by name.
+inline std::vector<std::string> Existing(const std::string& savesDir)
+{
+    std::vector<std::string> out;
+    std::error_code e;
+    for (const fs::directory_entry& d : fs::directory_iterator(fs::u8path(savesDir), e))
+        if (d.is_directory(e) && fs::is_regular_file(d.path() / kSave, e)) out.push_back(d.path().filename().u8string());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 // A GBA game's folder: an official one's by its key (emerald, rubyit), another's from its name without the version.
 inline std::string GbaFolder(const std::string& key, const std::string& name)
 {
@@ -302,5 +355,11 @@ inline std::string Use(const std::string& savesDir, const std::string& oldName, 
     std::error_code e;
     fs::create_directories(fs::u8path(savesDir + "/" + folder), e);
     return savesDir + "/" + folder + "/" + kSave;
+}
+// A GBA game's folder as chosen on the ROMs page, else its own (GbaFolder).
+inline std::string GbaFolderFor(const std::string& savesDir, const std::string& key, const std::string& name, const std::string& romFile)
+{
+    const std::string c = Chosen(savesDir, BaseName(romFile));
+    return c.empty() ? GbaFolder(key, name) : c;
 }
 } // namespace GameFolders

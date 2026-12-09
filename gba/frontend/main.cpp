@@ -1411,7 +1411,7 @@ struct App
         }
         // The save: saves/<game>.sav, or one put beside the ROM, copied in the first time.
         // (ONE FOLDER PER GAME: saves/<game>/save.sav, a save from before moved there first; game_folders.h.)
-        const std::string save = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + g.key + ".sav" : GameFolders::Use(saves, g.key + ".sav", GameFolders::GbaFolder(g.key, g.name));
+        const std::string save = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + g.key + ".sav" : GameFolders::Use(saves, g.key + ".sav", GameFolders::GbaFolderFor(saves, g.key, g.name, g.fileName));
         ExploredLoad(saves + "/" + g.key + ".explored");
         if (!Games::Exists(save) && Games::Exists(Games::SaveBeside(g)))
         {
@@ -4825,7 +4825,7 @@ struct App
         std::vector<uint8_t> wide, plain;
         std::string error;
         if (!Games::Prepare(o, wide, error, &plain, false)) { Toast(error); return; }
-        const std::string sv = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + o.key + ".sav" : saves + "/" + GameFolders::GbaFolder(o.key, o.name) + "/" + GameFolders::kSave;
+        const std::string sv = getenv("SSR_NO_GAME_FOLDERS") ? saves + "/" + o.key + ".sav" : saves + "/" + GameFolders::GbaFolderFor(saves, o.key, o.name, o.fileName) + "/" + GameFolders::kSave;
         if (!Games::Exists(sv) && Games::Exists(Games::SaveBeside(o)))
         {
             std::vector<uint8_t> s;

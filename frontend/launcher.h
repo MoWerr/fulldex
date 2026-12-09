@@ -776,11 +776,12 @@ inline void UseGameFolder(Game& g, const std::string& folder)
 {
     if (getenv("SSR_NO_GAME_FOLDERS") || g.platform != DS || g.saveName.empty() || GameFolders::InFolder(g.saveName)) return;
     Game old = g;
-    const std::string name = GameFolderName(g);
-    g.saveName = name + "/" + GameFolders::kSave;
     const std::string oldPath = PlatformSavePath() ? PlatformSavePath()(old) : folder + "/" + old.saveName;
-    const std::string newPath = PlatformSavePath() ? PlatformSavePath()(g) : folder + "/" + g.saveName;
     const std::string savesDir = GameFolders::DirName(oldPath);
+    const std::string chosen = GameFolders::Chosen(savesDir, GameFolders::BaseName(g.rom)); // (SAVE FOLDER on the ROMs page)
+    const std::string name = chosen.empty() ? GameFolderName(g) : chosen;
+    g.saveName = name + "/" + GameFolders::kSave;
+    const std::string newPath = PlatformSavePath() ? PlatformSavePath()(g) : folder + "/" + g.saveName;
     struct stat st;
     {
         std::string cheats = FolderSet::CheatsDir();
@@ -2973,11 +2974,44 @@ inline int RomActions()
 {
     const int folder = CanChooseRomFolder() ? 1 : 0;
     if (RomList().empty()) return folder;
+    // (Hide From List, SAVE FOLDER, and on a computer Open Folder.)
 #if defined(__SWITCH__) || defined(__ANDROID__)
-    return folder + 1;
-#else
     return folder + 2;
+#else
+    return folder + 3;
 #endif
+}
+// SAVE FOLDER (one folder per game, game_folders.h): the folder a ROM's save is in, and A moving it on to the
+// next game folder there is, then back to its own. For a new version of a hack whose name changed too much
+// to be found by itself. Not for the 3DS games (their saves are their program's).
+inline std::string RomSaveFolder(const Game& g)
+{
+    return g.platform != N3DS && GameFolders::InFolder(g.saveName) ? g.saveName.substr(0, g.saveName.size() - strlen(GameFolders::kSave) - 1) : std::string();
+}
+inline std::function<std::string(const Game&)>& PlatformSavePath();
+inline std::string RomSaveFolderNext(const Game& g)
+{
+    const std::string now = RomSaveFolder(g);
+    if (now.empty()) return "NOT FOR THIS GAME";
+    const std::string save = PlatformSavePath() ? PlatformSavePath()(g) : g.folder + "/" + g.saveName;
+    const std::string savesDir = GameFolders::DirName(GameFolders::DirName(save));
+    const std::string romFile = GameFolders::BaseName(g.rom);
+    const std::vector<std::string> all = GameFolders::Existing(savesDir);
+    std::string next;
+    if (GameFolders::Chosen(savesDir, romFile).empty())
+    {
+        // (Its own now: the first other game folder.)
+        for (const std::string& f : all) if (f != now) { next = f; break; }
+        if (next.empty()) return "NO OTHER GAME FOLDERS";
+    }
+    else
+    {
+        // (One chosen: the next, and after the last its own again.)
+        const size_t at = std::find(all.begin(), all.end(), now) - all.begin();
+        if (at + 1 < all.size()) next = all[at + 1];
+    }
+    const bool ok = GameFolders::Choose(savesDir, romFile, next);
+    return ok ? "SAVE FOLDER CHANGED" : "COULD NOT SAVE THE LIST";
 }
 // One line of the settings file set (key=value), the rest kept: written to a .tmp and put in place
 // (on the Switch's SD card the old file goes first: it does not rename over one).
@@ -6164,6 +6198,11 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             {
                 labels.push_back(roms[F.prow].hidden ? "Show In List Again" : "Hide From List");
                 icons.push_back(Glass::I_GRID);
+                {
+                    const std::string sf = RomSaveFolder(roms[F.prow]);
+                    labels.push_back(LauncherText::Tr("Save Folder") + (sf.empty() ? std::string() : ": " + sf));
+                    icons.push_back(Glass::I_SAVE);
+                }
 #if !defined(__SWITCH__) && !defined(__ANDROID__)
                 labels.push_back("Open Folder"); icons.push_back(Glass::I_LOAD);
 #endif

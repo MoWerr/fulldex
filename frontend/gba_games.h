@@ -59,7 +59,7 @@ inline void Add(const std::string& roms, const std::string& saves, std::vector<L
         // (ONE FOLDER PER GAME: saves/<game>/save.sav, its save from before moved there; game_folders.h.)
         if (!getenv("SSR_NO_GAME_FOLDERS"))
         {
-            const std::string folder = GameFolders::GbaFolder(l.key, l.name);
+            const std::string folder = GameFolders::GbaFolderFor(saves, l.key, l.name, l.file); // (or the one chosen: SAVE FOLDER)
             struct stat st;
             if (stat((saves + "/" + g.saveName).c_str(), &st) == 0) GameFolders::Use(saves, g.saveName, folder);
             g.saveName = folder + "/" + GameFolders::kSave;

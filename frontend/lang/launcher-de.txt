@@ -931,3 +931,6 @@ Christmas Snow	Weihnachtsschnee
 Snow on the game list in December, with a snowflake button beside Search	Schnee auf der Spieleliste im Dezember, mit einer Schneeflocken-Taste neben der Suche
 In December, snow falls on the game list's background and slowly builds up behind the cards.	Im Dezember fällt Schnee auf den Hintergrund der Spieleliste und sammelt sich langsam hinter den Karten.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	An: Eine Schneeflocken-Taste neben der Suche hält den Schnee an und lässt ihn wieder fallen. Aus: kein Schnee und keine Taste, das ganze Jahr. Wähle es zum Umschalten.
+Save Folder	Spielstand-Ordner
+No Other Game Folders	Keine anderen Spielordner
+Save Folder Changed	Spielstand-Ordner geändert
