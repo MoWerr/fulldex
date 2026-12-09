@@ -297,6 +297,13 @@ void JavaStringArg(const char* method, const std::string& value)
     });
 }
 
+// Native English Emerald, Put On My Phone's code (N3ds::EmeraldPhoneCode): GameActivity.emeraldPlay copies it
+// in and starts the game's own screen, the list behind it. The save is the one the emulator uses.
+static void EmeraldPhonePlay(const Launcher::Game& g, const std::string& save)
+{
+    JavaStringArg("emeraldPlay", N3ds::EmeraldPhoneCode() + "\n" + save + "\n" + g.rom + "\n" + N3ds::MenuLanguage() + "\n" + Launcher::TitleCase(g.name));
+}
+
 // The game folder of a 3DS game whose first Play is copying it in: it starts when that is done.
 std::string& N3dsAutoPlay() { static std::string folder; return folder; }
 // (Android: what to do once a game's copy into the app is done: "build:<its folder>" builds it on the phone.)
@@ -682,6 +689,7 @@ std::vector<Launcher::Game> FindGames(const Folders& fo, std::map<std::string, s
 #elif defined(__ANDROID__)
     // (Android: with the Omega Ruby kit in the app, its own folder and the ROM folders.)
     if (JavaBool("threeDsAvailable")) N3ds::AddAndroid(romDirs, fo.dir, games);
+    N3ds::FindEmeraldPhoneCode(romDirs); // (native Emerald, Put On My Phone)
     for (Launcher::Game& g : games)
         if (g.platform == Launcher::N3DS) g.built = JavaBoolStringArg("threeDsBuilt", N3ds::IdOf(g));
 #endif
@@ -1768,6 +1776,17 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             return;
         }
 #elif defined(__ANDROID__)
+        // English Emerald with the code Put On My Phone made (BPEE.so in a ROM folder): played natively, in
+        // its own screen (EmeraldActivity), with the same save the emulator uses.
+        if (Launcher::NativeGbaBuildable(games[selected]) && !N3ds::EmeraldPhoneCode().empty())
+        {
+            const Launcher::Game& g = games[selected];
+            EmeraldPhonePlay(g, !g.folder.empty() ? g.folder + "/" + g.saveName : fo.saves + "/" + g.saveName);
+            std::string name = Launcher::TitleCase(g.name);
+            for (char& c : name) c = (char)toupper((unsigned char)c);
+            note = "STARTING " + name;
+            return;
+        }
         // Omega Ruby and Alpha Sapphire, inside the app (the Omega Ruby kit): the dump copied into the
         // app once, then each time the game's own screen, the list waiting behind it.
         if (games[selected].platform == Launcher::N3DS && !games[selected].comingSoon)
@@ -2023,6 +2042,14 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (item == 9 && valid && (Launcher::NativeDsBuildable(games[selected]) || Launcher::NativeGbaBuildable(games[selected])))
                 {
                     N3ds::SetupOpenAndGo(fo.dir, games[selected], 6);
+                    F.dialog = 21; F.drow = 0;
+                    N3ds::SetupFill(F);
+                    return;
+                }
+                // (Put On My Phone, English Emerald: its Android game code, BPEE.so, made here from the player's ROM)
+                if (item == 13 && valid && Launcher::NativeGbaBuildable(games[selected]))
+                {
+                    N3ds::SetupOpenAndGo(fo.dir, games[selected], 7);
                     F.dialog = 21; F.drow = 0;
                     N3ds::SetupFill(F);
                     return;
@@ -4519,7 +4546,24 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 soDone = true;
                 const char* sk = getenv("SSR_SETUP_KIND");
                 for (int gi = 0; gi < (int)games.size(); gi++)
-                    if (const Launcher::Game& g = games[gi]; g.platform == Launcher::N3DS && !g.hack && N3ds::IdOf(g) == so && sk && !strcmp(sk, "menu"))
+                    // (SSR_SETUP_OPEN=BPEE: English Emerald's options (menu) or its dialog, kind 6 or 7)
+                    if (Launcher::NativeGbaBuildable(games[gi]) && !strcmp(so, "BPEE") && sk)
+                    {
+                        if (!strcmp(sk, "menu"))
+                        {
+                            selected = gi; Launcher::Focus().banner = 2; Launcher::Focus().popup = 0;
+                            Launcher::Popup3ds() = false; Launcher::PopupNativeDs() = false; Launcher::PopupNativePc() = true;
+                        }
+                        else
+                        {
+                            N3ds::SetupOpenAndGo(fo.dir, games[gi], atoi(sk));
+                            Launcher::Focus().dialog = 21; Launcher::Focus().drow = 0; N3ds::SetupFill(Launcher::Focus());
+                        }
+                        keysAge = 0;
+                        fprintf(stderr, "[launcher] test: English Emerald, %s\n", sk);
+                        break;
+                    }
+                    else if (const Launcher::Game& g = games[gi]; g.platform == Launcher::N3DS && !g.hack && N3ds::IdOf(g) == so && sk && !strcmp(sk, "menu"))
                     {
                         // (SSR_SETUP_KIND=menu: the game's options, as Game Options opens them, for a picture of its rows)
                         selected = gi; Launcher::Focus().banner = 2; Launcher::Focus().popup = 0;
@@ -5207,6 +5251,14 @@ bool Start(int& argc, char**& argv)
 #endif
 #ifdef __ANDROID__
     if (directGame < 0) JavaVoid("checkUpdatesQuiet");
+    // (A shortcut to English Emerald with Put On My Phone's code: the native game, the list behind it.)
+    if (directGame >= 0 && Launcher::NativeGbaBuildable(games[directGame]) && !N3ds::EmeraldPhoneCode().empty())
+    {
+        const Launcher::Game& g = games[directGame];
+        EmeraldPhonePlay(g, !g.folder.empty() ? g.folder + "/" + g.saveName : fo.saves + "/" + g.saveName);
+        chosen = directGame;
+        directGame = -1;
+    }
 #endif
     DiscordPresence::InLauncher();
     // FIRST START: the setup questions, once (settings.cfg's setup_done), only for a library with no games yet; a

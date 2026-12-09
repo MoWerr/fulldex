@@ -934,6 +934,7 @@ Christmas Snow	Weihnachtsschnee
 Snow on the game list in December, with a snowflake button beside Search	Schnee auf der Spieleliste im Dezember, mit einer Schneeflocken-Taste neben der Suche
 In December, snow falls on the game list's background and slowly builds up behind the cards.	Im Dezember fällt Schnee auf den Hintergrund der Spieleliste und sammelt sich langsam hinter den Karten.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	An: Eine Schneeflocken-Taste neben der Suche hält den Schnee an und lässt ihn wieder fallen. Aus: kein Schnee und keine Taste, das ganze Jahr. Wähle es zum Umschalten.
+Making the 3D world	Die 3D-Welt wird erstellt
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -1868,6 +1869,7 @@ Christmas Snow	Nieve de Navidad
 Snow on the game list in December, with a snowflake button beside Search	Nieve en la lista de juegos en diciembre, con un botón de copo de nieve junto a Buscar
 In December, snow falls on the game list's background and slowly builds up behind the cards.	En diciembre cae nieve sobre el fondo de la lista de juegos y se acumula poco a poco detrás de las tarjetas.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	Sí: un botón de copo de nieve junto a Buscar detiene la nieve y la vuelve a poner. No: ni nieve ni botón, todo el año. Elígelo para cambiarlo.
+Making the 3D world	Creando el mundo 3D
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -2802,6 +2804,7 @@ Christmas Snow	Neige de Noël
 Snow on the game list in December, with a snowflake button beside Search	De la neige sur la liste des jeux en décembre, avec un bouton flocon à côté de Rechercher
 In December, snow falls on the game list's background and slowly builds up behind the cards.	En décembre, la neige tombe sur le fond de la liste des jeux et s’accumule peu à peu derrière les cartes.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	Oui : un bouton flocon à côté de Rechercher arrête la neige et la relance. Non : ni neige ni bouton, toute l’année. Choisissez-le pour changer.
+Making the 3D world	Création du monde 3D
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -3736,6 +3739,7 @@ Christmas Snow	Neve di Natale
 Snow on the game list in December, with a snowflake button beside Search	Neve sull’elenco dei giochi a dicembre, con un pulsante fiocco di neve accanto a Cerca
 In December, snow falls on the game list's background and slowly builds up behind the cards.	A dicembre la neve cade sullo sfondo dell’elenco dei giochi e si accumula piano piano dietro le schede.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	Sì: un pulsante fiocco di neve accanto a Cerca ferma la neve e la fa ripartire. No: niente neve e niente pulsante, tutto l’anno. Sceglilo per cambiare.
+Making the 3D world	Creazione del mondo 3D
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -4670,6 +4674,7 @@ Christmas Snow	クリスマスの雪
 Snow on the game list in December, with a snowflake button beside Search	12月はゲームリストに雪が降り、検索の横に雪の結晶のボタンが出ます
 In December, snow falls on the game list's background and slowly builds up behind the cards.	12月はゲームリストの背景に雪が降り、カードの後ろに少しずつ積もります。
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	オン: 検索の横の雪の結晶のボタンで、雪を止めたりまた降らせたりできます。オフ: 一年中、雪もボタンもありません。選ぶと切り替わります。
+Making the 3D world	3Dの世界を作成中
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -5604,6 +5609,7 @@ Christmas Snow	크리스마스 눈
 Snow on the game list in December, with a snowflake button beside Search	12월에 게임 목록에 눈이 내리고, 검색 옆에 눈송이 버튼이 생깁니다
 In December, snow falls on the game list's background and slowly builds up behind the cards.	12월에는 게임 목록 배경에 눈이 내려 카드 뒤에 조금씩 쌓입니다.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	켬: 검색 옆의 눈송이 버튼으로 눈을 멈추거나 다시 내리게 합니다. 끔: 일 년 내내 눈도 버튼도 없습니다. 고르면 바뀝니다.
+Making the 3D world	3D 세계 만드는 중
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -6523,6 +6529,7 @@ Christmas Snow	Neve de Natal
 Snow on the game list in December, with a snowflake button beside Search	Neve na lista de jogos em dezembro, com um botão de floco de neve ao lado de Buscar
 In December, snow falls on the game list's background and slowly builds up behind the cards.	Em dezembro, a neve cai no fundo da lista de jogos e vai-se acumulando atrás dos cartões.
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	Ligado: um botão de floco de neve ao lado de Buscar para a neve e volta a pô-la a cair. Desligado: sem neve e sem botão, o ano todo. Escolha-o para mudar.
+Making the 3D world	Criando o mundo 3D
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -7457,6 +7464,7 @@ Christmas Snow	圣诞飘雪
 Snow on the game list in December, with a snowflake button beside Search	十二月时游戏列表会下雪，搜索旁边有一个雪花按钮
 In December, snow falls on the game list's background and slowly builds up behind the cards.	十二月时，游戏列表的背景会下雪，并在卡片后面慢慢积起来。
 On: a snowflake button sits beside Search to stop the snow and start it again. Off: no snow and no button, all year. Choose it to switch.	开: 搜索旁边的雪花按钮可以让雪停下或再次飘落。关: 全年没有雪，也没有按钮。选择它即可切换。
+Making the 3D world	正在制作3D世界
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {
