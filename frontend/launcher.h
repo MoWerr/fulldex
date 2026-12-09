@@ -7725,9 +7725,10 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
     else if (F.prow == 1)
     {
         heading("Credits And Acknowledgements");
-        static const char* const creditUrl[18] = { "https://github.com/ClickingMaster/ssrecomp", "https://github.com/melonDS-emu/melonDS", "https://mgba.io",
+        static const char* const creditUrl[22] = { "https://github.com/ClickingMaster/ssrecomp", "https://github.com/melonDS-emu/melonDS", "https://mgba.io",
             "https://github.com/lidor30/pokedaisy", "https://github.com/fuddlesworth/pokebw2", "https://gbatemp.net/threads/deadskullzjrs-nds-cheat-databases.488711/",
-            "https://github.com/ITotalJustice/sphaira", "", "", "", "", "", "", "", "", "", "", "" };
+            "https://github.com/ITotalJustice/sphaira", "https://github.com/gradenGnostic/pokeemerald-multiplatform",
+            "https://github.com/ZallaxDev/pokeemerald-3Ds-dualscreen", "https://github.com/pret/pokeemerald", "", "", "", "", "", "", "", "", "", "", "", "" };
         static const char* credits[][2] = {
             { "ssrecomp by ClickingMaster", "The single-screen and widescreen view Fulldex grew from" },
             { "melonDS", "The DS emulation" },
@@ -7737,6 +7738,10 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             { "pokebw2, aletheia, pret/pokeplatinum", "Function names from their decompilations" },
             { "DeadSkullzJr's cheat database", "The built-in DS cheats, via libretro-database" },
             { "sphaira", "How the HOME Menu icons are made" },
+            { "pokeemerald-multiplatform (MIT)", "Native Emerald: the game as a PC and phone program" },
+            { "Emerald 3DS by ZallaxDev (0.4.0, MIT)", "Native Emerald's 3D world" },
+            { "pret/pokeemerald", "The Emerald decompilation they are built on" },
+            { "aurobles", "pokeemerald-multiplatform's PR #4" },
             { "WeeabooGod", "Cheats menu ideas (PR #16)" },
             { "Nils Menn", "Fucking legend" },
             { "CharizardMT (GreninjaMaster89)", "Battle buttons, the Mega button, HeartGold fixes" },
