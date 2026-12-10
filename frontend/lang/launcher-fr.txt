@@ -1087,3 +1087,18 @@ Saved as {}	Enregistré sous {}
 Could not save the report.	Impossible d'enregistrer le rapport.
 The Hub cannot read this save's Pokémon, or it has none yet.	Le Hub ne peut pas lire les Pokémon de cette sauvegarde, ou elle n'en a pas encore.
 {} Pokémon met in {} places.	{} Pokémon rencontrés dans {} lieux.
+Trainer Card	Carte Dresseur
+Name, ID, money, badges and time played; money and items with editing on	Nom, ID, argent, badges et temps de jeu ; argent et objets avec la modification activée
+ID {}	ID {}
+Money {}	Argent {}
+Badges {}	Badges {}
+Played {}	Joué {}
+{} items of {} kinds	{} objets de {} sortes
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Pour changer l'argent ou les objets, activez la modification : Déplacer des Pokémon, le Résumé d'un Pokémon, Modifier.
+Max Money	Argent au maximum
+Refill Items	Remplir les objets
+Money set to the most. Your save before it is in the backups.	Argent au maximum. Votre sauvegarde d'avant est dans les copies.
+{} items refilled to 99. Your save before it is in the backups.	{} objets remplis à 99. Votre sauvegarde d'avant est dans les copies.
+Every item is at 99 already.	Tous les objets sont déjà à 99.
+Not changed: {}	Non modifié : {}
+The Hub cannot read this save's trainer card.	Le Hub ne peut pas lire la carte dresseur de cette sauvegarde.

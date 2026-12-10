@@ -1087,3 +1087,18 @@ Saved as {}	{}として保存しました
 Could not save the report.	記録を保存できませんでした。
 The Hub cannot read this save's Pokémon, or it has none yet.	Hubはこのセーブのポケモンを読めないか、まだポケモンがいません。
 {} Pokémon met in {} places.	{}匹のポケモンと{}か所で出会いました。
+Trainer Card	トレーナーカード
+Name, ID, money, badges and time played; money and items with editing on	名前・ID・おこづかい・バッジ・プレイ時間。へんしゅうがオンならおこづかいと道具も
+ID {}	ID {}
+Money {}	おこづかい {}
+Badges {}	バッジ {}
+Played {}	プレイ時間 {}
+{} items of {} kinds	道具{}個（{}種類）
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: ポケモンを移動、ポケモンのようす、へんしゅう。
+Max Money	おこづかいを最大に
+Refill Items	道具を補充
+Money set to the most. Your save before it is in the backups.	おこづかいを最大にしました。前のセーブはバックアップにあります。
+{} items refilled to 99. Your save before it is in the backups.	道具{}個を99にしました。前のセーブはバックアップにあります。
+Every item is at 99 already.	道具はすべて99です。
+Not changed: {}	変更していません: {}
+The Hub cannot read this save's trainer card.	Hubはこのセーブのトレーナーカードを読めません。

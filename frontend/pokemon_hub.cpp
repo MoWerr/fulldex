@@ -961,6 +961,58 @@ std::string CardTitle(const pksm::WCX& wc)
 }
 }
 
+namespace
+{
+bool Refillable(pksm::Sav::Pouch p) { return p != pksm::Sav::Pouch::KeyItem && p != pksm::Sav::Pouch::TM && p != pksm::Sav::Pouch::Mail; }
+}
+
+TrainerCard TrainerOf(const std::string& savePath)
+{
+    TrainerCard t;
+    std::string err;
+    std::unique_ptr<Save> save = Save::Open(savePath, err, false);
+    if (!save || save->IsBank()) return t;
+    pksm::Sav& sv = *save->d->sav;
+    t.ok = true;
+    t.name = sv.otName();
+    t.tid = sv.TID();
+    t.sid = sv.SID();
+    t.money = sv.money();
+    t.badges = sv.badges();
+    t.hours = sv.playedHours();
+    t.minutes = sv.playedMinutes();
+    for (const auto& pc : sv.pouches())
+        for (int i = 0; i < pc.second; i++)
+            if (auto it = sv.item(pc.first, (u16)i)) if (it->id()) { t.kinds++; t.items += it->count(); }
+    return t;
+}
+
+bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error)
+{
+    changed = 0;
+    std::unique_ptr<Save> save = Save::Open(savePath, error, false);
+    if (!save) return false;
+    if (save->ReadOnly() || save->IsBank()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    pksm::Sav& sv = *save->d->sav;
+    if (what == SaveTool::MaxMoney) { sv.money(999999); changed = 1; }
+    else
+        for (const auto& pc : sv.pouches())
+        {
+            if (!Refillable(pc.first)) continue;
+            for (int i = 0; i < pc.second; i++)
+            {
+                auto it = sv.item(pc.first, (u16)i);
+                if (!it || !it->id() || it->count() >= 99) continue;
+                it->count(99);
+                sv.item(*it, pc.first, (u16)i);
+                changed++;
+            }
+        }
+    if (!changed) return true;
+    save->d->changed = true;
+    return Commit(*save, error);
+}
+
 Report NuzlockeReport(const std::string& savePath, const std::string& lang)
 {
     Report r;

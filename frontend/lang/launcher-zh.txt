@@ -1087,3 +1087,18 @@ Saved as {}	已保存为{}
 Could not save the report.	无法保存报告。
 The Hub cannot read this save's Pokémon, or it has none yet.	Hub无法读取此存档的宝可梦，或者还没有宝可梦。
 {} Pokémon met in {} places.	遇到了{}只宝可梦，共{}个地点。
+Trainer Card	训练家卡片
+Name, ID, money, badges and time played; money and items with editing on	名字、ID、金钱、徽章和游戏时间；开启编辑后可改金钱和道具
+ID {}	ID {}
+Money {}	金钱 {}
+Badges {}	徽章 {}
+Played {}	游戏时间 {}
+{} items of {} kinds	{}个道具，共{}种
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	要更改金钱或道具，请开启编辑：移动宝可梦、宝可梦的概要、编辑。
+Max Money	金钱最大
+Refill Items	补满道具
+Money set to the most. Your save before it is in the backups.	金钱已设为最大。之前的存档在备份中。
+{} items refilled to 99. Your save before it is in the backups.	已把{}个道具补到99。之前的存档在备份中。
+Every item is at 99 already.	所有道具已经是99。
+Not changed: {}	未更改：{}
+The Hub cannot read this save's trainer card.	Hub无法读取此存档的训练家卡片。

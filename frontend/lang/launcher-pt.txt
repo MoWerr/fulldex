@@ -1072,3 +1072,18 @@ Saved as {}	Salvo como {}
 Could not save the report.	Não foi possível salvar o relatório.
 The Hub cannot read this save's Pokémon, or it has none yet.	O Hub não consegue ler os Pokémon deste save, ou ele ainda não tem nenhum.
 {} Pokémon met in {} places.	{} Pokémon encontrados em {} lugares.
+Trainer Card	Ficha de Treinador
+Name, ID, money, badges and time played; money and items with editing on	Nome, ID, dinheiro, insígnias e tempo de jogo; dinheiro e itens com a edição ativada
+ID {}	ID {}
+Money {}	Dinheiro {}
+Badges {}	Insígnias {}
+Played {}	Jogado {}
+{} items of {} kinds	{} itens de {} tipos
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Para mudar dinheiro ou itens, ative a edição: Mover Pokémon, o Resumo de um Pokémon, Editar.
+Max Money	Dinheiro no máximo
+Refill Items	Reabastecer itens
+Money set to the most. Your save before it is in the backups.	Dinheiro no máximo. Seu save anterior está nos backups.
+{} items refilled to 99. Your save before it is in the backups.	{} itens reabastecidos para 99. Seu save anterior está nos backups.
+Every item is at 99 already.	Todos os itens já estão em 99.
+Not changed: {}	Não alterado: {}
+The Hub cannot read this save's trainer card.	O Hub não consegue ler a ficha de treinador deste save.

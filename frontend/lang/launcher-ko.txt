@@ -1087,3 +1087,18 @@ Saved as {}	{}(으)로 저장했습니다
 Could not save the report.	기록을 저장하지 못했습니다.
 The Hub cannot read this save's Pokémon, or it has none yet.	허브가 이 세이브의 포켓몬을 읽지 못하거나 아직 포켓몬이 없습니다.
 {} Pokémon met in {} places.	{}마리의 포켓몬을 {}곳에서 만났습니다.
+Trainer Card	트레이너 카드
+Name, ID, money, badges and time played; money and items with editing on	이름, ID, 돈, 배지, 플레이 시간. 편집이 켜져 있으면 돈과 도구도
+ID {}	ID {}
+Money {}	돈 {}
+Badges {}	배지 {}
+Played {}	플레이 시간 {}
+{} items of {} kinds	도구 {}개 ({}종류)
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	돈이나 도구를 바꾸려면 편집을 켜세요: 포켓몬 옮기기, 포켓몬 요약, 편집.
+Max Money	돈 최대
+Refill Items	도구 채우기
+Money set to the most. Your save before it is in the backups.	돈을 최대로 했습니다. 이전 세이브는 백업에 있습니다.
+{} items refilled to 99. Your save before it is in the backups.	도구 {}개를 99로 채웠습니다. 이전 세이브는 백업에 있습니다.
+Every item is at 99 already.	모든 도구가 이미 99입니다.
+Not changed: {}	변경하지 않았습니다: {}
+The Hub cannot read this save's trainer card.	허브가 이 세이브의 트레이너 카드를 읽지 못합니다.

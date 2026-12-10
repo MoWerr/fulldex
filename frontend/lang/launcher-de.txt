@@ -1087,3 +1087,18 @@ Saved as {}	Gespeichert als {}
 Could not save the report.	Der Bericht konnte nicht gespeichert werden.
 The Hub cannot read this save's Pokémon, or it has none yet.	Der Hub kann die Pokémon dieses Spielstands nicht lesen, oder er hat noch keine.
 {} Pokémon met in {} places.	{} Pokémon an {} Orten getroffen.
+Trainer Card	Trainerpass
+Name, ID, money, badges and time played; money and items with editing on	Name, ID, Geld, Orden und Spielzeit; Geld und Items mit eingeschaltetem Bearbeiten
+ID {}	ID {}
+Money {}	Geld {}
+Badges {}	Orden {}
+Played {}	Gespielt {}
+{} items of {} kinds	{} Items von {} Arten
+To change money or items, turn on editing: Move Pokémon, a Pokémon's Summary, Edit.	Um Geld oder Items zu ändern, schalte Bearbeiten ein: Pokémon verschieben, die Übersicht eines Pokémon, Bearbeiten.
+Max Money	Geld maximieren
+Refill Items	Items auffüllen
+Money set to the most. Your save before it is in the backups.	Geld auf das Maximum gesetzt. Dein Spielstand von vorher ist in den Sicherungen.
+{} items refilled to 99. Your save before it is in the backups.	{} Items auf 99 aufgefüllt. Dein Spielstand von vorher ist in den Sicherungen.
+Every item is at 99 already.	Alle Items sind schon bei 99.
+Not changed: {}	Nicht geändert: {}
+The Hub cannot read this save's trainer card.	Der Hub kann den Trainerpass dieses Spielstands nicht lesen.

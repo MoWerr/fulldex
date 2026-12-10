@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -254,6 +254,7 @@ inline std::vector<int> SavesRowIds()
 #ifdef SSR_POKEMON_HUB
     // (MYSTERY GIFT: the Gen 4 and Gen 5 DS games, whose Wonder Cards the Hub can give.)
     if (s.ds && s.gameSave.empty()) r.push_back(SV_GIFT);
+    if (SvExists(s.save)) r.push_back(SV_TRAINER);
     if (SvExists(s.save)) r.push_back(SV_NUZLOCKE);
 #endif
     if (s.ds && StateSlots::Exists(SavesStatePath())) r.push_back(SV_QUICK);
@@ -472,6 +473,19 @@ inline bool SavesEnter(int row)
                                        + " Your save as it is now is backed up first" + (cloud ? ", and the new one goes up to the cloud." : "."), items, paths, 0);
     }
 #ifdef SSR_POKEMON_HUB
+    else if (id == SV_TRAINER)
+    {
+        const PokemonHub::TrainerCard t = PokemonHub::TrainerOf(s.save);
+        if (!t.ok) { SavesSay("The Hub cannot read this save's trainer card."); return true; }
+        char id[16], time[24];
+        snprintf(id, sizeof id, "%05d", t.tid);
+        snprintf(time, sizeof time, "%d:%02d", t.hours, t.minutes);
+        const std::string text = t.name + "   \xC2\xB7   ID " + id + "   \xC2\xB7   Money " + std::to_string(t.money) + "   \xC2\xB7   Badges " + std::to_string(t.badges) +
+                                 "   \xC2\xB7   Played " + time + "   \xC2\xB7   " + std::to_string(t.items) + " items of " + std::to_string(t.kinds) + " kinds" +
+                                 (HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon's Summary, Edit.");
+        if (HubEditing()) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Close" }, { "#tool:money", "#tool:items", "#close" }, 2);
+        else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
+    }
     else if (id == SV_NUZLOCKE)
     {
         const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
@@ -658,6 +672,17 @@ inline void SavesPick(const std::string& pick)
         return;
     }
 #ifdef SSR_POKEMON_HUB
+    if (pick == "#tool:money" || pick == "#tool:items")
+    {
+        int changed = 0;
+        std::string error;
+        const bool money = pick == "#tool:money";
+        if (!HubEditing() || !PokemonHub::UseSaveTool(s.save, money ? PokemonHub::SaveTool::MaxMoney : PokemonHub::SaveTool::RefillItems, changed, error))
+        { close(); SavesSay("Not changed: " + SettingSentence(error)); return; }
+        after(money ? std::string("Money set to the most. Your save before it is in the backups.")
+                    : changed ? std::to_string(changed) + " items refilled to 99. Your save before it is in the backups." : std::string("Every item is at 99 already."));
+        return;
+    }
     if (pick == "#nuzlocke")
     {
         const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
@@ -946,6 +971,7 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         case SV_EXPORT: name = "Export Save"; icon = Glass::I_CHEVRON_U; sub = "A copy in the exports folder"; break;
         case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, or from the import folder" : "From the import folder beside your saves"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
+        case SV_TRAINER: name = "Trainer Card"; icon = Glass::I_PEOPLE; sub = "Name, ID, money, badges and time played; money and items with editing on"; break;
         case SV_NUZLOCKE: name = "Nuzlocke Report"; icon = Glass::I_INFO; sub = "Where each Pok\xC3\xA9mon was met: the first in each place, and the rest"; break;
         case SV_GIFT: name = "Mystery Gift"; icon = Glass::I_SPARKLE; sub = "Wonder Cards from the mystery-gift folder beside your saves"; break;
         case SV_QUICK: name = "Play From Quick Save"; icon = Glass::I_PLAY; sub = "Saved " + StateSlots::Friendly(SavesStatePath()); break;

@@ -190,6 +190,13 @@ bool GiveGiftFile(const std::string& savePath, const std::string& file, std::str
 struct Report { std::vector<std::string> lines; int places = 0, pokemon = 0; };
 Report NuzlockeReport(const std::string& savePath, const std::string& lang);
 
+// TRAINER CARD: what the save says of its trainer, and its bag's count. Tools (with editing on): money to the most,
+// and every item the bag has (not key items, TMs or mail) to 99.
+struct TrainerCard { bool ok = false; std::string name; int tid = 0, sid = 0, badges = 0, hours = 0, minutes = 0, items = 0, kinds = 0; long long money = 0; };
+TrainerCard TrainerOf(const std::string& savePath);
+enum class SaveTool { MaxMoney, RefillItems };
+bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
+
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };
 bool SortBox(Save& save, int box, SortBy by, std::string& error);
