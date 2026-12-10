@@ -1114,3 +1114,4 @@ Open it to choose a game.	Abra para escolher um jogo.
 No game has a save yet	Nenhum jogo tem save ainda
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Escolha um jogo para as ferramentas: Presente Misterioso, a Ficha de Treinador, o Relatório Nuzlocke e seus backups, exportações e importações.
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Mudar dinheiro ou itens precisa da edição ativada (Mover Pokémon, um Pokémon, Editar). Cada save é copiado antes de qualquer gravação.
+A ROM hack's save is only read here: its items and data can be its own.	Aqui o save de um hack é só lido: os itens e dados podem ser próprios.

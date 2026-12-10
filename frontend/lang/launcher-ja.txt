@@ -1129,3 +1129,4 @@ Open it to choose a game.	開いてゲームを選んでください。
 No game has a save yet	まだセーブのあるゲームがありません
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	ツールを使うゲームを選んでください: ふしぎなおくりもの、トレーナーカード、ナズロック記録、バックアップ・書き出し・読み込み。
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(ポケモンを移動、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+A ROM hack's save is only read here: its items and data can be its own.	改造ROMのセーブはここでは読むだけです。道具やデータが独自のことがあります。

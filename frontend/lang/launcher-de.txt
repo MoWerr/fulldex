@@ -1129,3 +1129,4 @@ Open it to choose a game.	Öffne es, um ein Spiel zu wählen.
 No game has a save yet	Noch kein Spiel hat einen Spielstand
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Wähle ein Spiel für seine Werkzeuge: Geheimgeschehen, den Trainerpass, den Nuzlocke-Bericht und seine Sicherungen, Exporte und Importe.
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Geld oder Items ändern braucht eingeschaltetes Bearbeiten (Pokémon verschieben, ein Pokémon, Bearbeiten). Jeder Spielstand wird vorher gesichert.
+A ROM hack's save is only read here: its items and data can be its own.	Der Spielstand eines ROM-Hacks wird hier nur gelesen: seine Items und Daten können eigene sein.

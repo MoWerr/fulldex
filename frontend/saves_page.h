@@ -23,6 +23,7 @@ struct SavesState
     std::string rom, name, save, cloudKey; // the game's ROM and name, its save, that save as cloud saves name it
     bool ds = true;
     bool link = false;      // Black 2 or White 2: the Memory Link row
+    bool hack = false;      // a ROM hack: the Hub's tools only read its save (its items and data may be its own)
     size_t dsBytes = 524288; // Named DS hacks may expand their cartridge flash.
     size_t want = 0;        // the save's size when not a DS or GBA game's (a 3DS game's: X and Y 405 KB, Omega Ruby and Alpha Sapphire 472 KB, Ultra Sun and Ultra Moon 435 KB)
     std::string deleted;    // the slot deleted last (kept as <slot>.deleted until Undo Delete)
@@ -220,6 +221,7 @@ inline void SavesFor(const Game& g, const std::string& save)
     if (s.rom != g.rom || s.save != save) { s.deleted.clear(); for (long long& t : s.thumbAt) t = -1; s.healthAt = -2; s.linkAt = -2; }
     s.rom = g.rom; s.name = ShortName(g); s.save = save; s.cloudKey = HubSavePath(g); s.ds = g.platform == DS; s.dsBytes = DsSaveBytes(g); s.want = SavesWant3ds(g);
     s.link = g.platform == DS && (g.code.rfind("IRE", 0) == 0 || g.code.rfind("IRD", 0) == 0);
+    s.hack = IsHack(g);
     s.gameSave.clear();
     if (g.platform == N3DS && !g.folder.empty())
     {
@@ -253,7 +255,7 @@ inline std::vector<int> SavesRowIds()
     if (s.link) r.push_back(SV_LINK);
 #ifdef SSR_POKEMON_HUB
     // (MYSTERY GIFT: the Gen 4 and Gen 5 DS games, whose Wonder Cards the Hub can give.)
-    if (s.ds && s.gameSave.empty()) r.push_back(SV_GIFT);
+    if (s.ds && s.gameSave.empty() && !s.hack) r.push_back(SV_GIFT);
     if (SvExists(s.save)) r.push_back(SV_TRAINER);
     if (SvExists(s.save)) r.push_back(SV_NUZLOCKE);
 #endif
@@ -482,8 +484,8 @@ inline bool SavesEnter(int row)
         snprintf(time, sizeof time, "%d:%02d", t.hours, t.minutes);
         const std::string text = t.name + "   \xC2\xB7   ID " + id + "   \xC2\xB7   Money " + std::to_string(t.money) + "   \xC2\xB7   Badges " + std::to_string(t.badges) +
                                  "   \xC2\xB7   Played " + time + "   \xC2\xB7   " + std::to_string(t.items) + " items of " + std::to_string(t.kinds) + " kinds" +
-                                 (HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon's Summary, Edit.");
-        if (HubEditing()) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Close" }, { "#tool:money", "#tool:items", "#close" }, 2);
+                                 (s.hack ? std::string("   \xC2\xB7   A ROM hack's save is only read here: its items and data can be its own.") : HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon's Summary, Edit.");
+        if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Close" }, { "#tool:money", "#tool:items", "#close" }, 2);
         else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
     }
     else if (id == SV_NUZLOCKE)
@@ -677,6 +679,7 @@ inline void SavesPick(const std::string& pick)
         int changed = 0;
         std::string error;
         const bool money = pick == "#tool:money";
+        if (s.hack) { close(); SavesSay("A ROM hack's save is only read here: its items and data can be its own."); return; }
         if (!HubEditing() || !PokemonHub::UseSaveTool(s.save, money ? PokemonHub::SaveTool::MaxMoney : PokemonHub::SaveTool::RefillItems, changed, error))
         { close(); SavesSay("Not changed: " + SettingSentence(error)); return; }
         after(money ? std::string("Money set to the most. Your save before it is in the backups.")
@@ -705,6 +708,7 @@ inline void SavesPick(const std::string& pick)
     {
         const std::string f = pick.substr(6);
         std::string error, title;
+        if (s.hack) { close(); SavesSay("A ROM hack's save is only read here: its items and data can be its own."); return; }
         if (!PokemonHub::GiveGiftFile(s.save, f, title, error)) { close(); SavesSay("No gift added: " + error); return; }
         fprintf(stderr, "[launcher] mystery gift: %s into %s\n", f.c_str(), s.save.c_str());
         after(title + " is waiting for you: the deliveryman hands it over. Your save before it is in the backups.");
