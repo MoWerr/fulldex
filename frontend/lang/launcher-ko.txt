@@ -1120,3 +1120,12 @@ Pick a Pokémon up with Enter and put it down here, in this game or the other.	E
 THE PARTY IS ARRANGED IN THE GAME	파티는 게임 안에서 정리하세요
 Looks Right	문제 없음
 Check It	확인 필요
+Game Tools	게임 도구
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	이상한소포, 트레이너 카드, 너즐록 기록, 백업
+{} Games	게임 {}개
+{} Game	게임 {}개
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	게임마다의 도구: 이상한 카드 파일로 이상한소포를 보내고, 트레이너 카드를 보고, 포켓몬을 만난 곳의 너즐록 기록을 만들고, 백업으로 되돌릴 수 있습니다.
+Open it to choose a game.	열어서 게임을 고르세요.
+No game has a save yet	아직 세이브가 있는 게임이 없습니다
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	도구를 쓸 게임을 고르세요: 이상한소포, 트레이너 카드, 너즐록 기록, 백업·내보내기·가져오기.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	돈이나 도구를 바꾸려면 편집을 켜세요(포켓몬 옮기기, 포켓몬, 편집). 쓰기 전에 세이브를 백업합니다.

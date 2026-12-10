@@ -4607,8 +4607,46 @@ inline std::vector<std::string> DexActions(int row);
 inline bool DexBack();
 inline void DexOpen();
 #endif
+inline void OpenSaves(const Game& g, const std::string& save); // (saves_page.h, below)
+// THE HUB'S TILES (its first page, as PKForge's home): where each row's tile is, three across, and the rows in the
+// order shown (Move Pokemon, Pokedex, Game Tools; Trade, Cloud Saves, Discord).
+struct HubTileSet { int x[6] = {}, y[6] = {}, w = 0, h = 0; };
+inline HubTileSet& HubTiles() { static HubTileSet t; return t; }
+inline const int* HubTileRows() { static const int r[6] = { 1, 4, 5, 2, 0, 3 }; return r; }
+inline int HubTilePos(int row) { for (int k = 0; k < 6; k++) if (HubTileRows()[k] == row) return k; return 0; }
+inline bool HubTileMove(int dir)
+{
+#ifdef SSR_POKEMON_HUB
+    GlassFocus& F = Focus();
+    int pos = HubTilePos(F.prow);
+    if (dir == 1) { if (pos % 3 == 0) return false; pos--; }
+    else if (dir == 2) { if (pos % 3 < 2) pos++; }
+    else if (dir == 3) { if (pos >= 3) pos -= 3; }
+    else if (dir == 4) { if (pos < 3) pos += 3; }
+    F.prow = HubTileRows()[pos];
+    Hub().version++;
+    return true;
+#else
+    (void)dir;
+    return false;
+#endif
+}
+inline int HubTileAt(int x, int y)
+{
+    const HubTileSet& t = HubTiles();
+    if (t.w <= 0) return -1;
+    for (int k = 0; k < 6; k++) if (x >= t.x[k] && x < t.x[k] + t.w && y >= t.y[k] && y < t.y[k] + t.h) return HubTileRows()[k];
+    return -1;
+}
 inline bool HubEnter(int row)
 {
+    if (HubMode() == 6 && !Mover().open)
+    {
+        // (GAME TOOLS: the game chosen, its Manage Saves.)
+        const std::vector<HubGame> gs = HubGames();
+        if (row >= 0 && row < (int)gs.size() && gs[row].g) OpenSaves(*gs[row].g, gs[row].path);
+        return true;
+    }
     if (MoverGridRow(row)) return MoverGridEnter(row); // (BOXES: pick up, put down)
 #ifdef SSR_POKEMON_HUB
     if (HubMode() == 4 && !Mover().open) return DexEnter(row);
@@ -4618,6 +4656,7 @@ inline bool HubEnter(int row)
     GlassFocus& F = Focus();
     if (row == 0) { HubMode() = 1; F.prow = 0; }
     else if (row == 2) { HubMode() = 2; F.prow = 2; }
+    else if (row == 5) { HubMode() = 6; F.prow = 0; } // (GAME TOOLS)
     else if (row == 3) return false; // (Discord: a link, nothing to open here)
     else if (row == 4) { HubMode() = 4; F.prow = 0;
 #ifdef SSR_POKEMON_HUB
@@ -5736,7 +5775,7 @@ inline int DexPageRows(); // (dex_page.h)
 inline int HubTopRows()
 {
 #ifdef SSR_POKEMON_HUB
-    return 5; // (and COMBINED POKEDEX, #165)
+    return 6; // (and COMBINED POKEDEX, #165; and GAME TOOLS)
 #else
     return 4;
 #endif
@@ -5746,7 +5785,7 @@ inline int HubRows()
 #ifdef SSR_POKEMON_HUB
     if (!Mover().open && HubMode() == 4) return DexPageRows();
 #endif
-    return Mover().open ? MoverRows() : HubMode() == 0 ? HubTopRows() : HubMode() == 2 ? TradeRows() : HubMode() == 3 ? SavesRows() : HUB_FIRST + (int)HubGames().size();
+    return Mover().open ? MoverRows() : HubMode() == 0 ? HubTopRows() : HubMode() == 2 ? TradeRows() : HubMode() == 3 ? SavesRows() : HubMode() == 6 ? (int)HubGames().size() : HUB_FIRST + (int)HubGames().size();
 }
 inline std::vector<std::string> HubActions(int row)
 {
@@ -5756,7 +5795,7 @@ inline std::vector<std::string> HubActions(int row)
 #ifdef SSR_POKEMON_HUB
     if (HubMode() == 4) return DexActions(row);
 #endif
-    if (HubMode() == 0) return {};
+    if (HubMode() == 0 || HubMode() == 6) return {};
     HubLoad();
     const std::vector<HubGame> games = HubGames();
     HubState& h = Hub();
@@ -6019,6 +6058,48 @@ inline void OpenSupportAsk()
     F.dPaths = { "#open:https://buymeacoffee.com/mamesj", "#open:https://paypal.me/mamesj", "#close" };
 }
 #include "saves_page.h"
+// GAME TOOLS (the Hub's sixth tile): the games with a save, each opening its Manage Saves, where Mystery Gift, the
+// Trainer Card, the Nuzlocke Report and the backups are.
+inline void DrawToolsPage(Canvas& c, bool solid, float u, int L, int R, int top, int bottom)
+{
+    GlassFocus& F = Focus();
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint;
+    const std::vector<HubGame> gs = HubGames();
+    const int n = (int)gs.size(), pad = (int)(14 * u), rw = SideRw(R - L, 400, u), gap = (int)(18 * u), lw2 = R - L - rw - gap, lh = bottom - top;
+    const int rowH = (int)(58 * u), rg = (int)(8 * u), vis = std::max(1, (lh - 2 * pad + rg) / (rowH + rg));
+    Menu::FrostBox(c, solid, L, top, lw2, lh, 18 * u);
+    F.prow = std::max(0, std::min(F.prow, std::max(0, n - 1)));
+    F.pact = -1;
+    if (F.prow < F.rScroll) F.rScroll = F.prow;
+    if (F.prow >= F.rScroll + vis) F.rScroll = F.prow - vis + 1;
+    F.rScroll = std::max(0, std::min(F.rScroll, std::max(0, n - vis)));
+    F.pX = L + pad; F.pY = top + pad; F.pW = lw2 - 2 * pad; F.pRow = rowH + rg; F.rVis = vis; F.aW = 0;
+    if (gs.empty()) GT(c, L + pad + (int)(8 * u), top + pad + rowH / 2, "No game has a save yet", 15 * u, hint, true);
+    for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)
+    {
+        const int rx = L + pad, ry = top + pad + (i - F.rScroll) * (rowH + rg), rww = lw2 - 2 * pad, mid = ry + rowH / 2;
+        if (i == F.prow)
+        {
+            if (F.side < 0) Glass::Glow(c, rx, ry, rww, rowH, 14 * u, u);
+            Glass::Round(c, rx, ry, rww, rowH, 14 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
+        }
+        else Glass::Round(c, rx, ry, rww, rowH, 14 * u, SettingsArt::Row, 0x3DFFFFFF, 1.0f * u);
+        Glass::DrawIcon(c, Glass::I_POKEBALL, rx + 28 * u, mid, 11 * u, text);
+        GT(c, rx + (int)(56 * u), mid - 9 * u, gs[i].name.substr(0, gs[i].name.find("  \xC2\xB7  ")), 17 * u, text, true);
+        GT(c, rx + (int)(56 * u), mid + 13 * u, gs[i].g && gs[i].g->hasSave ? "Mystery Gift   \xC2\xB7   Trainer Card   \xC2\xB7   Nuzlocke Report   \xC2\xB7   Backups" : "No Save Yet", 12 * u, hint, false);
+        GT(c, rx + rww - (int)(26 * u), mid, ">", 16 * u, hint, true);
+    }
+    const int dx = R - rw, ix = dx + (int)(22 * u), iw = rw - (int)(44 * u);
+    Menu::FrostBox(c, solid, dx, top, rw, lh, 18 * u);
+    int y = top + (int)(22 * u);
+    GT(c, ix, y + 14 * u, "Game Tools", 22 * u, text, true);
+    y += (int)(48 * u);
+    for (const std::string& line : WrapLines("Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.", 14 * u, iw, false))
+    { GT(c, ix, y + 8 * u, line, 14 * u, text, false); y += (int)(20 * u); }
+    y += (int)(10 * u);
+    for (const std::string& line : WrapLines("Changing money or items needs editing turned on (Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon, Edit). Each save is backed up before anything is written.", 13 * u, iw, false))
+    { GT(c, ix, y + 8 * u, line, 13 * u, hint, false); y += (int)(19 * u); }
+}
 #include "dex_page.h" // (COMBINED POKEDEX: the Hub's fifth row)
 inline std::string SavesTitle() { return LauncherText::Tr("Manage Saves") + "   \xC2\xB7   " + Saves().name; }
 inline int PageRows(int page) { return page == SIDE_LAUNCHER ? LauncherRows() : page == SIDE_ABOUT ? 5 : page == SIDE_ROMS ? std::max(1, (int)RomList().size()) : page == SIDE_HUB ? HubRows() : 0; }
@@ -6126,6 +6207,7 @@ inline bool PageMove(int dir)
         // (The list, and right of it the chosen row's actions: a ROM's, or the Hub's.)
         if (F.page == SIDE_HUB && HubMode() == 3 && !Mover().open && SavesMove(dir)) return true; // (Manage Saves: its slots, a grid)
         if (F.page == SIDE_HUB && Mover().open && F.pact < 0 && F.side < 0 && MoverMove(dir)) return true; // (Move Pokemon: its boxes)
+        if (F.page == SIDE_HUB && HubTop() && F.side < 0 && HubTileMove(dir)) return true; // (the Hub's tiles)
         const int n = F.page == SIDE_HUB ? HubRows() : (int)RomList().size();
         const int na = F.page == SIDE_HUB ? (int)HubActions(F.prow).size() : RomActions();
         if (F.pact >= 0)
@@ -6187,7 +6269,7 @@ inline bool PageBack()
 #ifdef SSR_POKEMON_HUB
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && HubMode() == 4 && !Mover().open && DexBack()) return true; // (a Pokedex page: back to its main page)
 #endif
-    if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && HubMode() != 0) { F.prow = HubMode() == 4 ? 4 : 0; HubMode() = 0; F.rScroll = 0; Hub().version++; return true; }
+    if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && HubMode() != 0) { F.prow = HubMode() == 4 ? 4 : HubMode() == 6 ? 5 : 0; HubMode() = 0; F.rScroll = 0; Hub().version++; return true; }
     if ((F.page == SIDE_ROMS || F.page == SIDE_HUB) && F.side < 0 && F.pact >= 0) { F.pact = -1; return true; }
     if (TilesOn()) { const int pg = F.page; F.page = -1; F.side = pg; return true; } // (the window closed: back on the tile that opened it)
     if (F.side < 0) F.side = F.page;
@@ -6233,6 +6315,7 @@ inline int RomRowAt(int x, int y)
 {
     const GlassFocus& f = Focus();
     if (f.page == SIDE_HUB && Mover().open && Mover().grid && !Mover().swapping) return MoverRowAt(x, y); // (Move Pokemon: its boxes)
+    if (f.page == SIDE_HUB && HubTop() && HubTiles().w > 0) return HubTileAt(x, y); // (the Hub's tiles)
     if ((f.page != SIDE_ROMS && f.page != SIDE_HUB) || f.pW <= 0 || f.pRow <= 0 || x < f.pX || x >= f.pX + f.pW || y < f.pY) return -1;
     const int k = (y - f.pY) / f.pRow;
     const int i = f.rScroll + k;
@@ -6502,7 +6585,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
     const int barH = portP ? (int)(44 * u) : sp.tabsY * 2 + sp.tabsH;
     const int L = sp.bannerX, R = sp.bannerX + sp.bannerW, top = sp.pageTop > 0 ? sp.pageTop : barH + (int)((portP ? 10 : 18) * u), bottom = sp.pageBottom > 0 ? sp.pageBottom : PhoneLook() && c.h > c.w && sp.navY > 0 ? sp.navY - (int)(12 * u) : c.h - (int)((LargeUi() ? 38 : ShortNow() ? 14 : 64) * u); // (a phone sideways: the panels run to the foot of the screen, the back button is in the bar)
     const float titleY = sp.pageTitleY > 0 ? (float)sp.pageTitleY : barH * 0.5f;
-    GT(c, sp.tabsX + (int)(6 * u), titleY, F.page == SIDE_ROMS ? "ROMs" : F.page == SIDE_HUB ? (Mover().open ? "Move Pok\xC3\xA9mon" : HubMode() == 1 ? "Cloud Saves" : HubMode() == 2 ? "Trade" : HubMode() == 3 ? SavesTitle() : HubMode() == 4 ? std::string("Pok\xC3\xA9" "dex") : std::string("Hub")) : F.page == SIDE_SETTINGS ? (F.pageTitle.empty() ? std::string("Settings") : F.pageTitle) : F.page == SIDE_LAUNCHER ? (LauncherMode() == 1 ? "Theme Editor" : LauncherMode() == 2 ? "My Themes" : LauncherMode() == 3 ? "Theme Library" : LauncherMode() == 5 ? "Theme Gallery" : LauncherMode() == 4 ? "Font" : "Launcher") : "About", 26 * u, text, true);
+    GT(c, sp.tabsX + (int)(6 * u), titleY, F.page == SIDE_ROMS ? "ROMs" : F.page == SIDE_HUB ? (Mover().open ? "Move Pok\xC3\xA9mon" : HubMode() == 1 ? "Cloud Saves" : HubMode() == 2 ? "Trade" : HubMode() == 3 ? SavesTitle() : HubMode() == 6 ? std::string("Game Tools") : HubMode() == 4 ? std::string("Pok\xC3\xA9" "dex") : std::string("Hub")) : F.page == SIDE_SETTINGS ? (F.pageTitle.empty() ? std::string("Settings") : F.pageTitle) : F.page == SIDE_LAUNCHER ? (LauncherMode() == 1 ? "Theme Editor" : LauncherMode() == 2 ? "My Themes" : LauncherMode() == 3 ? "Theme Library" : LauncherMode() == 5 ? "Theme Gallery" : LauncherMode() == 4 ? "Font" : "Launcher") : "About", 26 * u, text, true);
     const std::string where = std::string("FullDex   \xC2\xB7   ") + PlatformLabel();
     if (!ShortNow() && !portP) GT(c, R - GW(where, 16 * u, true), titleY, where, 16 * u, hint, true);
     if (F.page == SIDE_ROMS)
@@ -7513,6 +7596,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         return;
     }
     if (F.page == SIDE_HUB && !Mover().open && HubMode() == 3) { DrawSavesPage(c, solid, u, L, R, top, bottom); return; } // (Manage Saves)
+    if (F.page == SIDE_HUB && !Mover().open && HubMode() == 6) { DrawToolsPage(c, solid, u, L, R, top, bottom); return; } // (Game Tools)
 #ifdef SSR_POKEMON_HUB
     if (F.page == SIDE_HUB && !Mover().open && HubMode() == 4) { DrawDexPage(c, solid, u, L, R, top, bottom); return; } // (COMBINED POKEDEX)
 #endif
@@ -7547,6 +7631,96 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         F.rScroll = 0;
         F.pX = L + pad; F.pY = top + pad; F.pW = lw2 - 2 * pad; F.pRow = rowH + rg; F.rVis = n;
         F.aW = 0;
+#ifdef SSR_POKEMON_HUB
+        // (TILES, three across: Move Pokemon, Pokedex, Game Tools; Trade, Cloud Saves, Discord.)
+        const int tg = (int)(14 * u), tw = (lw2 - 2 * pad - 2 * tg) / 3, th = std::min((lhP - 2 * pad - tg) / 2, (int)(tw * 1.15f));
+        HubTileSet& T = HubTiles();
+        T.w = tw; T.h = th;
+        F.pW = 0;
+        for (int pos = 0; pos < 6; pos++)
+        {
+            const int i = HubTileRows()[pos];
+            const int rx = L + pad + (pos % 3) * (tw + tg), ry = top + pad + (pos / 3) * (th + tg);
+            T.x[pos] = rx; T.y[pos] = ry;
+            if (i == F.prow)
+            {
+                if (F.side < 0) Glass::Glow(c, rx, ry, tw, th, 18 * u, u);
+                Glass::Round(c, rx, ry, tw, th, 18 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
+            }
+            else Glass::Round(c, rx, ry, tw, th, 18 * u, SettingsArt::Row, 0x3DFFFFFF, 1.0f * u);
+            std::string name, sub, st;
+            uint32_t col = 0xFFAEB7C4u;
+            if (i == 0)
+            {
+                name = "Cloud Saves";
+                sub = on ? std::string(HubProvider(prov)) + "   \xC2\xB7   " + std::to_string(synced) + " of " + std::to_string(games.size()) + " up to date"
+                         : "Keep your saves the same on every device";
+                if (busy == 1) { st = "Signing In"; col = 0xFFF2C46Bu; }
+                else if (busy == 2) { st = "Syncing"; col = 0xFF8CC8FFu; }
+                else if (on) { st = "On"; col = 0xFF8FE3A2u; }
+                else st = "Off";
+            }
+            else if (i == 2)
+            {
+                name = "Trade";
+                sub = "With a friend online or on the same Wi-Fi, or to another of your devices";
+                st = link.state == HubLink::State::Linked ? "Linked" : link.state == HubLink::State::Online ? "Online" : link.state == HubLink::State::Hosting ? "Room Open" : link.state == HubLink::State::Browsing ? "Looking" : "Same Wi-Fi";
+                if (link.state != HubLink::State::Off) col = 0xFF8CC8FFu;
+            }
+            else if (i == 3)
+            {
+                name = "Fulldex Discord";
+                sub = "Find people to trade with, get help and hear what's coming";
+                st = "Join";
+                col = 0xFF8CC8FFu;
+            }
+#ifdef SSR_POKEMON_HUB
+            else if (i == 4)
+            {
+                const CombinedDex& dex = DexNow();
+                int seen = 0, caught = 0;
+                DexCount(dex, DexRows()[0], seen, caught);
+                name = "Pok\xC3\xA9" "dex";
+                sub = "All your games' Pok\xC3\xA9" "dexes together";
+                st = std::to_string(caught) + " Caught";
+                col = 0xFF8FE3A2u;
+            }
+#endif
+            else
+            {
+                name = "Move Pok\xC3\xA9mon";
+                sub = "Between your own games, as a trade would";
+                st = std::to_string(moverGames) + (moverGames == 1 ? " Save" : " Saves");
+            }
+            if (i == 5)
+            {
+                name = "Game Tools";
+                sub = "Mystery Gift, Trainer Card, Nuzlocke Report and backups";
+                st = std::to_string((int)games.size()) + (games.size() == 1 ? " Game" : " Games");
+                col = 0xFF8CC8FFu;
+            }
+            const int icon = i == 0 ? Glass::I_GLOBE : i == 2 ? Glass::I_PEOPLE : i == 3 ? Glass::I_CHAT : i == 4 ? Glass::I_GRID : i == 5 ? Glass::I_SPARKLE : Glass::I_POKEBALL;
+            if (i == F.prow) { chosenIcon = icon; chosenSt = st; chosenCol = col; }
+            // (the icon large in a glass circle, the name, two lines of what it is, how it stands)
+            const int d = std::min((int)(64 * u), th / 3), cxI = rx + (int)(18 * u), cyI = ry + (int)(18 * u);
+            Glass::Round(c, cxI, cyI, d, d, d * 0.5f, 0x400A111Cu);
+            Glass::Rim(c, cxI, cyI, d, d, d * 0.5f, std::max(1.0f, 1.2f * u), 0x80, 0x18);
+            Glass::DrawIcon(c, icon, cxI + d * 0.5f, cyI + d * 0.5f, d * 0.27f, text);
+            int ty = cyI + d + (int)(22 * u);
+            GTFit(c, rx + (int)(18 * u), ty, name, 18 * u, tw - (int)(36 * u), text, true);
+            ty += (int)(22 * u);
+            int lines = 0;
+            for (const std::string& line : WrapLines(sub, 13 * u, tw - (int)(36 * u)))
+            {
+                if (++lines > 3 || ty > ry + th - (int)(44 * u)) break;
+                GT(c, rx + (int)(18 * u), ty, line, 13 * u, hint, false);
+                ty += (int)(18 * u);
+            }
+            const int chipW = GW(st, 12 * u, true) + (int)(20 * u), chipY = ry + th - (int)(34 * u);
+            Glass::Round(c, rx + (int)(18 * u), chipY, chipW, (int)(22 * u), 11 * u, 0x24FFFFFFu);
+            GT(c, rx + (int)(28 * u), chipY + (int)(11 * u), st, 12 * u, col, true);
+        }
+#else
         for (int i = 0; i < n; i++)
         {
             const int rx = L + pad, ry = top + pad + i * (rowH + rg), rww = lw2 - 2 * pad, mid = ry + rowH / 2;
@@ -7610,6 +7784,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             GT(c, chipX + (int)(10 * u), mid, st, 12 * u, col, true);
             GT(c, rx + rww - (int)(26 * u), mid, ">", 16 * u, hint, true);
         }
+#endif
         // The chosen one: what it does, how it stands.
         const int dx = stkP ? L : R - rw, ix = dx + (int)(22 * u), iw = rw - (int)(44 * u);
         Menu::FrostBox(c, solid, dx, dTopP, rw, dHP, 18 * u);
@@ -7627,9 +7802,14 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             GT(c, cx, cy + 28 * u, v, 15 * u, text, true);
             (void)cw;
         };
-        GT(c, ix, y + 14 * u, F.prow == 0 ? "Cloud Saves" : F.prow == 2 ? "Trade" : F.prow == 3 ? "Fulldex Discord" : F.prow == 4 ? "Pok\xC3\xA9" "dex" : "Move Pok\xC3\xA9mon", 22 * u, text, true);
+        GT(c, ix, y + 14 * u, F.prow == 0 ? "Cloud Saves" : F.prow == 2 ? "Trade" : F.prow == 3 ? "Fulldex Discord" : F.prow == 4 ? "Pok\xC3\xA9" "dex" : F.prow == 5 ? "Game Tools" : "Move Pok\xC3\xA9mon", 22 * u, text, true);
         y += (int)(44 * u);
-        if (F.prow == 0)
+        if (F.prow == 5)
+        {
+            para("Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pok\xC3\xA9mon was met, and go back to a backup.", text, 14 * u);
+            para("Open it to choose a game.", hint, 13 * u);
+        }
+        else if (F.prow == 0)
         {
             if (on)
             {

@@ -1120,3 +1120,12 @@ Pick a Pokémon up with Enter and put it down here, in this game or the other.	�
 THE PARTY IS ARRANGED IN THE GAME	队伍请在游戏中排列
 Looks Right	看起来正常
 Check It	需检查
+Game Tools	游戏工具
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	神秘礼物、训练家卡片、Nuzlocke报告和备份
+{} Games	{}个游戏
+{} Game	{}个游戏
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	每个游戏的工具：用你的神秘卡片文件送出神秘礼物、查看训练家卡片、生成每只宝可梦相遇地点的Nuzlocke报告，以及回到备份。
+Open it to choose a game.	打开以选择游戏。
+No game has a save yet	还没有游戏有存档
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	选择一个游戏来使用其工具：神秘礼物、训练家卡片、Nuzlocke报告，以及备份、导出和导入。
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（移动宝可梦、一只宝可梦、编辑）。写入前会先备份存档。

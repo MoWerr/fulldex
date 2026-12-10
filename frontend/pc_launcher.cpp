@@ -1471,10 +1471,13 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* sub = strchr(hb + 4, ':')) { Launcher::DexOpen(); Launcher::DexEnter(Launcher::Focus().prow); Launcher::Focus().prow = atoi(sub + 1); }
         }
 #endif
+        // (tools: the Hub's Game Tools page; top:n: its first page on row n.)
+        if (!strcmp(hb, "tools")) { Launcher::HubMode() = 0; Launcher::HubEnter(5); }
+        if (!strncmp(hb, "top:", 4)) { Launcher::HubMode() = 0; Launcher::Focus().prow = atoi(hb + 4); }
         if (!strcmp(hb, "tradehost")) Launcher::TradeDo(2, 0);
         if (!strcmp(hb, "tradejoin")) Launcher::TradeDo(2, 1);
         if (!strcmp(hb, "tradeguide")) Launcher::TradeDo(2, 4);
-        if (!strncmp(hb, "trade", 5) || !strcmp(hb, "top") || !strncmp(hb, "dex", 3)) {}
+        if (!strncmp(hb, "trade", 5) || !strcmp(hb, "top") || !strncmp(hb, "dex", 3) || !strcmp(hb, "tools") || !strncmp(hb, "top:", 4)) {}
         else if (!strncmp(hb, "move", 4))
         {
             // (move:from,to opens Move Pokemon; moved:from,to also moves the box's first Pokemon, for real, in the test folder's save copies.)
@@ -3787,7 +3790,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         Launcher::GlassFocus& RF = Launcher::Focus();
                         const int a = Launcher::RomActionAt(mx, my), r = Launcher::RomRowAt(mx, my);
                         if (a >= 0) { RF.side = -1; RF.pact = a; choose(); }
-                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3 || Launcher::MoverGridRow(r)) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
+                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3 || Launcher::HubMode() == 6 || Launcher::MoverGridRow(r)) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
                         break;
                     }
                     if (Launcher::Focus().page == Launcher::SIDE_LAUNCHER)

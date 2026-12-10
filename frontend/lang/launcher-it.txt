@@ -1120,3 +1120,12 @@ Pick a Pokémon up with Enter and put it down here, in this game or the other.	P
 THE PARTY IS ARRANGED IN THE GAME	LA SQUADRA SI ORDINA NEL GIOCO
 Looks Right	Sembra a posto
 Check It	Da controllare
+Game Tools	Strumenti di gioco
+Mystery Gift, Trainer Card, Nuzlocke Report and backups	Dono Segreto, Scheda Allenatore, Resoconto Nuzlocke e copie
+{} Games	{} giochi
+{} Game	{} gioco
+Each game's own tools: give it a Mystery Gift from your Wonder Card files, see its Trainer Card, make a Nuzlocke Report of where every Pokémon was met, and go back to a backup.	Gli strumenti di ogni gioco: dagli un Dono Segreto dai tuoi file di Cartoline Dono, guarda la sua Scheda Allenatore, fai un Resoconto Nuzlocke di dove è stato incontrato ogni Pokémon e torna a una copia.
+Open it to choose a game.	Aprilo per scegliere un gioco.
+No game has a save yet	Nessun gioco ha ancora un salvataggio
+Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Scegli un gioco per i suoi strumenti: Dono Segreto, la Scheda Allenatore, il Resoconto Nuzlocke e le sue copie, esportazioni e importazioni.
+Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Per cambiare soldi o strumenti serve la modifica attiva (Sposta Pokémon, un Pokémon, Modifica). Ogni salvataggio viene copiato prima di scrivere.
