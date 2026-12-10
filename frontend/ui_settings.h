@@ -856,6 +856,38 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
         for (int i = 0; i < n; i++) Glass::DrawIcon(c, Glass::I_CHEVRON_R, px + s * (1.1f + i), py + ph * 0.5f, s * 0.8f, 0xFFFFFFFF);
         break;
     }
+    case Menu::P_SOUND:    // (QUIET GAME MUSIC, FAST FORWARD SOUND, MUSIC THROUGH JINGLES: a speaker, sounding or not)
+    case Menu::P_FFON:     // (FAST FORWARD: on or off)
+    case Menu::P_AUTOSAVE: // (AUTO SAVE STATE)
+    case Menu::P_RESUME:   // (RESUME ON START)
+    {
+        Glass::Round(c, x, y, w, h, r, art == 1 ? 0xFF1C2A3A : 0xFF141A22);
+        const int icon = kind == Menu::P_SOUND ? Glass::I_SPEAKER : kind == Menu::P_FFON ? Glass::I_FAST : kind == Menu::P_AUTOSAVE ? Glass::I_SAVE : Glass::I_LOAD;
+        const float s = std::min(w, h) * 0.22f, cx = x + w * 0.5f, cy = y + h * 0.5f;
+        Glass::DrawIcon(c, icon, cx, cy, s, art == 1 ? 0xFFFFFFFF : 0x70FFFFFF);
+        if (art == 1 && kind == Menu::P_SOUND)
+            for (int i = 1; i <= 2; i++) // (its sound: two arcs' worth of dots to the right)
+                for (int a = -2; a <= 2; a++)
+                    Glass::Round(c, (int)(cx + s * (1.1f + 0.45f * i) - s * 0.05f * a * a), (int)(cy + a * s * 0.22f * i), (int)(s * 0.14f), (int)(s * 0.14f), s * 0.07f, 0xFFFFFFFF);
+        if (art != 1) // (off: struck through)
+            for (int i = 0; i < 24; i++)
+            {
+                const float t = i / 23.0f;
+                Glass::Round(c, (int)(cx - s * 1.2f + t * s * 2.4f - s * 0.08f), (int)(cy - s * 1.2f + t * s * 2.4f - s * 0.08f), (int)(s * 0.16f), (int)(s * 0.16f), s * 0.08f, 0xFFE2574C);
+            }
+        break;
+    }
+    case Menu::P_SLOW: // (SLOW MOTION: the game, and how much slower)
+    {
+        Whole(c, Frame(c), x, y, w, h, r);
+        static const char* const said[] = { "1X", "1/2", "1/4" };
+        const int px = std::max(8, (int)(h * 0.16f));
+        const std::string t = said[std::clamp(art, 0, 2)];
+        const int bw = W(t, px, true, false) + px, bh = px + px / 2, bx = x + (w - bw) / 2, by = y + h - bh - (int)(h * 0.08f);
+        Glass::Round(c, bx, by, bw, bh, bh * 0.5f, 0xC8101820);
+        T(c, bx + px / 2, by + bh - px / 3 - 1, t, px, 0xFFFFFFFF, true, false);
+        break;
+    }
     case Menu::P_TURBO: // (TURBO A: the A button, pressed over and over while it's held when on)
     {
         Glass::Round(c, x, y, w, h, r, 0xFF16202C);
