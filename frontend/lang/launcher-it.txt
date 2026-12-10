@@ -1028,3 +1028,13 @@ An egg has no Showdown text.	Un uovo non ha testo Showdown.
 CHOOSE A BOX TO SORT	SCEGLI UN BOX DA ORDINARE
 IVs / EVs	IV / EV
 Sort This Box	Ordina questo box
+Select	Seleziona
+Unselect	Deseleziona
+Clear Selection	Annulla selezione
+Selected	Selezionato
+Move {} Selected To {}	Sposta {} selezionati in {}
+{} Pokémon moved to {}. Both saves were backed up first.	{} Pokémon spostati in {}. Prima è stata fatta una copia di entrambi i salvataggi.
+{} Pokémon moved to {}. The game's save was backed up first.	{} Pokémon spostati in {}. Prima è stata fatta una copia del salvataggio del gioco.
+{} could not move.	{} non si sono potuti spostare.
+None of them could move there.	Nessuno ha potuto spostarsi lì.
+Could not move them. {}	Impossibile spostarli. {}

@@ -3616,12 +3616,14 @@ struct MoverState
     bool swapping = false;
     int swapBox = 0, swapSlot = 0;
     std::string swapName;
+    std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
     bool summary = false; // (SUMMARY: the chosen Pokemon's stats, moves and more in the panel, in place of the move's check)
 #ifdef SSR_POKEMON_HUB
 #endif
 };
 inline MoverState& Mover() { static MoverState m; return m; }
+inline bool MoverPicked(int box, int slot) { for (const auto& p : Mover().picked) if (p.first == box && p.second == slot) return true; return false; }
 // (Copying text, where the device has a clipboard: the PC sets it.)
 inline std::function<bool(const std::string&)>& PlatformCopy() { static std::function<bool(const std::string&)> f; return f; }
 inline std::string HubLangCode()
@@ -3936,6 +3938,12 @@ inline std::vector<std::string> MoverActions(int row)
         if (ck.evolvesTo) r.push_back("Move And Evolve");
     }
     if (m.a->Generation() == m.b->Generation()) r.push_back("Swap With One In " + toName);
+    r.push_back(MoverPicked(mons[i].box, mons[i].slot) ? "Unselect" : "Select");
+    if (!m.picked.empty())
+    {
+        r.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toName);
+        r.push_back("Clear Selection");
+    }
     r.push_back("Summary");
 #endif
     return r;
@@ -3946,7 +3954,7 @@ inline std::string MoverDo(int row, int act)
     const std::vector<std::string> acts = MoverActions(row);
     if (act < 0 || act >= (int)acts.size()) return "";
     Hub().version++;
-    if (row == 0) { m.from = act; m.box = 0; m.swapping = false; m.msg.clear(); return ""; }
+    if (row == 0) { m.from = act; m.box = 0; m.swapping = false; m.msg.clear(); m.picked.clear(); return ""; }
     if (row == 2) { m.to = act; m.put = -1; m.swapping = false; m.msg.clear(); return ""; }
 #ifdef SSR_POKEMON_HUB
     MoverOpenSaves();
@@ -3970,6 +3978,7 @@ inline std::string MoverDo(int row, int act)
             return "";
         }
         if (m.a) m.box = StepBox(m.box, m.a->Boxes(), a == "Next Box" ? 0 : a == "Previous Box" ? 1 : 2);
+        m.picked.clear();
         return "";
     }
     if (row == 3)
@@ -3983,6 +3992,49 @@ inline std::string MoverDo(int row, int act)
     const int i = row - MOVER_FIRST;
     if (a == "Cancel Swap") { m.swapping = false; m.put = -1; m.msg.clear(); Focus().pact = -1; return ""; }
     if (a == "Summary") { m.summary = true; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Select" || a == "Unselect")
+    {
+        if (i < 0 || i >= (int)mons.size()) return "";
+        const std::pair<int, int> at{ mons[i].box, mons[i].slot };
+        if (a == "Select") m.picked.push_back(at);
+        else m.picked.erase(std::remove(m.picked.begin(), m.picked.end(), at), m.picked.end());
+        m.msg.clear();
+        Focus().pact = -1;
+        return "";
+    }
+    if (a == "Clear Selection") { m.picked.clear(); m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a.rfind("Move ", 0) == 0 && a.find(" Selected To ") != std::string::npos)
+    {
+        if (!m.a || !m.b) return "";
+        // (The party's from the last, as the party closes up behind each one taken.)
+        std::vector<std::pair<int, int>> order = m.picked;
+        std::stable_sort(order.begin(), order.end(), [](const std::pair<int, int>& x, const std::pair<int, int>& y) {
+            if ((x.first == PokemonHub::PARTY) != (y.first == PokemonHub::PARTY)) return x.first != PokemonHub::PARTY;
+            return x.first == PokemonHub::PARTY ? x.second > y.second : false; });
+        const std::vector<MoverGame> gs2 = MoverGames();
+        const std::string toN = gs2[std::min(m.to, (int)gs2.size() - 1)].name;
+        int moved = 0, failed = 0;
+        std::string err;
+        for (const auto& p : order)
+        {
+            std::string e1;
+            if (PokemonHub::Move(*m.a, p.first, p.second, *m.b, false, e1, m.put, -1)) moved++;
+            else failed++;
+        }
+        std::vector<std::string> backups;
+        if (moved && !PokemonHub::Commit(*m.a, *m.b, err, &backups)) m.msg = "Could not move them. " + err;
+        else if (moved)
+        {
+            m.msg = std::to_string(moved) + " Pok\xC3\xA9mon moved to " + toN + "." + (m.a->IsBank() || m.b->IsBank() ? " The game's save was backed up first." : " Both saves were backed up first.");
+            if (failed) m.msg += "   \xC2\xB7   " + std::to_string(failed) + " could not move.";
+        }
+        else m.msg = "None of them could move there.";
+        m.picked.clear();
+        Focus().pact = -1;
+        MoverOpenSaves(true);
+        Hub().version++;
+        return "";
+    }
     if (a == "Close Summary") { m.summary = false; m.msg.clear(); Focus().pact = -1; return ""; }
     if (a == "Copy As Showdown Text")
     {
@@ -7499,6 +7551,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 chip = ck.verdict == PokemonHub::Verdict::Ok ? (m.swapping ? (ck.evolvesTo ? "Can Swap, Evolves" : "Can Swap") : (ck.evolvesTo ? "Can Move, Evolves" : "Can Move"))
                                                              : (m.swapping ? "Can't Swap" : "Can't Move");
                 chipCol = col;
+                if (!m.swapping && MoverPicked(mon.box, mon.slot)) { chip = "Selected"; chipCol = swapCol; }
                 if (MonIcon(mon.species, mon.egg, ic)) DrawMonIcon(c, ic, rx + (int)(2 * u), mid - (int)(21 * u), (int)(40 * u));
                 else Glass::Round(c, rx + (int)(14 * u), mid - (int)(4 * u), (int)(8 * u), (int)(8 * u), 4 * u, col);
                 if (mon.shiny) Glass::DrawIcon(c, Glass::I_SPARKLE, rx + 38 * u, mid - 12 * u, 6 * u, 0xFFF2C46Bu);

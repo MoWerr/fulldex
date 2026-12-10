@@ -1028,3 +1028,13 @@ An egg has no Showdown text.	タマゴはShowdown形式にできません。
 CHOOSE A BOX TO SORT	並べ替えるボックスを選んでください
 IVs / EVs	個体値 / 努力値
 Sort This Box	このボックスを並べ替える
+Select	えらぶ
+Unselect	えらぶのをやめる
+Clear Selection	選択をすべて解除
+Selected	選択中
+Move {} Selected To {}	選んだ{}匹を{}へ移す
+{} Pokémon moved to {}. Both saves were backed up first.	ポケモン{}匹を{}に移しました。先に両方のセーブをバックアップしました。
+{} Pokémon moved to {}. The game's save was backed up first.	ポケモン{}匹を{}に移しました。先にゲームのセーブをバックアップしました。
+{} could not move.	{}匹は移せませんでした。
+None of them could move there.	どれも移せませんでした。
+Could not move them. {}	移せませんでした。{}

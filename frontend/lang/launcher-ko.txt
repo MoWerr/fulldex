@@ -1028,3 +1028,13 @@ An egg has no Showdown text.	알은 Showdown 텍스트가 없습니다.
 CHOOSE A BOX TO SORT	정렬할 박스를 고르세요
 IVs / EVs	개체값 / 노력치
 Sort This Box	이 박스 정렬
+Select	선택
+Unselect	선택 해제
+Clear Selection	선택 모두 해제
+Selected	선택됨
+Move {} Selected To {}	선택한 {}마리를 {}(으)로 옮기기
+{} Pokémon moved to {}. Both saves were backed up first.	포켓몬 {}마리를 {}(으)로 옮겼습니다. 먼저 두 세이브를 모두 백업했습니다.
+{} Pokémon moved to {}. The game's save was backed up first.	포켓몬 {}마리를 {}(으)로 옮겼습니다. 먼저 게임 세이브를 백업했습니다.
+{} could not move.	{}마리는 옮기지 못했습니다.
+None of them could move there.	아무것도 옮기지 못했습니다.
+Could not move them. {}	옮기지 못했습니다. {}

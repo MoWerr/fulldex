@@ -1028,3 +1028,13 @@ An egg has no Showdown text.	蛋没有Showdown文本。
 CHOOSE A BOX TO SORT	请选择要排序的盒子
 IVs / EVs	个体值 / 努力值
 Sort This Box	排序此盒子
+Select	选择
+Unselect	取消选择
+Clear Selection	清除选择
+Selected	已选择
+Move {} Selected To {}	把选中的{}只移到{}
+{} Pokémon moved to {}. Both saves were backed up first.	已把{}只宝可梦移到{}。已先备份两个存档。
+{} Pokémon moved to {}. The game's save was backed up first.	已把{}只宝可梦移到{}。已先备份游戏存档。
+{} could not move.	{}只无法移动。
+None of them could move there.	都无法移到那里。
+Could not move them. {}	无法移动它们。{}
