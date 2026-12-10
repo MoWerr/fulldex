@@ -1484,6 +1484,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             Launcher::MoverShow(true);
             { const auto gl = Launcher::MoverGames(); for (size_t k = 0; k < gl.size(); k++) fprintf(stderr, "test: game %zu %s%s\n", k, gl[k].name.c_str(), gl[k].hack ? " (read only)" : ""); }
             // (movescan: every listed save opened as the Hub opens it, and what it reads there.)
+#ifdef SSR_POKEMON_HUB
             if (!strncmp(hb, "movescan", 8))
             {
                 const auto gl = Launcher::MoverGames();
@@ -1500,6 +1501,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                             sv->GameName().c_str(), sv->Trainer().c_str(), sv->Boxes(), count, sv->ReadOnly() ? ", read only" : "", first.c_str());
                 }
             }
+#endif
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
