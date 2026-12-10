@@ -795,12 +795,12 @@ void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::Hac
 }
 // (A Generation 4 hack's Pokemon: as it is where its species and moves have Generation 4 numbers, else as a newer
 // one with national numbers; one the national list has no name for, or a form, is shown and nothing more.)
-void G4HackMon(const u8* raw, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
+void G4HackMon(const u8* raw, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out, int gen = 4)
 {
     out.raw.assign(raw, raw + 136);
     if (Rd32(raw) == 0 && Rd16(raw + 6) == 0) return;
     std::vector<u8> copy(raw, raw + 136);
-    auto pk4 = pksm::PKX::getPKM(pksm::Generation::FOUR, copy.data(), copy.size());
+    auto pk4 = pksm::PKX::getPKM(gen == 5 ? pksm::Generation::FIVE : pksm::Generation::FOUR, copy.data(), copy.size());
     if (!pk4) return;
     const u16 sp = u16(pk4->species());
     if (sp == 0) return;
@@ -818,12 +818,12 @@ void G4HackMon(const u8* raw, const HackNames& h, int box, int slot, Save::Impl:
     m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
     if (nat <= 0 || nat > 1025 || (sp < h.form.size() && h.form[sp])) return;
     int moves[4];
-    bool old = nat <= 493;
+    bool old = nat <= (gen == 5 ? 649 : 493);
     for (int i = 0; i < 4; i++)
     {
         const u16 mv = u16(pk4->move((u8)i));
         moves[i] = mv < h.natMove.size() ? h.natMove[mv] : 0;
-        if (moves[i] > 467) old = false;
+        if (moves[i] > (gen == 5 ? 559 : 467)) old = false;
     }
     std::unique_ptr<pksm::PKX> pk;
     if (old)
@@ -831,7 +831,7 @@ void G4HackMon(const u8* raw, const HackNames& h, int box, int slot, Save::Impl:
         pk = pk4->clone();
         pk->species(pksm::Species{(u16)nat});
         for (int i = 0; i < 4; i++) pk->move((u8)i, pksm::Move{(u16)moves[i]});
-        if (u16(pk->heldItem()) > 536) pk->heldItem(0); // (an item the hack added)
+        if (u16(pk->heldItem()) > (gen == 5 ? 638 : 536)) pk->heldItem(0); // (an item the hack added)
     }
     else
     {
@@ -1234,8 +1234,125 @@ bool ExpLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romP
     }
     return true;
 }
-// (A hack's own record: CFRU's 58 bytes, an expansion hack's 80, or a Generation 4 hack's 136.)
-size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 ? 136 : d.cfruKind == 4 ? 80 : 58; }
+// --- Boundless Black 2 (PKForge's idea, FullDex's own code) ---
+// (A Generation 5 message file's lines: UTF-16, each line XORed from its end with a key rotated three bits a character.)
+std::string Utf8(u16 c)
+{
+    std::string o;
+    if (c < 0x80) o += (char)c;
+    else if (c < 0x800) { o += (char)(0xC0 | (c >> 6)); o += (char)(0x80 | (c & 0x3F)); }
+    else { o += (char)(0xE0 | (c >> 12)); o += (char)(0x80 | ((c >> 6) & 0x3F)); o += (char)(0x80 | (c & 0x3F)); }
+    return o;
+}
+std::vector<std::string> G5Messages(const std::vector<u8>& r, size_t a, size_t b)
+{
+    std::vector<std::string> out;
+    if (b < a + 0x10) return out;
+    const u16 n = Rd16(&r[a + 2]);
+    const size_t s0 = a + Rd32(&r[a + 0xC]);
+    if (s0 + 4 + (size_t)n * 8 > b) return out;
+    for (u32 i = 0; i < n; i++)
+    {
+        const size_t p = s0 + Rd32(&r[s0 + 4 + i * 8]);
+        const u16 len = Rd16(&r[s0 + 8 + i * 8]);
+        if (len == 0 || p + (size_t)len * 2 > b) return {};
+        std::vector<u16> c(len);
+        for (u16 j = 0; j < len; j++) c[j] = Rd16(&r[p + 2 * j]);
+        u16 key = (u16)(c[len - 1] ^ 0xFFFF);
+        for (int j = len - 1; j >= 0; j--) { c[j] ^= key; key = (u16)((key >> 3) | (key << 13)); }
+        std::string t;
+        for (u16 j = 0; j < len && c[j] != 0xFFFF; j++)
+        {
+            if (c[j] == 0xF000) break; // (a placeholder: none in a name)
+            t += Utf8(c[j]);
+        }
+        out.push_back(t);
+    }
+    return out;
+}
+// (A Black 2 hack's species and move names from its message files: national numbers kept to Genesect and V-create,
+// the names deciding after them.)
+const HackNames& NamesFromNds5(const std::string& romPath)
+{
+    static std::mutex m;
+    static std::map<std::string, HackNames> kept;
+    std::lock_guard<std::mutex> l(m);
+    auto it = kept.find(romPath);
+    if (it != kept.end()) return it->second;
+    HackNames& h = kept[romPath];
+    std::vector<u8> rom;
+    size_t a = 0, b = 0;
+    if (romPath.empty() || !ReadFile(romPath, rom) || !NdsFile(rom, "a/0/0/2", a, b)) return h;
+    for (const auto& f : NarcFiles(rom, a, b))
+    {
+        std::vector<std::string> msg = G5Messages(rom, f.first, f.second);
+        if (msg.size() > 2 && msg[1] == "Bulbasaur" && msg.size() > h.species.size()) h.species = msg;
+        if (msg.size() > 2 && msg[1] == "Pound" && msg[2] == "Karate Chop" && msg.size() > h.moves.size()) h.moves = msg;
+    }
+    if (h.species.size() < 650 || h.moves.size() < 560) return h;
+    std::vector<std::pair<std::string, int>> sk, mk;
+    for (int n = 1; n <= 1025; n++) sk.push_back({ NameKey(i18n::species(pksm::Language::ENG, pksm::Species{(u16)n})), n });
+    for (int n = 1; n <= 919; n++) mk.push_back({ NameKey(i18n::move(pksm::Language::ENG, pksm::Move{(u16)n})), n });
+    std::vector<bool> seen(1026, false);
+    h.nat.assign(h.species.size(), 0);
+    h.form.assign(h.species.size(), false);
+    for (size_t k = 1; k < h.species.size(); k++)
+    {
+        const int n = k <= 649 ? (int)k : MatchName(h.species[k], 11, sk);
+        h.nat[k] = n;
+        if (n > 0) { h.form[k] = seen[n]; seen[n] = true; }
+    }
+    h.natMove.assign(h.moves.size(), 0);
+    for (size_t k = 1; k < h.moves.size(); k++) h.natMove[k] = k <= 559 ? (int)k : MatchName(h.moves[k], 17, mk);
+    h.ok = true;
+    return h;
+}
+// The save: 1 MB, Black 2's save twice (copy A at 0, B at 0xC5000), boxes 1-24 where Black 2 keeps them and 25-40 from
+// 0x25F00, the hack's own checksum table at 0x36200 (magic 0x31053527 at 0x362BC). Read from copy A, read only: the game
+// seals the save with a SHA-256 it checks at boot.
+bool B2HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
+{
+    if (file.size() < 0x100000 || Rd32(&file[0x362BC]) != 0x31053527u) return false;
+    auto shell = std::shared_ptr<u8[]>(new u8[0x80000]());
+    std::copy(file.begin(), file.begin() + 0x80000, shell.get());
+    std::fill(shell.get() + 0x25F00, shell.get() + 0x26000, (u8)0);
+    const u16 c = Ccitt16(shell.get() + 0x25F00, 0x94);
+    shell[0x25FA2] = (u8)c;
+    shell[0x25FA3] = (u8)(c >> 8);
+    d.sav = pksm::Sav::getSave(shell, 0x80000);
+    if (!d.sav || GenNumber(d.sav->generation()) != 5) { d.sav.reset(); return false; }
+    const HackNames& h = NamesFromNds5(romPath);
+    for (int bx = 0; bx < 40; bx++)
+    {
+        const size_t base = bx < 24 ? 0x400 + (size_t)bx * 0x1000 : 0x25F00 + (size_t)(bx - 24) * 0x1000;
+        d.cfruBoxes.emplace_back(30);
+        for (int sl = 0; sl < 30; sl++) G4HackMon(&file[base + (size_t)sl * 136], h, bx, sl, d.cfruBoxes.back()[sl], 5);
+        const size_t nm = bx < 24 ? 0x04 + (size_t)bx * 0x28 : 0x35F00 + (size_t)(bx - 24) * 0x28;
+        std::string n;
+        for (int i = 0; i < 20; i++)
+        {
+            const u16 ch = Rd16(&file[nm + 2 * i]);
+            if (ch == 0xFFFF || ch == 0) break;
+            n += Utf8(ch);
+        }
+        d.cfruNames.push_back(n.empty() ? "BOX " + std::to_string(bx + 1) : n);
+    }
+    d.cfru = true;
+    d.cfruKind = 5;
+    d.cfruGame = "Boundless Black 2";
+    d.cfruTables = &h;
+    d.cfruWritable = false;
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0, named = 0;
+        for (const auto& b2 : d.cfruBoxes) for (const auto& x : b2) if (x.any) { all++; if (x.pk) named++; }
+        fprintf(stderr, "test: hack %s: 40 boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves\n",
+                d.cfruGame.c_str(), all, named, (int)h.species.size(), (int)h.moves.size());
+    }
+    return true;
+}
+// (A hack's own record: CFRU's 58 bytes, an expansion hack's 80, or a Generation 4 or 5 hack's 136.)
+size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 || d.cfruKind == 5 ? 136 : d.cfruKind == 4 ? 80 : 58; }
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
 bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
 {
@@ -1472,6 +1589,7 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
+    if (d.cfruKind == 5) return; // (Boundless Black 2: read only)
     if (d.cfruKind == 4)
     {
         x = Save::Impl::HackSlot();
@@ -1674,6 +1792,12 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
             s->d->sav.reset();
             s->d->cfruBoxes.clear();
             s->d->cfruNames.clear();
+        }
+        if ((romHack || !rom.empty()) && B2HackLoad(*s->d, s->d->original, rom))
+        {
+            s->d->path = path;
+            s->d->readOnly = true;
+            return s;
         }
         if ((romHack || !rom.empty()) && G4HackLoad(*s->d, s->d->original, rom))
         {

@@ -615,7 +615,8 @@ inline bool HubWritableHack(const Game& g)
     {
         std::string n;
         for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
-        return n.find("emerald legacy") != std::string::npos || n.find("emerald-legacy") != std::string::npos;
+        return n.find("emerald legacy") != std::string::npos || n.find("emerald-legacy") != std::string::npos ||
+               n.find("imperium") != std::string::npos; // (pokeemerald-expansion, read and written by the Hub's own reader)
     }
     if (g.platform != DS) return false;
     std::string n;
