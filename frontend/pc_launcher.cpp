@@ -1483,6 +1483,23 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             // (move:from,to opens Move Pokemon; moved:from,to also moves the box's first Pokemon, for real, in the test folder's save copies.)
             Launcher::MoverShow(true);
             { const auto gl = Launcher::MoverGames(); for (size_t k = 0; k < gl.size(); k++) fprintf(stderr, "test: game %zu %s%s\n", k, gl[k].name.c_str(), gl[k].hack ? " (read only)" : ""); }
+            // (movescan: every listed save opened as the Hub opens it, and what it reads there.)
+            if (!strncmp(hb, "movescan", 8))
+            {
+                const auto gl = Launcher::MoverGames();
+                for (size_t k = 0; k < gl.size(); k++)
+                {
+                    std::string err;
+                    auto sv = PokemonHub::Save::Open(gl[k].path, err, gl[k].hack);
+                    if (!sv) { fprintf(stderr, "test: scan %zu %s: %s\n", k, gl[k].name.c_str(), err.c_str()); continue; }
+                    int count = 0;
+                    std::string first;
+                    for (int b = 0; b < sv->Boxes(); b++)
+                        for (const auto& m : sv->Box(b)) { if (count < 12) first += (first.empty() ? "" : ", ") + m.speciesName + " " + std::to_string(m.level) + " #" + std::to_string(m.species) + "/" + std::to_string(m.form); count++; }
+                    fprintf(stderr, "test: scan %zu %s: gen %d, %s, trainer %s, %d boxes, %d pokemon%s; %s\n", k, gl[k].name.c_str(), sv->Generation(),
+                            sv->GameName().c_str(), sv->Trainer().c_str(), sv->Boxes(), count, sv->ReadOnly() ? ", read only" : "", first.c_str());
+                }
+            }
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;

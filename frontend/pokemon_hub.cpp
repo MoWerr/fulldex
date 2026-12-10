@@ -2,6 +2,8 @@
 #include "pokemon_hub.h"
 #include "pkx/PK9.hpp"
 #include "pkx/PK7.hpp"
+#include <functional>
+#include <cstring>
 #include <mutex>
 #include <map>
 
@@ -449,6 +451,167 @@ const HackNames& NamesFromRom(const std::string& romPath)
     return h;
 }
 
+// --- Generation 4 hacks on HeartGold's layout with more room (Heartfelt Gold, Origin HeartGold) ---
+// (A DS ROM's file by its path, through the ROM's own file name table; a NARC's files; a message file's lines.)
+bool NdsFile(const std::vector<u8>& r, const std::string& want, size_t& a, size_t& b)
+{
+    if (r.size() < 0x200) return false;
+    const size_t fnt = Rd32(&r[0x40]), fat = Rd32(&r[0x48]);
+    if (fnt + 8 > r.size() || fat > r.size()) return false;
+    std::function<bool(u16, const std::string&, int)> walk = [&](u16 dir, const std::string& path, int depth) -> bool
+    {
+        if (depth > 8) return false;
+        const size_t e = fnt + (size_t)(dir & 0xFFF) * 8;
+        if (e + 8 > r.size()) return false;
+        size_t p = fnt + Rd32(&r[e]);
+        u16 id = Rd16(&r[e + 4]);
+        while (p < r.size())
+        {
+            const u8 t = r[p++];
+            if (t == 0) break;
+            const size_t n = t & 0x7F;
+            if (p + n > r.size()) return false;
+            const std::string name(r.begin() + p, r.begin() + p + n);
+            p += n;
+            if (t & 0x80)
+            {
+                if (p + 2 > r.size()) return false;
+                const u16 sub = Rd16(&r[p]);
+                p += 2;
+                const std::string full = path + name + "/";
+                if (want.compare(0, full.size(), full) == 0 && walk(sub, full, depth + 1)) return true;
+            }
+            else
+            {
+                if (path + name == want)
+                {
+                    const size_t f = fat + (size_t)id * 8;
+                    if (f + 8 > r.size()) return false;
+                    a = Rd32(&r[f]);
+                    b = Rd32(&r[f + 4]);
+                    return a <= b && b <= r.size();
+                }
+                id++;
+            }
+        }
+        return false;
+    };
+    return walk(0xF000, "", 0);
+}
+std::vector<std::pair<size_t, size_t>> NarcFiles(const std::vector<u8>& r, size_t a, size_t b)
+{
+    std::vector<std::pair<size_t, size_t>> out;
+    if (b - a < 0x20 || memcmp(&r[a], "NARC", 4) != 0) return out;
+    const size_t fatb = a + Rd16(&r[a + 0xC]);
+    if (fatb + 12 > b || memcmp(&r[fatb], "BTAF", 4) != 0) return out;
+    const u32 n = Rd32(&r[fatb + 8]);
+    const size_t fntb = fatb + Rd32(&r[fatb + 4]);
+    if (fntb + 8 > b) return out;
+    const size_t img = fntb + Rd32(&r[fntb + 4]) + 8;
+    for (u32 i = 0; i < n && fatb + 12 + i * 8 + 8 <= b; i++)
+    {
+        const size_t x = img + Rd32(&r[fatb + 12 + i * 8]), y = img + Rd32(&r[fatb + 16 + i * 8]);
+        if (x > y || y > b) return {};
+        out.push_back({ x, y });
+    }
+    return out;
+}
+// (Generation 4's letters, as far as names need them: digits, letters, space and a few marks.)
+std::string G4Char(u16 c)
+{
+    if (c >= 0x121 && c <= 0x12A) return std::string(1, (char)('0' + c - 0x121));
+    if (c >= 0x12B && c <= 0x144) return std::string(1, (char)('A' + c - 0x12B));
+    if (c >= 0x145 && c <= 0x15E) return std::string(1, (char)('a' + c - 0x145));
+    switch (c)
+    {
+        case 0x1DE: return " ";
+        case 0x1AE: return ".";
+        case 0x1B3: return "'";
+        case 0x1BE: return "-";
+        case 0x1AB: return "!";
+        case 0x1AC: return "?";
+        case 0x1C4: return ":";
+        case 0x188: return "\xC3\xA9"; // (é)
+        case 0x1BB: return "\xE2\x99\x82"; // (♂)
+        case 0x1BC: return "\xE2\x99\x80"; // (♀)
+    }
+    return std::string();
+}
+std::string G4Text(const u8* p, size_t chars)
+{
+    std::string s;
+    for (size_t i = 0; i < chars; i++)
+    {
+        const u16 c = Rd16(p + 2 * i);
+        if (c == 0xFFFF) break;
+        s += G4Char(c);
+    }
+    return s;
+}
+std::vector<std::string> G4Messages(const std::vector<u8>& r, size_t a, size_t b)
+{
+    std::vector<std::string> out;
+    if (b - a < 4) return out;
+    const u16 n = Rd16(&r[a]), seed = Rd16(&r[a + 2]);
+    if (a + 4 + (size_t)n * 8 > b) return out;
+    for (u32 i = 0; i < n; i++)
+    {
+        u32 k = ((u32)seed * 0x2FD) & 0xFFFF;
+        k = (k * (i + 1)) & 0xFFFF;
+        k |= k << 16;
+        const u32 off = Rd32(&r[a + 4 + i * 8]) ^ k, len = Rd32(&r[a + 8 + i * 8]) ^ k;
+        if (a + off + (size_t)len * 2 > b || len > 512) return {};
+        u16 key = (u16)((0x91BD3u * (i + 1)) & 0xFFFF);
+        std::string s;
+        for (u32 j = 0; j < len; j++)
+        {
+            const u16 c = Rd16(&r[a + off + j * 2]) ^ key;
+            key = (u16)(key + 0x493D);
+            if (c == 0xFFFF) break;
+            s += G4Char(c);
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+// (A HeartGold hack's species and move names, from its message files: national numbers kept to Arceus and Shadow
+// Force, the names deciding after them.)
+const HackNames& NamesFromNds(const std::string& romPath)
+{
+    static std::mutex m;
+    static std::map<std::string, HackNames> kept;
+    std::lock_guard<std::mutex> l(m);
+    auto it = kept.find(romPath);
+    if (it != kept.end()) return it->second;
+    HackNames& h = kept[romPath];
+    std::vector<u8> rom;
+    size_t a = 0, b = 0;
+    if (romPath.empty() || !ReadFile(romPath, rom) || !NdsFile(rom, "a/0/2/7", a, b)) return h;
+    for (const auto& f : NarcFiles(rom, a, b))
+    {
+        std::vector<std::string> msg = G4Messages(rom, f.first, f.second);
+        if (msg.size() > 2 && (msg[1] == "Bulbasaur" || msg[1] == "BULBASAUR") && msg.size() > h.species.size()) h.species = msg;
+        if (msg.size() > 2 && (msg[1] == "Pound" || msg[1] == "POUND") && (msg[2] == "Karate Chop" || msg[2] == "KARATE CHOP") && msg.size() > h.moves.size()) h.moves = msg;
+    }
+    if (h.species.size() < 494 || h.moves.size() < 468) return h;
+    std::vector<std::pair<std::string, int>> sk, mk;
+    for (int n = 1; n <= 1025; n++) sk.push_back({ NameKey(i18n::species(pksm::Language::ENG, pksm::Species{(u16)n})), n });
+    for (int n = 1; n <= 919; n++) mk.push_back({ NameKey(i18n::move(pksm::Language::ENG, pksm::Move{(u16)n})), n });
+    std::vector<bool> seen(1026, false);
+    h.nat.assign(h.species.size(), 0);
+    h.form.assign(h.species.size(), false);
+    for (size_t k = 1; k < h.species.size(); k++)
+    {
+        const int n = k <= 493 ? (int)k : MatchName(h.species[k], 11, sk);
+        h.nat[k] = n;
+        if (n > 0) { h.form[k] = seen[n]; seen[n] = true; }
+    }
+    h.natMove.assign(h.moves.size(), 0);
+    for (size_t k = 1; k < h.moves.size(); k++) h.natMove[k] = k <= 467 ? (int)k : MatchName(h.moves[k], 13, mk);
+    h.ok = true;
+    return h;
+}
+
 std::mutex& HackRomLock() { static std::mutex m; return m; }
 std::map<std::string, std::string>& HackRoms() { static std::map<std::string, std::string> m; return m; }
 
@@ -625,6 +788,156 @@ void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::Hac
     m.heldItem = 0;
     out.pk = std::move(pk);
 }
+// (A Generation 4 hack's Pokemon: as it is where its species and moves have Generation 4 numbers, else as a newer
+// one with national numbers; one the national list has no name for, or a form, is shown and nothing more.)
+void G4HackMon(const u8* raw, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
+{
+    out.raw.assign(raw, raw + 136);
+    if (Rd32(raw) == 0 && Rd16(raw + 6) == 0) return;
+    std::vector<u8> copy(raw, raw + 136);
+    auto pk4 = pksm::PKX::getPKM(pksm::Generation::FOUR, copy.data(), copy.size());
+    if (!pk4) return;
+    const u16 sp = u16(pk4->species());
+    if (sp == 0) return;
+    out.any = true;
+    const std::string romName = sp < h.species.size() ? h.species[sp] : std::string();
+    const int nat = sp < h.nat.size() ? h.nat[sp] : 0;
+    Mon& m = out.shown;
+    m.box = box;
+    m.slot = slot;
+    m.pid = pk4->PID();
+    m.nickname = pk4->nickname();
+    m.trainer = pk4->otName();
+    m.egg = pk4->egg();
+    m.shiny = pk4->shiny();
+    m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
+    if (nat <= 0 || nat > 1025 || (sp < h.form.size() && h.form[sp])) return;
+    int moves[4];
+    bool old = nat <= 493;
+    for (int i = 0; i < 4; i++)
+    {
+        const u16 mv = u16(pk4->move((u8)i));
+        moves[i] = mv < h.natMove.size() ? h.natMove[mv] : 0;
+        if (moves[i] > 467) old = false;
+    }
+    std::unique_ptr<pksm::PKX> pk;
+    if (old)
+    {
+        pk = pk4->clone();
+        pk->species(pksm::Species{(u16)nat});
+        for (int i = 0; i < 4; i++) pk->move((u8)i, pksm::Move{(u16)moves[i]});
+        if (u16(pk->heldItem()) > 536) pk->heldItem(0); // (an item the hack added)
+    }
+    else
+    {
+        if (nat <= 807) pk = pksm::PKX::getPKM<pksm::PK7>(nullptr, 0);
+        else pk = pksm::PKX::getPKM<pksm::PK9>(nullptr, 0);
+        if (!pk) return;
+        pk->species(pksm::Species{(u16)nat});
+        pk->PID(pk4->PID());
+        pk->encryptionConstant(pk4->PID());
+        pk->TID(pk4->TID());
+        pk->SID(pk4->SID());
+        pk->language(pksm::Language::ENG);
+        pk->experience(pk4->experience());
+        pk->nature(pksm::Nature{(u8)(pk4->PID() % 25)});
+        pk->otName(m.trainer.empty() ? std::string("-") : m.trainer);
+        pk->nickname(m.nickname.empty() ? romName : m.nickname);
+        pk->nicknamed(NameKey(m.nickname) != NameKey(romName));
+        pk->otFriendship(pk4->otFriendship());
+        pk->egg(m.egg);
+        const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+        for (int i = 0; i < 6; i++) { pk->iv(order[i], pk4->iv(order[i])); pk->ev(order[i], pk4->ev(order[i])); }
+        for (int i = 0; i < 4; i++) pk->move((u8)i, pksm::Move{(u16)moves[i]});
+        pk->ball(pk4->ball());
+        pk->metLevel(pk4->metLevel());
+        pk->otGender(pk4->otGender());
+    }
+    pk->refreshChecksum();
+    m = MonOf(*pk, box, slot);
+    m.speciesName = Upper(romName);
+    m.egg = pk4->egg();
+    m.shiny = pk4->shiny();
+    if (!old) m.heldItem = 0;
+    out.pk = std::move(pk);
+}
+u16 Ccitt16(const u8* p, size_t n)
+{
+    u16 c = 0xFFFF;
+    for (size_t i = 0; i < n; i++)
+    {
+        c ^= (u16)(p[i] << 8);
+        for (int k = 0; k < 8; k++) c = (c & 0x8000) ? (u16)((c << 1) ^ 0x1021) : (u16)(c << 1);
+    }
+    return c;
+}
+// (A HeartGold-layout block of a Generation 4 hack: where it starts, how long it is, and its save count, from a footer
+// whose checksum is right.)
+struct G4Block { size_t start = 0, size = 0; u32 count = 0; };
+std::vector<G4Block> G4Blocks(const std::vector<u8>& f, size_t from, size_t to)
+{
+    std::vector<G4Block> out;
+    for (size_t i = from + 0x10; i + 8 <= to; i += 4)
+    {
+        if (Rd32(&f[i]) != 0x20060623) continue;
+        const u32 size = Rd32(&f[i - 4]);
+        if (size < 0x1000 || i + 8 < (size_t)size || i + 8 - size < from) continue;
+        const size_t start = i + 8 - size;
+        if (Ccitt16(&f[start], size - 0x10) != Rd16(&f[i + 6])) continue;
+        out.push_back({ start, size, Rd32(&f[i - 8]) });
+    }
+    return out;
+}
+bool G4HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
+{
+    if (file.size() < 0x80000) return false;
+    // (Each copy: a general block at its start and the boxes' block after it; the newer of each, as the game does.)
+    const G4Block* gen = nullptr;
+    const G4Block* box = nullptr;
+    std::vector<G4Block> copies[2] = { G4Blocks(file, 0, 0x40000), G4Blocks(file, 0x40000, 0x80000) };
+    for (int c = 0; c < 2; c++)
+    {
+        if (copies[c].size() != 2 || copies[c][0].start != (size_t)c * 0x40000) continue;
+        if (!gen || copies[c][0].count > gen->count) gen = &copies[c][0];
+        if (!box || copies[c][1].count > box->count) box = &copies[c][1];
+    }
+    if (!gen || !box || box->size < 0x1000 * 18 + 0x10) return false;
+    if (gen->size == 0xF628 && box->size == 0x12310) return false; // (HeartGold itself: not a hack's room)
+    // (A HeartGold save the Hub can ask the trainer's name of: the general block under HeartGold's own footer.)
+    auto shell = std::shared_ptr<u8[]>(new u8[0x80000]());
+    const u32 len = 0xF628, magic = 0x20060623;
+    for (size_t at : { (size_t)0, (size_t)0x40000 }) // (both copies the same, so either is the current one)
+    {
+        std::copy(file.begin() + gen->start, file.begin() + gen->start + std::min<size_t>(gen->size - 0x10, 0xF618), shell.get() + at);
+        memcpy(shell.get() + at + 0xF61C, &len, 4);
+        memcpy(shell.get() + at + 0xF620, &magic, 4);
+    }
+    d.sav = pksm::Sav::getSave(shell, 0x80000);
+    if (!d.sav || GenNumber(d.sav->generation()) != 4) { d.sav.reset(); return false; }
+    const HackNames& h = NamesFromNds(romPath);
+    const int boxes = (int)((box->size - 0x10) / 0x1000);
+    const size_t names = box->start + (size_t)boxes * 0x1000 + 8;
+    for (int b = 0; b < boxes; b++)
+    {
+        d.cfruBoxes.emplace_back(30);
+        for (int s = 0; s < 30; s++) G4HackMon(&file[box->start + (size_t)b * 0x1000 + (size_t)s * 136], h, b, s, d.cfruBoxes.back()[s]);
+        std::string n = names + (size_t)b * 0x28 + 0x28 <= box->start + box->size - 0x10 ? G4Text(&file[names + (size_t)b * 0x28], 20) : std::string();
+        d.cfruNames.push_back(n.empty() ? "BOX " + std::to_string(b + 1) : n);
+    }
+    d.cfru = true;
+    d.cfruKind = 3;
+    d.cfruGame = romPath.empty() ? std::string("HeartGold hack") : S(P(romPath).stem());
+    d.cfruTables = &h;
+    d.cfruWritable = false;
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0, named = 0;
+        for (const auto& b : d.cfruBoxes) for (const auto& x : b) if (x.any) { all++; if (x.pk) named++; }
+        fprintf(stderr, "test: hack %s: %d boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves\n",
+                d.cfruGame.c_str(), boxes, all, named, (int)h.species.size(), (int)h.moves.size());
+    }
+    return true;
+}
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
 bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
 {
@@ -783,6 +1096,7 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 // A slot's bytes set (or emptied), and what the box shows of it made again.
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
+    if (d.cfruKind == 3) return; // (a Generation 4 hack's save: read only)
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
     x = Save::Impl::HackSlot();
     std::vector<u8> r = raw;
@@ -874,7 +1188,24 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
     auto data = std::shared_ptr<u8[]>(new u8[size]);
     std::copy(s->d->original.begin(), s->d->original.begin() + size, data.get());
     s->d->sav = pksm::Sav::getSave(data, (u32)size);
-    if (!s->d->sav || GenNumber(s->d->sav->generation()) == 0) { error = "THIS SAVE IS NOT ONE THE HUB KNOWS"; return nullptr; }
+    if (!s->d->sav || GenNumber(s->d->sav->generation()) == 0)
+    {
+        std::string rom;
+        {
+            std::lock_guard<std::mutex> l(HackRomLock());
+            auto it = HackRoms().find(path);
+            if (it != HackRoms().end()) rom = it->second;
+        }
+        s->d->sav.reset();
+        if (romHack && G4HackLoad(*s->d, s->d->original, rom))
+        {
+            s->d->path = path;
+            s->d->readOnly = true; // (reading first; writing these saves comes after)
+            return s;
+        }
+        error = "THIS SAVE IS NOT ONE THE HUB KNOWS";
+        return nullptr;
+    }
     s->d->path = path;
     s->d->readOnly = romHack;
     bool gbaHack = false;

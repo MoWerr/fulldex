@@ -3680,7 +3680,7 @@ inline std::vector<MoverGame> MoverGames()
     std::vector<MoverGame> r;
     for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) && !HubWritableHack(*g.g) });
 #ifdef SSR_POKEMON_HUB
-    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave && g.g->platform == GBA && IsHack(*g.g)) PokemonHub::Save::SetHackRom(g.path, g.g->rom);
+    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave && (g.g->platform == GBA || g.g->platform == DS) && IsHack(*g.g)) PokemonHub::Save::SetHackRom(g.path, g.g->rom);
     // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
     if (!r.empty())
     {
@@ -3794,14 +3794,16 @@ inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
         I.tried = true;
         const Game* pick = nullptr;
         bool gen5 = false;
-        for (const Game& g : RomList())
-        {
-            if (!g.known || g.platform != DS || g.code.size() < 4) continue;
-            const bool five = g.code[0] == 'I' && g.code[1] == 'R';
-            const bool four = g.code.rfind("IPK", 0) == 0 || g.code.rfind("IPG", 0) == 0 || g.code.rfind("CPU", 0) == 0;
-            if (five && !gen5) { pick = &g; gen5 = true; }
-            else if (four && !pick) pick = &g;
-        }
+        // (The games themselves before any ROM hack: a hack may have its own icons in its own order.)
+        for (int hacks = 0; hacks < 2 && !gen5; hacks++)
+            for (const Game& g : RomList())
+            {
+                if (!g.known || g.platform != DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+                const bool five = g.code[0] == 'I' && g.code[1] == 'R';
+                const bool four = g.code.rfind("IPK", 0) == 0 || g.code.rfind("IPG", 0) == 0 || g.code.rfind("CPU", 0) == 0;
+                if (five && !gen5) { pick = &g; gen5 = true; }
+                else if (four && !pick) pick = &g;
+            }
         if (pick)
             if (FILE* f = fopen(pick->rom.c_str(), "rb"))
             {
@@ -3850,6 +3852,8 @@ inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
         }
         if (Icons3ds::Icon(set3, species, out)) return true;
     }
+    // (Past the DS games' own Pokemon their icon files hold forms, not species: none rather than another's.)
+    if (!egg && species > (I.meta.gen5 ? 649 : 493)) return false;
     return I.meta.MonIcon(species, egg, out);
 }
 inline void DrawMonIcon(Canvas& c, const std::vector<uint32_t>& ic, int x, int y, int size)
