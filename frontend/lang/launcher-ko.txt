@@ -1081,3 +1081,9 @@ The Pokémon's Nickname	포켓몬의 이름
 The box is renamed.	박스 이름을 바꿨습니다.
 Could not rename it. {}	이름을 바꾸지 못했습니다. {}
 Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	다음 박스와 이전 박스로 뱅크의 박스를 넘겨 봅니다. 끝에는 항상 빈 박스가 있습니다.
+Nuzlocke Report	너즐록 기록
+Where each Pokémon was met: the first in each place, and the rest	포켓몬을 만난 곳: 장소마다 첫 포켓몬과 나머지
+Saved as {}	{}(으)로 저장했습니다
+Could not save the report.	기록을 저장하지 못했습니다.
+The Hub cannot read this save's Pokémon, or it has none yet.	허브가 이 세이브의 포켓몬을 읽지 못하거나 아직 포켓몬이 없습니다.
+{} Pokémon met in {} places.	{}마리의 포켓몬을 {}곳에서 만났습니다.

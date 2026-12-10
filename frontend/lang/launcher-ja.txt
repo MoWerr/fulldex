@@ -1081,3 +1081,9 @@ The Pokémon's Nickname	ポケモンのニックネーム
 The box is renamed.	ボックスの名前を変えました。
 Could not rename it. {}	名前を変えられませんでした。{}
 Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	次のボックスと前のボックスでバンクのボックスを見られます。最後にはいつも空のボックスがあります。
+Nuzlocke Report	ナズロック記録
+Where each Pokémon was met: the first in each place, and the rest	ポケモンと出会った場所: 場所ごとの最初の1匹と、そのほか
+Saved as {}	{}として保存しました
+Could not save the report.	記録を保存できませんでした。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hubはこのセーブのポケモンを読めないか、まだポケモンがいません。
+{} Pokémon met in {} places.	{}匹のポケモンと{}か所で出会いました。

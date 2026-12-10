@@ -1081,3 +1081,9 @@ The Pokémon's Nickname	宝可梦的昵称
 The box is renamed.	盒子已重命名。
 Could not rename it. {}	无法重命名。{}
 Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	用下一个盒子和上一个盒子浏览银行的盒子；最后总有一个空盒子。
+Nuzlocke Report	Nuzlocke报告
+Where each Pokémon was met: the first in each place, and the rest	每只宝可梦的相遇地点：每个地点的第一只和其余的
+Saved as {}	已保存为{}
+Could not save the report.	无法保存报告。
+The Hub cannot read this save's Pokémon, or it has none yet.	Hub无法读取此存档的宝可梦，或者还没有宝可梦。
+{} Pokémon met in {} places.	遇到了{}只宝可梦，共{}个地点。

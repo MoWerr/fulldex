@@ -184,6 +184,12 @@ struct Gift { std::string file, title; int generation = 0, species = 0; bool pok
 std::vector<Gift> GiftsIn(const std::string& folder, const std::string& savePath);
 bool GiveGiftFile(const std::string& savePath, const std::string& file, std::string& title, std::string& error);
 
+// NUZLOCKE REPORT: the save's Pokemon (party and boxes) by where they were met, each place's first and the others,
+// in the language given. lines: one a place ("Route 201: Starly, Lv 3   +2: Bidoof, Kricketot"); places and
+// pokemon: the counts.
+struct Report { std::vector<std::string> lines; int places = 0, pokemon = 0; };
+Report NuzlockeReport(const std::string& savePath, const std::string& lang);
+
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };
 bool SortBox(Save& save, int box, SortBy by, std::string& error);

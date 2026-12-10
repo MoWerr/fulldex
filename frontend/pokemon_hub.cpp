@@ -961,6 +961,44 @@ std::string CardTitle(const pksm::WCX& wc)
 }
 }
 
+Report NuzlockeReport(const std::string& savePath, const std::string& lang)
+{
+    Report r;
+    std::string err;
+    std::unique_ptr<Save> save = Save::Open(savePath, err, false);
+    if (!save || save->IsBank()) return r;
+    const pksm::Language l = LangOf(lang);
+    struct Met { std::string where; std::vector<std::string> mons; };
+    std::vector<Met> places;
+    auto add = [&](const pksm::PKX& pk) {
+        if (pk.egg()) return;
+        // (Only those caught in this game: a traded or transferred one was met somewhere else.)
+        const std::string where = Named(l, [&](pksm::Language x) { return i18n::location(x, pk.generation(), pk.metLocation()); });
+        const std::string sp = Named(l, [&](pksm::Language x) { return i18n::species(x, pk.species()); });
+        const std::string nick = pk.nickname();
+        const std::string who = (nick.empty() || nick == sp ? sp : nick + " (" + sp + ")") + ", Lv " + std::to_string((int)pk.level());
+        for (Met& m : places) if (m.where == where) { m.mons.push_back(who); r.pokemon++; return; }
+        places.push_back({ where, { who } });
+        r.pokemon++;
+    };
+    for (int slot = 0; slot < 6; slot++) if (auto pk = save->d->At(PARTY, slot)) add(*pk);
+    for (int b = 0; b < save->Boxes(); b++)
+        for (int slot = 0; slot < 30; slot++) if (auto pk = save->d->At(b, slot)) add(*pk);
+    std::sort(places.begin(), places.end(), [](const Met& a, const Met& b) { return a.where < b.where; });
+    for (const Met& m : places)
+    {
+        std::string line = (m.where.empty() ? std::string("?") : m.where) + ": " + m.mons[0];
+        if (m.mons.size() > 1)
+        {
+            line += "   +" + std::to_string(m.mons.size() - 1) + ": ";
+            for (size_t i = 1; i < m.mons.size(); i++) line += (i > 1 ? "; " : "") + m.mons[i];
+        }
+        r.lines.push_back(line);
+    }
+    r.places = (int)places.size();
+    return r;
+}
+
 std::vector<Gift> GiftsIn(const std::string& folder, const std::string& savePath)
 {
     std::vector<Gift> out;

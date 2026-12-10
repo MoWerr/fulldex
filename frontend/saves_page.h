@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -254,6 +254,7 @@ inline std::vector<int> SavesRowIds()
 #ifdef SSR_POKEMON_HUB
     // (MYSTERY GIFT: the Gen 4 and Gen 5 DS games, whose Wonder Cards the Hub can give.)
     if (s.ds && s.gameSave.empty()) r.push_back(SV_GIFT);
+    if (SvExists(s.save)) r.push_back(SV_NUZLOCKE);
 #endif
     if (s.ds && StateSlots::Exists(SavesStatePath())) r.push_back(SV_QUICK);
     if (!s.deleted.empty() && SvExists(s.deleted + ".deleted")) r.push_back(SV_UNDO);
@@ -471,6 +472,16 @@ inline bool SavesEnter(int row)
                                        + " Your save as it is now is backed up first" + (cloud ? ", and the new one goes up to the cloud." : "."), items, paths, 0);
     }
 #ifdef SSR_POKEMON_HUB
+    else if (id == SV_NUZLOCKE)
+    {
+        const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
+        if (rep.lines.empty()) { SavesSay("The Hub cannot read this save's Pok\xC3\xA9mon, or it has none yet."); return true; }
+        std::string text = std::to_string(rep.pokemon) + " Pok\xC3\xA9mon met in " + std::to_string(rep.places) + " places.";
+        // (The dialog's text runs on: each place's first, the rest in the text file.)
+        for (size_t i = 0; i < rep.lines.size() && i < 6; i++) text += "   \xC2\xB7   " + rep.lines[i].substr(0, rep.lines[i].find("   +"));
+        if (rep.lines.size() > 6) text += "   \xC2\xB7   ...";
+        SavesDialog(17, "Nuzlocke Report", text, { "Save As A Text File", "Close" }, { "#nuzlocke", "#close" }, 0);
+    }
     else if (id == SV_GIFT)
     {
         if (!has) { SavesSay("There is no save for " + s.name + " yet: play it and save once, then add a gift."); return true; }
@@ -647,6 +658,24 @@ inline void SavesPick(const std::string& pick)
         return;
     }
 #ifdef SSR_POKEMON_HUB
+    if (pick == "#nuzlocke")
+    {
+        const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
+        const std::string dir = SvDir(s.save) + "/reports";
+        { std::error_code ec; std::filesystem::create_directories(std::filesystem::u8path(dir), ec); }
+        const std::string file = dir + "/" + s.name + " - Nuzlocke Report.txt";
+        bool ok = false;
+        if (FILE* f = fopen(file.c_str(), "wb"))
+        {
+            std::string all = s.name + "\n" + std::to_string(rep.pokemon) + " Pokemon met in " + std::to_string(rep.places) + " places\n\n";
+            for (const std::string& line : rep.lines) all += line + "\n";
+            ok = fwrite(all.data(), 1, all.size(), f) == all.size();
+            fclose(f);
+        }
+        close();
+        SavesSay(ok ? "Saved as " + file : std::string("Could not save the report."));
+        return;
+    }
     if (pick.rfind("#gift:", 0) == 0)
     {
         const std::string f = pick.substr(6);
@@ -917,6 +946,7 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         case SV_EXPORT: name = "Export Save"; icon = Glass::I_CHEVRON_U; sub = "A copy in the exports folder"; break;
         case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, or from the import folder" : "From the import folder beside your saves"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
+        case SV_NUZLOCKE: name = "Nuzlocke Report"; icon = Glass::I_INFO; sub = "Where each Pok\xC3\xA9mon was met: the first in each place, and the rest"; break;
         case SV_GIFT: name = "Mystery Gift"; icon = Glass::I_SPARKLE; sub = "Wonder Cards from the mystery-gift folder beside your saves"; break;
         case SV_QUICK: name = "Play From Quick Save"; icon = Glass::I_PLAY; sub = "Saved " + StateSlots::Friendly(SavesStatePath()); break;
         case SV_UNDO: name = "Undo Delete"; icon = Glass::I_REWIND; sub = "The slot deleted last comes back"; break;

@@ -1081,3 +1081,9 @@ The Pokémon's Nickname	El mote del Pokémon
 The box is renamed.	La caja tiene nuevo nombre.
 Could not rename it. {}	No se pudo renombrar. {}
 Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Caja siguiente y Caja anterior recorren las cajas del Banco; al final siempre hay una vacía.
+Nuzlocke Report	Informe Nuzlocke
+Where each Pokémon was met: the first in each place, and the rest	Dónde se conoció a cada Pokémon: el primero de cada lugar y el resto
+Saved as {}	Guardado como {}
+Could not save the report.	No se pudo guardar el informe.
+The Hub cannot read this save's Pokémon, or it has none yet.	El Hub no puede leer los Pokémon de esta partida, o aún no tiene.
+{} Pokémon met in {} places.	{} Pokémon conocidos en {} lugares.
