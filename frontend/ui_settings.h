@@ -835,6 +835,40 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
         }
         break;
     }
+    case Menu::P_ZOOMLVL: // (BATTLE ZOOM, ZOOM AND LOOK AROUND: the game as close as each choice brings it)
+    {
+        static const float zoom[] = { 1.0f, 1.25f, 1.5f };
+        const float z = zoom[std::clamp(art, 0, 2)];
+        const Src f = Frame(c);
+        if (!f.p) { Glass::Round(c, x, y, w, h, r, 0xFF101820); break; }
+        const float sw = f.w / z, sh = f.h / z;
+        Image(c, f, (f.w - sw) / 2, (f.h - sh) / 2, sw, sh, x, y, w, h, true, r);
+        break;
+    }
+    case Menu::P_SPEED: // (FAST SPEED: the game with as many arrows over it as times faster)
+    {
+        Whole(c, Frame(c), x, y, w, h, r);
+        static const int arrows[] = { 2, 3, 4, 8 };
+        const int n = arrows[std::clamp(art, 0, 3)];
+        const float s = std::min(h * 0.11f, w * 0.7f / (n + 1));
+        const int pw = (int)(s * (n + 1.2f)), ph = (int)(s * 2.2f), px = x + (w - pw) / 2, py = y + h - ph - (int)(h * 0.08f);
+        Glass::Round(c, px, py, pw, ph, ph * 0.5f, 0xC8101820);
+        for (int i = 0; i < n; i++) Glass::DrawIcon(c, Glass::I_CHEVRON_R, px + s * (1.1f + i), py + ph * 0.5f, s * 0.8f, 0xFFFFFFFF);
+        break;
+    }
+    case Menu::P_TURBO: // (TURBO A: the A button, pressed over and over while it's held when on)
+    {
+        Glass::Round(c, x, y, w, h, r, 0xFF16202C);
+        const float d = std::min(w, h) * 0.42f, cx = x + w * 0.5f, cy = y + h * 0.5f;
+        if (art == 1)
+            for (int i = 2; i >= 1; i--)
+                Glass::Round(c, (int)(cx - d * (0.5f + 0.22f * i)), (int)(cy - d * (0.5f + 0.22f * i)), (int)(d * (1 + 0.44f * i)), (int)(d * (1 + 0.44f * i)),
+                             d * (0.5f + 0.22f * i), 0, i == 1 ? 0xA0FFFFFF : 0x50FFFFFF, std::max(1.0f, 1.6f * k));
+        Glass::Round(c, (int)(cx - d / 2), (int)(cy - d / 2), (int)d, (int)d, d / 2, 0xFFE2574C);
+        const int px = std::max(8, (int)(d * 0.5f));
+        T(c, (int)cx - W("A", px, true, false) / 2, (int)(cy + px * 0.36f), "A", px, 0xFFFFFFFF, true, false);
+        break;
+    }
     case Menu::P_FPS:
         Whole(c, Frame(c), x, y, w, h, r);
         if (art == 1)

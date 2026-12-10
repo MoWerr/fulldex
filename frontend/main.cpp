@@ -7906,13 +7906,13 @@ int main(int argc, char** argv)
             toggle(M_REPELPROMPT, "REPEL PROMPT", Glass::I_INFO, Menu::P_NONE, cfg.repelPrompt,
                    "When a Repel wears off and the Bag has another, FullDex Nav opens on its Repel app: A uses one, B closes it.",
                    "Black 2 and White 2 ask by themselves.");
-            toggle(M_ZOOM, "ZOOM AND LOOK AROUND", Glass::I_SPARKLE, Menu::P_NONE, cfg.zoom,
+            toggle(M_ZOOM, "ZOOM AND LOOK AROUND", Glass::I_SPARKLE, Menu::P_ZOOMLVL, cfg.zoom,
                    "A click of the right stick (C on a keyboard) zooms out in steps to show more of the world, and the right stick looks around.",
                    "Text, menus and battles come back close by themselves.");
             toggle(M_ZOOM_TEXT, "AUTO ZOOM IN", Glass::I_SPARKLE, Menu::P_NONE, cfg.zoomText,
                    "A text box brings a zoomed-out view back close while you read it.", "Menus and battles always do.");
             if (funcWatchOn && !pt.on && bw2.battle >= 0)
-                picker(M_BATTLEZOOM, "BATTLE ZOOM", Glass::I_SPARKLE, Menu::P_NONE, { "OFF", "1.25X", "1.5X" }, std::clamp(cfg.battleZoom, 0, 2),
+                picker(M_BATTLEZOOM, "BATTLE ZOOM", Glass::I_SPARKLE, Menu::P_ZOOMLVL, { "OFF", "1.25X", "1.5X" }, std::clamp(cfg.battleZoom, 0, 2),
                        "Battles are drawn further out, so the Pokémon look smaller and sharper and more of the field shows.",
                        "Black, White, Black 2 and White 2, in widescreen. The battle's boxes and menus stay the same size.");
             toggle(M_SHOWFPS, "FPS COUNTER", Glass::I_GAUGE, Menu::P_FPS, cfg.showFps,
@@ -8164,7 +8164,7 @@ int main(int argc, char** argv)
                 static const int speeds[] = { 2, 3, 4, 8 };
                 int i = 0;
                 while (i < 3 && speeds[i] < cfg.fastSpeed) i++;
-                picker(M_FAST_SPEED, "FAST SPEED", Glass::I_GAUGE, Menu::P_NONE, { "2X", "3X", "4X", "8X" }, i,
+                picker(M_FAST_SPEED, "FAST SPEED", Glass::I_GAUGE, Menu::P_SPEED, { "2X", "3X", "4X", "8X" }, i,
                        "How much faster fast forward runs.", "Higher speeds need a faster device.");
             }
             toggle(M_SMART_FAST, "SMART FAST", Glass::I_SPARKLE, Menu::P_NONE, cfg.smartFast,
@@ -8189,7 +8189,7 @@ int main(int argc, char** argv)
             toggle(M_AUTO_RESUME, "RESUME ON START", Glass::I_LOAD, Menu::P_NONE, cfg.autoResume,
                    "Start this DS ROM from its automatic state when available. Your in-game save is kept.",
                    "Turn off to start normally. Changed ROMs use separate automatic states.");
-            toggle(M_TURBO_A, "TURBO A", Glass::I_PAD, Menu::P_NONE, cfg.turboA,
+            toggle(M_TURBO_A, "TURBO A", Glass::I_PAD, Menu::P_TURBO, cfg.turboA,
                    "Holding A presses it again and again.", "Speeds through text and repeated choices.");
             picker(M_REWIND_MB, "REWIND MEMORY", Glass::I_REWIND, Menu::P_NONE, { "OFF", "64 MB", "128 MB" }, cfg.rewindMb == 128 ? 2 : cfg.rewindMb == 64 ? 1 : 0,
                    "Keep recent moments in memory so you can step back.", "More memory goes further back.");
