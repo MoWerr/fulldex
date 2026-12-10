@@ -993,3 +993,11 @@ Play (Emulator)	Jouer (émulateur)
 Delete Native Build	Supprimer la version native
 Delete {}'s Native Build?	Supprimer la version native de {} ?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex rejoue à {} dans l'émulateur, comme avant sa compilation. Votre sauvegarde est conservée. Mettre sur ce PC le recompile quand vous voulez.
+Bank	Banque
+Boxes	Boîtes
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	La Banque garde vos Pokémon hors de vos jeux, dans le dossier des sauvegardes. Un Pokémon n'en sort que vers un jeu de sa génération ou d'une plus récente.
+{} moved to {} ({}). The game's save was backed up first.	{} déplacé vers {} ({}). La sauvegarde du jeu a été copiée avant.
+{} moved to {} ({}). Both saves were backed up first.	{} déplacé vers {} ({}). Les deux sauvegardes ont été copiées avant.
+THERE IS NO ROOM IN THE BANK	IL N'Y A PLUS DE PLACE DANS LA BANQUE
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	LES POKÉMON ÉVOLUENT DANS UN JEU, PAS DANS LA BANQUE
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	LA BANQUE GARDE LES POKÉMON : ELLE NE LES ÉCHANGE PAS

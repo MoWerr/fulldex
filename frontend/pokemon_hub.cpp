@@ -203,9 +203,25 @@ struct Save::Impl
     std::vector<u8> tail;                // what an emulator keeps after a GBA save (mGBA: 16 bytes of clock), kept as it was
     std::unique_ptr<pksm::Sav> sav;
     bool readOnly = false, changed = false;
+    // (The Bank: each box's name and its 30 places, a Pokemon's generation and its box-form bytes; as read, for putting back.)
+    struct Slot { int gen = 0; std::vector<u8> data; bool operator==(const Slot& o) const { return gen == o.gen && data == o.data; } };
+    struct BankBox { std::string name; std::vector<Slot> slots = std::vector<Slot>(30); };
+    bool bank = false;
+    std::vector<BankBox> boxes, boxesRead;
 
     std::unique_ptr<pksm::PKX> At(int box, int slot) const
     {
+        if (bank)
+        {
+            if (box < 0 || box >= (int)boxes.size() || slot < 0 || slot >= 30) return nullptr;
+            const Slot& x = boxes[box].slots[slot];
+            if (x.gen < 3 || x.gen > 7 || x.data.empty()) return nullptr;
+            const pksm::Generation g = x.gen == 3 ? pksm::Generation::THREE : x.gen == 4 ? pksm::Generation::FOUR : x.gen == 5 ? pksm::Generation::FIVE
+                                     : x.gen == 6 ? pksm::Generation::SIX : pksm::Generation::SEVEN;
+            std::vector<u8> raw = x.data;
+            auto pk = pksm::PKX::getPKM(g, raw.data(), raw.size());
+            return pk && (int)pk->species() != 0 ? std::move(pk) : nullptr;
+        }
         if (box == PARTY)
         {
             if (slot < 0 || slot >= 6 || slot >= (int)sav->partyCount()) return nullptr;
@@ -258,6 +274,11 @@ Save::~Save() {}
 
 std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bool romHack)
 {
+    {
+        std::error_code ec;
+        const std::string base = S(P(path).filename());
+        if (fs::is_directory(P(path), ec) || base == "bank" || base == "Bank") return OpenBank(path, error);
+    }
     std::unique_ptr<Save> s(new Save);
     if (!ReadFile(path, s->d->original) || s->d->original.empty()) { error = "CANNOT READ THE SAVE"; return nullptr; }
     // (A GBA save with something after its 128 KB, as mGBA's clock: read without it, written back with it.)
@@ -274,16 +295,107 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
 }
 
 const std::string& Save::Path() const { return d->path; }
-int Save::Generation() const { return GenNumber(d->sav->generation()); }
-std::string Save::GameName() const { return GameNameOf(*d->sav); }
-std::string Save::Trainer() const { return d->sav->otName(); }
+int Save::Generation() const { return d->bank ? 0 : GenNumber(d->sav->generation()); }
+std::string Save::GameName() const { return d->bank ? std::string("Bank") : GameNameOf(*d->sav); }
+std::string Save::Trainer() const { return d->bank ? std::string() : d->sav->otName(); }
 bool Save::ReadOnly() const { return d->readOnly; }
-int Save::Boxes() const { return d->sav->maxBoxes(); }
-std::string Save::BoxName(int box) const { return d->sav->boxName((u8)box); }
+int Save::Boxes() const { return d->bank ? (int)d->boxes.size() : d->sav->maxBoxes(); }
+std::string Save::BoxName(int box) const
+{
+    if (d->bank) return box >= 0 && box < (int)d->boxes.size() ? d->boxes[box].name : std::string();
+    return d->sav->boxName((u8)box);
+}
 bool Save::Changed() const { return d->changed; }
-bool Save::DexSeen(int species) const { return species > 0 && species <= MaxSpecies() && d->sav->dexSeenSpecies(pksm::Species{(u16)species}); }
-bool Save::DexCaught(int species) const { return species > 0 && species <= MaxSpecies() && d->sav->dexCaughtSpecies(pksm::Species{(u16)species}); }
-int Save::MaxSpecies() const { return (int)u16(d->sav->maxSpecies()); }
+bool Save::DexSeen(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexSeenSpecies(pksm::Species{(u16)species}); }
+bool Save::DexCaught(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexCaughtSpecies(pksm::Species{(u16)species}); }
+int Save::MaxSpecies() const { return d->bank ? 0 : (int)u16(d->sav->maxSpecies()); }
+bool Save::IsBank() const { return d->bank; }
+
+// --- The Bank's folder ---
+namespace
+{
+std::string BankBoxDir(const std::string& folder, int box)
+{
+    char n[16];
+    snprintf(n, sizeof n, "box-%02d", box + 1);
+    return S(P(folder) / n);
+}
+std::string BankSlotFile(const std::string& folder, int box, int slot, int gen)
+{
+    char n[16];
+    snprintf(n, sizeof n, "%02d.pk%d", slot + 1, gen);
+    return S(P(BankBoxDir(folder, box)) / n);
+}
+// (Always one empty box at the end, for the next Pokemon put in.)
+void BankKeepSpare(std::vector<Save::Impl::BankBox>& boxes)
+{
+    auto empty = [](const Save::Impl::BankBox& b) { for (const auto& x : b.slots) if (!x.data.empty()) return false; return true; };
+    if (boxes.empty() || !empty(boxes.back())) { boxes.emplace_back(); }
+    while (boxes.size() > 1 && empty(boxes.back()) && empty(boxes[boxes.size() - 2]) && boxes[boxes.size() - 2].name.empty()) boxes.pop_back();
+}
+bool WriteBank(Save::Impl& d, std::string& error)
+{
+    std::error_code ec;
+    fs::create_directories(P(d.path), ec);
+    for (int b = 0; b < (int)d.boxes.size(); b++)
+    {
+        const Save::Impl::BankBox* was = b < (int)d.boxesRead.size() ? &d.boxesRead[b] : nullptr;
+        const Save::Impl::BankBox& now = d.boxes[b];
+        fs::create_directories(P(BankBoxDir(d.path, b)), ec);
+        if (!was || was->name != now.name)
+        {
+            const std::string nf = S(P(BankBoxDir(d.path, b)) / "name.txt");
+            if (!WriteAtomic(nf, (const u8*)now.name.data(), now.name.size())) { error = "CANNOT WRITE THE BANK"; return false; }
+        }
+        for (int i = 0; i < 30; i++)
+        {
+            const Save::Impl::Slot& x = now.slots[i];
+            const Save::Impl::Slot* y = was ? &was->slots[i] : nullptr;
+            if (y && *y == x) continue;
+            if (!x.data.empty() && !WriteAtomic(BankSlotFile(d.path, b, i, x.gen), x.data.data(), x.data.size())) { error = "CANNOT WRITE THE BANK"; return false; }
+            for (int g = 3; g <= 7; g++)
+                if (g != x.gen || x.data.empty()) fs::remove(P(BankSlotFile(d.path, b, i, g)), ec);
+        }
+    }
+    return true;
+}
+}
+
+std::unique_ptr<Save> Save::OpenBank(const std::string& folder, std::string& error)
+{
+    std::unique_ptr<Save> s(new Save);
+    s->d->bank = true;
+    s->d->path = folder;
+    std::error_code ec;
+    fs::create_directories(P(folder), ec);
+    if (!fs::is_directory(P(folder), ec)) { error = "CANNOT MAKE THE BANK'S FOLDER"; return nullptr; }
+    for (int b = 0; b < 999; b++)
+    {
+        if (!fs::is_directory(P(BankBoxDir(folder, b)), ec)) break;
+        Impl::BankBox box;
+        std::vector<u8> name;
+        if (ReadFile(S(P(BankBoxDir(folder, b)) / "name.txt"), name)) box.name.assign(name.begin(), name.end());
+        while (!box.name.empty() && (box.name.back() == '\n' || box.name.back() == '\r')) box.name.pop_back();
+        for (int i = 0; i < 30; i++)
+            for (int g = 3; g <= 7; g++)
+            {
+                std::vector<u8> raw;
+                if (ReadFile(BankSlotFile(folder, b, i, g), raw) && !raw.empty() && raw.size() <= 512) { box.slots[i].gen = g; box.slots[i].data = raw; break; }
+            }
+        s->d->boxes.push_back(box);
+    }
+    s->d->boxesRead = s->d->boxes;
+    BankKeepSpare(s->d->boxes);
+    return s;
+}
+
+bool Save::RenameBox(int box, const std::string& name)
+{
+    if (!d->bank || box < 0 || box >= (int)d->boxes.size() || name.size() > 40) return false;
+    d->boxes[box].name = name;
+    d->changed = true;
+    return true;
+}
 
 std::vector<Mon> Save::Box(int box) const
 {
@@ -295,7 +407,7 @@ std::vector<Mon> Save::Box(int box) const
 
 bool Save::FirstEmpty(int& box, int& slot) const
 {
-    for (box = 0; box < d->sav->maxBoxes(); box++)
+    for (box = 0; box < Boxes(); box++)
         for (slot = 0; slot < 30; slot++)
             if (!d->At(box, slot)) return true;
     return false;
@@ -352,6 +464,13 @@ std::unique_ptr<pksm::PKX> ArrivingPk(const pksm::PKX& source, int a, bool readO
         c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET";
         return nullptr;
     }
+    if (to.d->bank)
+    {
+        int fb, fs;
+        if (needRoom && !to.FirstEmpty(fb, fs)) { c.verdict = Verdict::Full; c.reason = "THERE IS NO ROOM IN THE BANK"; return nullptr; }
+        c.verdict = Verdict::Ok;
+        return pk;
+    }
     const int b = to.Generation();
     if (b < a)
     {
@@ -400,12 +519,12 @@ std::unique_ptr<pksm::PKX> Arriving(const Save& from, int box, int slot, const S
 {
     auto pk = from.d->At(box, slot);
     if (!pk) { c.verdict = Verdict::Empty; c.reason = "THERE IS NO POKEMON THERE"; return nullptr; }
-    return ArrivingPk(*pk, from.Generation(), from.ReadOnly(), to, c, needRoom, tradedFor);
+    return ArrivingPk(*pk, from.d->bank ? GenNumber(pk->generation()) : from.Generation(), from.ReadOnly(), to, c, needRoom, tradedFor);
 }
 // (Taking the party's last Pokémon that is not an egg would leave a game nothing to play with.)
 bool LastInParty(const Save& s, int box, int slot)
 {
-    if (box != PARTY) return false;
+    if (box != PARTY || s.d->bank) return false;
     int others = 0;
     for (int i = 0; i < (int)s.d->sav->partyCount(); i++)
         if (i != slot)
@@ -415,6 +534,17 @@ bool LastInParty(const Save& s, int box, int slot)
 // Puts a Pokémon at a place (the party, or a box), and takes one away.
 void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 {
+    if (s.d->bank)
+    {
+        auto bx = BoxForm(pk);
+        bx->encrypt();
+        Save::Impl::Slot& x = s.d->boxes[box].slots[slot];
+        x.gen = GenNumber(bx->generation());
+        x.data.assign(bx->rawData().begin(), bx->rawData().end());
+        BankKeepSpare(s.d->boxes);
+        s.d->changed = true;
+        return;
+    }
     if (box == PARTY)
     {
         s.d->sav->pkm(pk, (u8)slot);
@@ -427,6 +557,12 @@ void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 }
 void Take(Save& s, int box, int slot)
 {
+    if (s.d->bank)
+    {
+        s.d->boxes[box].slots[slot] = Save::Impl::Slot();
+        s.d->changed = true;
+        return;
+    }
     if (box == PARTY)
     {
         s.d->sav->pkm(*s.d->sav->emptyPkm(), (u8)slot);
@@ -440,7 +576,7 @@ bool Place(const Save& to, int& box, int& slot)
 {
     if (box == TO_PARTY)
     {
-        if ((int)to.d->sav->partyCount() >= 6) return false;
+        if (to.d->bank || (int)to.d->sav->partyCount() >= 6) return false;
         box = PARTY;
         slot = (int)to.d->sav->partyCount();
         return true;
@@ -473,7 +609,7 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
     Check again;
     auto pk = Arriving(from, box, slot, to, again, false);
     if (!pk || !Place(to, toBox, toSlot)) { error = "THERE IS NO ROOM THERE"; return false; }
-    if (evolve)
+    if (evolve && !to.d->bank)
         if (const TradeEvo* e = EvolutionFor(*pk, *to.d->sav)) Evolve(*pk, *e, to.Generation());
     pk->refreshChecksum();
     Take(from, box, slot);
@@ -487,6 +623,7 @@ Check CanEvolve(const Save& save, int box, int slot)
     auto pk = save.d->At(box, slot);
     if (!pk) { c.verdict = Verdict::Empty; c.reason = "THERE IS NO POKEMON THERE"; return c; }
     if (save.ReadOnly()) { c.verdict = Verdict::ReadOnly; c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return c; }
+    if (save.d->bank) { c.verdict = Verdict::NoEvolution; c.reason = "POKEMON EVOLVE IN A GAME, NOT IN THE BANK"; return c; }
     const TradeEvo* e = EvolutionFor(*pk, *save.d->sav);
     if (!e)
     {
@@ -516,6 +653,12 @@ namespace
 {
 bool WriteSave(Save& s, std::string& error)
 {
+    if (s.d->bank)
+    {
+        if (!WriteBank(*s.d, error)) return false;
+        s.d->boxesRead = s.d->boxes;
+        return true;
+    }
     s.d->sav->finishEditing();
     std::vector<u8> out(s.d->sav->rawData().get(), s.d->sav->rawData().get() + s.d->sav->getLength());
     out.insert(out.end(), s.d->tail.begin(), s.d->tail.end());
@@ -529,6 +672,7 @@ bool WriteSave(Save& s, std::string& error)
 bool Commit(Save& save, std::string& error, std::vector<std::string>* backups)
 {
     if (!save.Changed()) return true;
+    if (save.d->bank) { if (!WriteSave(save, error)) return false; save.d->changed = false; return true; }
     const std::string kept = BackUp(save.Path(), save.d->original);
     if (kept.empty()) { error = "CANNOT BACK UP " + Upper(save.GameName()) + "'S SAVE - NOTHING CHANGED"; return false; }
     if (backups) backups->push_back(kept);
@@ -542,7 +686,7 @@ bool Commit(Save& a, Save& b, std::string& error, std::vector<std::string>* back
 {
     Save* both[2] = { &a, &b };
     for (Save* s : both)
-        if (s->Changed())
+        if (s->Changed() && !s->d->bank)
         {
             const std::string kept = BackUp(s->Path(), s->d->original);
             if (kept.empty()) { error = "CANNOT BACK UP " + Upper(s->GameName()) + "'S SAVE - NOTHING CHANGED"; return false; }
@@ -552,14 +696,17 @@ bool Commit(Save& a, Save& b, std::string& error, std::vector<std::string>* back
     if (b.Changed() && !WriteSave(b, error))
     {
         // (The first is put back as it was: the Pokémon stays where it was.)
-        if (a.Changed() && !WriteAtomic(a.Path(), a.d->original.data(), a.d->original.size()))
+        bool back = true;
+        if (a.Changed() && a.d->bank) { std::swap(a.d->boxes, a.d->boxesRead); std::string e2; back = WriteBank(*a.d, e2); std::swap(a.d->boxes, a.d->boxesRead); }
+        else if (a.Changed()) back = WriteAtomic(a.Path(), a.d->original.data(), a.d->original.size());
+        if (!back)
             error += " - AND " + Upper(a.GameName()) + "'S SAVE COULD NOT BE PUT BACK: RESTORE ITS BACKUP";
         return false;
     }
     for (Save* s : both)
         if (s->Changed())
         {
-            ReadFile(s->Path(), s->d->original);
+            if (!s->d->bank) ReadFile(s->Path(), s->d->original);
             s->d->changed = false;
         }
     return true;
@@ -576,7 +723,7 @@ std::vector<Mon> Party(const Save& save)
 }
 
 bool Free(const Save& save, int box, int slot) { return !save.d->At(box, slot); }
-bool PartyFull(const Save& save) { return (int)save.d->sav->partyCount() >= 6; }
+bool PartyFull(const Save& save) { return save.d->bank || (int)save.d->sav->partyCount() >= 6; }
 
 Check CanMoveTo(const Save& from, int box, int slot, const Save& to, int toBox, int toSlot)
 {
@@ -603,6 +750,7 @@ Check CanSwap(const Save& a, int boxA, int slotA, const Save& b, int boxB, int s
 {
     Check c;
     if (&a == &b) { c.verdict = Verdict::Empty; c.reason = "CHOOSE TWO DIFFERENT GAMES"; return c; }
+    if (a.d->bank || b.d->bank) { c.verdict = Verdict::NotInGame; c.reason = "THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM"; return c; }
     auto pa = a.d->At(boxA, slotA), pb = b.d->At(boxB, slotB);
     if (!pa || !pb) { c.verdict = Verdict::Empty; c.reason = "CHOOSE A POKEMON IN EACH GAME"; return c; }
     Check ca, cb;
@@ -646,7 +794,7 @@ bool Pack(const Save& save, int box, int slot, Packed& out, std::string& error)
     if (!pk) { error = "THERE IS NO POKEMON THERE"; return false; }
     auto bx = BoxForm(*pk);
     if (!bx) { error = "THIS POKEMON CANNOT BE SENT"; return false; }
-    out.generation = save.Generation();
+    out.generation = save.d->bank ? GenNumber(bx->generation()) : save.Generation();
     out.mon = MonOf(*bx, box, slot);
     out.game = save.GameName();
     bx->encrypt();
@@ -682,7 +830,7 @@ bool Receive(Save& to, const Packed& p, bool evolve, int tradedFor, std::string&
     auto pk = ArrivingPk(*src, p.generation, false, to, c, false, tradedFor);
     if (!pk) { error = c.reason; return false; }
     if (!Place(to, toBox, toSlot)) { error = "THERE IS NO ROOM THERE"; return false; }
-    if (evolve)
+    if (evolve && !to.d->bank)
         if (const TradeEvo* e = EvolutionFor(*pk, *to.d->sav, tradedFor)) Evolve(*pk, *e, to.Generation());
     pk->refreshChecksum();
     Put(to, *pk, toBox, toSlot);

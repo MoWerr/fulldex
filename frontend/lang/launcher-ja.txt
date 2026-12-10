@@ -993,3 +993,11 @@ Play (Emulator)	プレイ（エミュレーター）
 Delete Native Build	ネイティブ版を削除
 Delete {}'s Native Build?	{} のネイティブ版を削除しますか？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex は {} をビルド前と同じくエミュレーターでプレイするように戻ります。セーブデータは残ります。「このPCに入れる」でいつでも再ビルドできます。
+Bank	バンク
+Boxes	ボックス
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	バンクはゲームの外、セーブフォルダにポケモンを預かります。ポケモンは同じ世代か、より新しい世代のゲームにだけ移せます。
+{} moved to {} ({}). The game's save was backed up first.	{}を{}({})に移しました。先にゲームのセーブをバックアップしました。
+{} moved to {} ({}). Both saves were backed up first.	{}を{}({})に移しました。先に両方のセーブをバックアップしました。
+THERE IS NO ROOM IN THE BANK	バンクに空きがありません
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	ポケモンはバンクではなくゲームの中で進化します
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	バンクはポケモンを預かるだけで、交換はしません

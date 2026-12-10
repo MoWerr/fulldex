@@ -993,3 +993,11 @@ Play (Emulator)	开始游戏（模拟器）
 Delete Native Build	删除原生版本
 Delete {}'s Native Build?	删除 {} 的原生版本？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex 会像构建前一样用模拟器游玩 {}。存档会保留。随时可以用“放到这台电脑上”重新构建。
+Bank	银行
+Boxes	盒子
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	银行把你的宝可梦存放在游戏之外的存档文件夹中。宝可梦只能移到同一世代或更新世代的游戏。
+{} moved to {} ({}). The game's save was backed up first.	{}已移到{}({})。已先备份游戏存档。
+{} moved to {} ({}). Both saves were backed up first.	{}已移到{}({})。已先备份两个存档。
+THERE IS NO ROOM IN THE BANK	银行没有空位了
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	宝可梦在游戏中进化，不在银行中
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	银行只保管宝可梦，不进行交换

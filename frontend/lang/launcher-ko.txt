@@ -993,3 +993,11 @@ Play (Emulator)	플레이 (에뮬레이터)
 Delete Native Build	네이티브 버전 삭제
 Delete {}'s Native Build?	{}의 네이티브 버전을 삭제할까요?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex가 빌드하기 전처럼 {}을(를) 에뮬레이터로 플레이합니다. 세이브는 그대로 남습니다. '이 PC에 넣기'로 언제든 다시 빌드할 수 있습니다.
+Bank	뱅크
+Boxes	박스
+The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon leaves it only for a game of its own generation or a newer one.	뱅크는 게임 밖 세이브 폴더에 포켓몬을 맡아 둡니다. 포켓몬은 같은 세대나 더 새로운 세대의 게임으로만 옮길 수 있습니다.
+{} moved to {} ({}). The game's save was backed up first.	{}을(를) {}({})(으)로 옮겼습니다. 먼저 게임 세이브를 백업했습니다.
+{} moved to {} ({}). Both saves were backed up first.	{}을(를) {}({})(으)로 옮겼습니다. 먼저 두 세이브를 모두 백업했습니다.
+THERE IS NO ROOM IN THE BANK	뱅크에 빈 자리가 없습니다
+POKEMON EVOLVE IN A GAME, NOT IN THE BANK	포켓몬은 뱅크가 아닌 게임 안에서 진화합니다
+THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	뱅크는 포켓몬을 맡아 둘 뿐 교환하지 않습니다

@@ -47,6 +47,14 @@ public:
     ~Save();
     // romHack: the game is a ROM hack (Ultra Violet): read-only until its format is known.
     static std::unique_ptr<Save> Open(const std::string& path, std::string& error, bool romHack = false);
+    // THE BANK (as PKForge's and Pokemon Bank's idea): boxes of the player's own outside every game, in a folder
+    // (<saves>/bank), each Pokemon a file of its own (box-01/07.pk5, its generation in the name) and each box's name
+    // in its name.txt. Opened as a Save, so moving in and out is moving between games, by the same checks: a
+    // Pokemon keeps the generation it came from, and leaves the Bank only for a game of that generation or newer.
+    // There is always an empty box at the end. Open() of a path that is a folder, or ends in "bank", opens it.
+    static std::unique_ptr<Save> OpenBank(const std::string& folder, std::string& error);
+    bool IsBank() const;
+    bool RenameBox(int box, const std::string& name); // (the Bank's; written at the next Commit)
     const std::string& Path() const;
     int Generation() const;              // 3 to 7
     std::string GameName() const;        // "HeartGold / SoulSilver", "Black 2", "Omega Ruby"

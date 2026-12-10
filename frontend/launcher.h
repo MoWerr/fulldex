@@ -3624,6 +3624,16 @@ inline std::vector<MoverGame> MoverGames()
 {
     std::vector<MoverGame> r;
     for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) });
+#ifdef SSR_POKEMON_HUB
+    // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
+    if (!r.empty())
+    {
+        std::string dir = r[0].path;
+        dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        if (r[0].path.size() >= 8 && r[0].path.compare(r[0].path.size() - 8, 8, "save.sav") == 0) dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        if (!dir.empty()) r.insert(r.begin(), MoverGame{ "Bank", dir + "/bank", false });
+    }
+#endif
     return r;
 }
 #ifdef SSR_POKEMON_HUB
@@ -3875,7 +3885,7 @@ inline std::vector<std::string> MoverActions(int row)
     const std::vector<MoverGame> gs = MoverGames();
     if (row == 0 || row == 2)
     {
-        for (size_t i = 0; i < gs.size() && i < 7; i++) r.push_back(gs[i].name);
+        for (size_t i = 0; i < gs.size() && i < 8; i++) r.push_back(gs[i].name);
         return r;
     }
 #ifdef SSR_POKEMON_HUB
@@ -3972,7 +3982,7 @@ inline std::string MoverDo(int row, int act)
         || !PokemonHub::Commit(*m.a, *m.b, err, &backups))
         m.msg = "Could not move it. " + err;
     else
-        m.msg = name + " moved to " + toName + " (" + PutLabel() + "). Both saves were backed up first.";
+        m.msg = name + " moved to " + toName + " (" + PutLabel() + ")." + (m.a->IsBank() || m.b->IsBank() ? " The game's save was backed up first." : " Both saves were backed up first.");
     MoverOpenSaves(true);
     Hub().version++;
 #endif
@@ -4103,7 +4113,7 @@ inline std::vector<std::string> TradeActions(int row)
     if (row == 0)
     {
         if (s.state == HubLink::State::Linked) return r; // (not while linked: the game is in the trade)
-        for (size_t i = 0; i < gs.size() && i < 7; i++) r.push_back(gs[i].name);
+        for (size_t i = 0; i < gs.size() && i < 8; i++) r.push_back(gs[i].name);
         return r;
     }
     if (row == 1) return { "Next Box", "Previous Box", "Party" };
@@ -7480,9 +7490,21 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             if (!s) para("This save could not be read. " + (F.prow == 0 ? m.aErr : m.bErr), noCol, 13 * u);
             else
             {
-                cell(ix, y, iw / 2, "Trainer", Shown(s->Trainer(), "-"));
-                cell(ix + iw / 2, y, iw / 2, "Generation", std::to_string(s->Generation()));
-                y += (int)(56 * u);
+                if (s->IsBank())
+                {
+                    size_t n = 0;
+                    for (int b = 0; b < s->Boxes(); b++) n += s->Box(b).size();
+                    cell(ix, y, iw / 2, "Pok\xC3\xA9mon", std::to_string(n));
+                    cell(ix + iw / 2, y, iw / 2, "Boxes", std::to_string(s->Boxes()));
+                    y += (int)(56 * u);
+                    para("The Bank keeps your Pok\xC3\xA9mon outside your games, in the saves folder. A Pok\xC3\xA9mon leaves it only for a game of its own generation or a newer one.", hint, 13 * u);
+                }
+                else
+                {
+                    cell(ix, y, iw / 2, "Trainer", Shown(s->Trainer(), "-"));
+                    cell(ix + iw / 2, y, iw / 2, "Generation", std::to_string(s->Generation()));
+                    y += (int)(56 * u);
+                }
                 if (s->ReadOnly()) para("Pok\xC3\xA9mon can be looked at in this game but not moved in or out yet.", noCol, 13 * u);
                 para(F.prow == 0 ? "Choose the game to take Pok\xC3\xA9mon from." : "Choose the game to send them to. They can go to a newer game, never an older one, as in the real games.", hint, 13 * u);
             }
