@@ -1485,6 +1485,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
             if (!strncmp(hb, "moveshowdown", 12)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
+            // (moveedit: the summary's EDIT open; moveeditivs: editing on and Max IVs done, in the test folder's copies.)
+            if (!strncmp(hb, "moveedit", 8)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::MoverDo(Launcher::MOVER_FIRST, 1); }
+            if (!strncmp(hb, "moveeditivs", 11)) { if (!Launcher::HubEditing()) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
             // (movepick: the box's first three chosen; movepickdo: and moved together.)
             if (!strncmp(hb, "movepick", 8))
             {

@@ -916,7 +916,57 @@ MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
         m.moves[i] = Named(l, [&](pksm::Language x) { return i18n::move(x, mv); });
         m.pp[i] = pk->PP((u8)i);
     }
+    // CHECK: the plain rules (PKForge checks far more, with PKHeX; this is the start).
+    int evTotal = 0;
+    for (int i = 0; i < 6; i++)
+    {
+        if (m.ivs[i] > 31) m.problems.push_back("An IV above 31");
+        if (m.evs[i] > 255) m.problems.push_back("An EV above 255");
+        evTotal += m.evs[i];
+    }
+    if (evTotal > 510) m.problems.push_back("More than 510 EVs in all");
+    if (m.level < 1 || m.level > 100) m.problems.push_back("A level outside 1 to 100");
+    if (!m.egg && m.metLevel > m.level) m.problems.push_back("A level below the one it was met at");
+    for (int i = 0; i < 4; i++)
+        for (int j = i + 1; j < 4; j++)
+            if (!m.moves[i].empty() && m.moves[i] == m.moves[j]) m.problems.push_back("The same move twice");
+    if ((int)pk->move(0) == 0 && !m.egg) m.problems.push_back("No first move");
+    if (!save.d->bank && save.MaxSpecies() > 0 && (int)pk->species() > save.MaxSpecies()) m.problems.push_back("A PokÃ©mon this game does not have");
+    std::sort(m.problems.begin(), m.problems.end());
+    m.problems.erase(std::unique(m.problems.begin(), m.problems.end()), m.problems.end());
     return m;
+}
+
+bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
+{
+    if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
+    auto pk = save.d->At(box, slot);
+    if (!pk) { error = "THERE IS NO POKEMON THERE"; return false; }
+    const int gen = GenNumber(pk->generation());
+    switch (what)
+    {
+    case Edit::MaxIvs: for (pksm::Stat st : kStats) pk->iv(st, 31); break;
+    case Edit::ClearEvs: for (pksm::Stat st : kStats) pk->ev(st, 0); break;
+    case Edit::Level100: if (pk->egg()) { error = "AN EGG HAS NO LEVEL"; return false; } pk->level(100); break;
+    case Edit::MaxFriendship: pk->currentFriendship(255); break;
+    case Edit::NextNature:
+        if (gen < 5) { error = "IN THIS GENERATION ITS NATURE COMES FROM ITS PERSONALITY VALUE"; return false; }
+        pk->nature(pksm::Nature{(u8)(((u8)pk->nature() + 1) % 25)});
+        break;
+    case Edit::OtherAbility:
+        if (gen < 5) { error = "IN THIS GENERATION ITS ABILITY COMES FROM ITS PERSONALITY VALUE"; return false; }
+        {
+            // (abilityNumber: 1, 2 or 4 (the hidden one); setAbility takes 0, 1 or 2: the next of the three)
+            const u8 now = pk->abilityNumber() == 1 ? 0 : pk->abilityNumber() == 2 ? 1 : 2;
+            pk->setAbility((u8)((now + 1) % 3));
+        }
+        break;
+    }
+    pk->refreshChecksum();
+    if (save.d->bank) Put(save, *pk, box, slot);
+    else { save.d->sav->pkm(*pk, (u8)box, (u8)slot, false); save.d->changed = true; }
+    return true;
 }
 
 std::string Showdown(const Save& save, int box, int slot)

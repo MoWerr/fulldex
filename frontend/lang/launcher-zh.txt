@@ -1038,3 +1038,29 @@ Move {} Selected To {}	把选中的{}只移到{}
 {} could not move.	{}只无法移动。
 None of them could move there.	都无法移到那里。
 Could not move them. {}	无法移动它们。{}
+Owned	拥有
+Not Owned	未拥有
+Edit	编辑
+Turn On Editing	开启编辑
+Turn Off Editing	关闭编辑
+Max IVs	个体值最大
+Clear EVs	清空努力值
+Level 100	等级100
+Max Friendship	亲密度最大
+Next Nature	下一个性格
+Other Ability	其他特性
+Nothing Looks Wrong	没有发现问题
+Changed.	已更改。
+Changed. The save was backed up first.	已更改。已先备份存档。
+Could not change it. {}	无法更改。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	编辑已关闭。在这里更改的宝可梦可能无法用于在线对战或交换。
+Editing is on. The save is backed up before each change.	编辑已开启。每次更改前都会先备份存档。
+Editing is off.	编辑已关闭。
+An IV above 31	个体值超过31
+An EV above 255	努力值超过255
+More than 510 EVs in all	努力值总和超过510
+A level outside 1 to 100	等级不在1到100之间
+A level below the one it was met at	等级低于相遇时的等级
+The same move twice	同一招式两次
+No first move	没有第一个招式
+A Pokémon this game does not have	此游戏中没有的宝可梦

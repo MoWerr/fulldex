@@ -42,7 +42,7 @@ struct DexChoices
 {
     bool loaded = false;
     std::set<std::string> savesOff, regionsOff;
-    int show = 0; // 0 all, 1 unseen, 2 seen (not caught), 3 caught
+    int show = 0; // 0 all, 1 unseen, 2 seen (not caught), 3 caught, 4 owned (a living dex: in a box, the party or the Bank), 5 not owned
     int view = 0; // 0 grid, 1 list
     unsigned version = 1;
 };
@@ -61,7 +61,7 @@ inline DexChoices& DexChosen()
             const std::string k = line.substr(0, sp), v = sp == std::string::npos ? std::string() : line.substr(sp + 1);
             if (k == "save-off") c.savesOff.insert(v);
             else if (k == "region-off") c.regionsOff.insert(v);
-            else if (k == "show") c.show = std::clamp(atoi(v.c_str()), 0, 3);
+            else if (k == "show") c.show = std::clamp(atoi(v.c_str()), 0, 5);
             else if (k == "view") c.view = std::clamp(atoi(v.c_str()), 0, 1);
         }
     }
@@ -83,6 +83,7 @@ struct CombinedDex
     std::string key;                   // the saves, their times and the choices: read again when it changes
     int maxSpecies = 0;                // the highest number any of the counted saves knows
     std::vector<uint8_t> seen, caught; // by National Pokédex number
+    std::vector<uint8_t> owned;        // (LIVING DEX, as PKForge's: one in a box, a party or the Bank, eggs left out)
     std::vector<std::string> games;    // the games counted
     std::vector<std::string> skipped;  // and those left out (a hack, or a save that can't be read)
     // Each save found (SAVES): its name, path, whether it counts, and why it isn't read ("" if it is).
@@ -116,6 +117,7 @@ inline CombinedDex& DexNow()
     d.maxSpecies = 0;
     d.seen.assign(1024, 0);
     d.caught.assign(1024, 0);
+    d.owned.assign(1024, 0);
     d.games.clear();
     d.skipped.clear();
     d.sources.clear();
@@ -125,6 +127,18 @@ inline CombinedDex& DexNow()
     for (const MoverGame& g : gs)
     {
         const std::string name = g.name.substr(0, g.name.find("  \xC2\xB7  "));
+        auto own = [&d](const PokemonHub::Save& sv) {
+            for (int b = 0; b < sv.Boxes(); b++)
+                for (const PokemonHub::Mon& mo : sv.Box(b)) if (!mo.egg && mo.species > 0 && mo.species < (int)d.owned.size()) d.owned[mo.species] = 1;
+            for (const PokemonHub::Mon& mo : PokemonHub::Party(sv)) if (!mo.egg && mo.species > 0 && mo.species < (int)d.owned.size()) d.owned[mo.species] = 1;
+        };
+        // (The Bank: its Pokemon owned, but it has no Pokedex of its own.)
+        if (g.path.size() >= 4 && (g.path.compare(g.path.size() - 4, 4, "bank") == 0))
+        {
+            std::string err;
+            if (std::unique_ptr<PokemonHub::Save> b = PokemonHub::Save::Open(g.path, err, false)) own(*b);
+            continue;
+        }
         CombinedDex::Source src{ name, g.path, "", ch.savesOff.count(g.path) == 0 };
         if (g.hack) { src.problem = "A ROM hack"; src.on = false; d.sources.push_back(src); d.skipped.push_back(name + " (a ROM hack)"); continue; }
         if (!src.on) { d.sources.push_back(src); continue; }
@@ -139,6 +153,7 @@ inline CombinedDex& DexNow()
             if (s->DexCaught(sp)) { d.caught[sp] = 1; d.seen[sp] = 1; gCaught[sp] = gSeen[sp] = 1; any++; }
             else if (s->DexSeen(sp)) { d.seen[sp] = 1; gSeen[sp] = 1; any++; }
         }
+        own(*s);
         d.maxSpecies = std::max(d.maxSpecies, max);
         d.games.push_back(name);
         d.gameSeen.push_back(std::move(gSeen));
@@ -194,7 +209,8 @@ inline int DexState(const CombinedDex& d, int sp) { return sp < (int)d.caught.si
 inline bool DexShown(const CombinedDex& d, int sp)
 {
     const int s = DexState(d, sp), show = DexChosen().show;
-    return show == 0 || (show == 1 && s == 0) || (show == 2 && s == 1) || (show == 3 && s == 2);
+    const bool owned = sp > 0 && sp < (int)d.owned.size() && d.owned[sp];
+    return show == 0 || (show == 1 && s == 0) || (show == 2 && s == 1) || (show == 3 && s == 2) || (show == 4 && owned) || (show == 5 && !owned);
 }
 // The chosen region's Pokémon as SHOW lets them through (a National list counts only COUNTED regions).
 inline std::vector<int> DexList(const DexRegion& r)
@@ -228,7 +244,7 @@ inline std::vector<std::string> DexActions(int row)
 {
     const DexUiState& ui = DexUi();
     if (ui.sub != 0) return {}; // (SAVES, REGIONS: A turns a row on or off)
-    if (row == DEX_ROW_SHOW) return { "All", "Unseen", "Seen", "Caught" };
+    if (row == DEX_ROW_SHOW) return { "All", "Unseen", "Seen", "Caught", "Owned", "Not Owned" };
     if (row == DEX_ROW_VIEW) return { "Grid", "List" };
     return {};
 }
@@ -265,7 +281,7 @@ inline bool DexEnter(int row)
         return true;
     }
     if (ui.sub == 2) return true; // (the entry is shown already)
-    if (row == DEX_ROW_SHOW) { DexChosen().show = (DexChosen().show + 1) % 4; DexSave(); Hub().version++; return true; }
+    if (row == DEX_ROW_SHOW) { DexChosen().show = (DexChosen().show + 1) % 6; DexSave(); Hub().version++; return true; }
     if (row == DEX_ROW_VIEW) { DexChosen().view = 1 - DexChosen().view; DexSave(); Hub().version++; return true; }
     if (row == DEX_ROW_REGIONS) { ui.sub = 3; ui.returnRow = row; F.prow = 0; F.pact = -1; F.rScroll = 0; Hub().version++; return true; }
     if (row == DEX_ROW_SAVES) { ui.sub = 1; ui.returnRow = row; F.prow = 0; F.pact = -1; F.rScroll = 0; Hub().version++; return true; }
@@ -283,7 +299,7 @@ inline std::string DexDo(int row, int act)
     DexChoices& ch = DexChosen();
     DexUiState& ui = DexUi();
     if (ui.sub == 1 || ui.sub == 3) { DexEnter(row); return ""; }
-    if (row == DEX_ROW_SHOW && act >= 0 && act <= 3) { ch.show = act; DexSave(); Hub().version++; return ""; }
+    if (row == DEX_ROW_SHOW && act >= 0 && act <= 5) { ch.show = act; DexSave(); Hub().version++; return ""; }
     if (row == DEX_ROW_VIEW && act >= 0 && act <= 1) { ch.view = act; DexSave(); Hub().version++; return ""; }
     return "";
 }

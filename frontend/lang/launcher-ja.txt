@@ -1038,3 +1038,29 @@ Move {} Selected To {}	選んだ{}匹を{}へ移す
 {} could not move.	{}匹は移せませんでした。
 None of them could move there.	どれも移せませんでした。
 Could not move them. {}	移せませんでした。{}
+Owned	持っている
+Not Owned	持っていない
+Edit	へんしゅう
+Turn On Editing	へんしゅうをオンにする
+Turn Off Editing	へんしゅうをオフにする
+Max IVs	個体値を最大に
+Clear EVs	努力値をリセット
+Level 100	レベル100
+Max Friendship	なつき度を最大に
+Next Nature	次のせいかく
+Other Ability	ほかのとくせい
+Nothing Looks Wrong	おかしな所はありません
+Changed.	変更しました。
+Changed. The save was backed up first.	変更しました。先にセーブをバックアップしました。
+Could not change it. {}	変更できませんでした。{}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	へんしゅうはオフです。ここで変えたポケモンは、通信対戦や交換で使えないことがあります。
+Editing is on. The save is backed up before each change.	へんしゅうはオンです。変更のたびに先にセーブをバックアップします。
+Editing is off.	へんしゅうはオフです。
+An IV above 31	31を超える個体値
+An EV above 255	255を超える努力値
+More than 510 EVs in all	努力値の合計が510を超えています
+A level outside 1 to 100	1から100の外のレベル
+A level below the one it was met at	出会ったときより低いレベル
+The same move twice	同じわざが2つ
+No first move	1つめのわざがありません
+A Pokémon this game does not have	このゲームにいないポケモン

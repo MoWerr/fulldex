@@ -166,10 +166,16 @@ struct MonDetails
     int stats[6] = {}, ivs[6] = {}, evs[6] = {};
     std::string moves[4];
     int pp[4] = {};
+    std::vector<std::string> problems; // (CHECK: what a game or PKHeX would not let be, in English capitals; empty: nothing found)
 };
 MonDetails Details(const Save& save, int box, int slot, const std::string& lang);
 // The Pokemon as Pokemon Showdown's text (English names), for sharing a set.
 std::string Showdown(const Save& save, int box, int slot);
+// EDIT (as PKForge's editor, its first tools; the launcher keeps it off until the player turns it on). Box Pokemon
+// only. Nature and ability only from Generation 5, where they are not tied to the Pokemon's personality value.
+enum class Edit { MaxIvs, ClearEvs, Level100, MaxFriendship, NextNature, OtherAbility };
+bool EditMon(Save& save, int box, int slot, Edit what, std::string& error);
+
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };
 bool SortBox(Save& save, int box, SortBy by, std::string& error);

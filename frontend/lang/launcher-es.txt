@@ -1038,3 +1038,29 @@ Move {} Selected To {}	Mover {} seleccionados a {}
 {} could not move.	{} no se pudieron mover.
 None of them could move there.	Ninguno se pudo mover allí.
 Could not move them. {}	No se pudieron mover. {}
+Owned	En tu poder
+Not Owned	No en tu poder
+Edit	Editar
+Turn On Editing	Activar edición
+Turn Off Editing	Desactivar edición
+Max IVs	IV al máximo
+Clear EVs	Borrar EV
+Level 100	Nivel 100
+Max Friendship	Amistad al máximo
+Next Nature	Siguiente naturaleza
+Other Ability	Otra habilidad
+Nothing Looks Wrong	Nada parece incorrecto
+Changed.	Cambiado.
+Changed. The save was backed up first.	Cambiado. Antes se hizo una copia de la partida.
+Could not change it. {}	No se pudo cambiar. {}
+Editing is off. Pokémon changed here may not be allowed in online battles or trades.	La edición está desactivada. Los Pokémon cambiados aquí podrían no admitirse en combates o intercambios en línea.
+Editing is on. The save is backed up before each change.	La edición está activada. La partida se copia antes de cada cambio.
+Editing is off.	La edición está desactivada.
+An IV above 31	Un IV mayor que 31
+An EV above 255	Un EV mayor que 255
+More than 510 EVs in all	Más de 510 EV en total
+A level outside 1 to 100	Un nivel fuera de 1 a 100
+A level below the one it was met at	Un nivel menor que el de su encuentro
+The same move twice	El mismo movimiento dos veces
+No first move	Sin primer movimiento
+A Pokémon this game does not have	Un Pokémon que este juego no tiene

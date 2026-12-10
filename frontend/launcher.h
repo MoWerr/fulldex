@@ -3618,11 +3618,24 @@ struct MoverState
     std::string swapName;
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
+    bool editMenu = false; // (EDIT: the editing tools, in place of the summary's actions)
     bool summary = false; // (SUMMARY: the chosen Pokemon's stats, moves and more in the panel, in place of the move's check)
 #ifdef SSR_POKEMON_HUB
 #endif
 };
 inline MoverState& Mover() { static MoverState m; return m; }
+// EDITING (the Hub's, as PKForge's): off until the player turns it on, kept in the Hub's settings folder.
+inline bool& HubEditing()
+{
+    static bool on = false, read = false;
+    if (!read && !HubDir().empty()) { read = true; if (FILE* f = fopen((HubDir() + "/fulldex-hub-edit.txt").c_str(), "r")) { on = fgetc(f) == '1'; fclose(f); } }
+    return on;
+}
+inline void HubEditingSet(bool on)
+{
+    HubEditing() = on;
+    if (FILE* f = fopen((HubDir() + "/fulldex-hub-edit.txt").c_str(), "w")) { fputs(on ? "1\n" : "0\n", f); fclose(f); }
+}
 inline bool MoverPicked(int box, int slot) { for (const auto& p : Mover().picked) if (p.first == box && p.second == slot) return true; return false; }
 // (Copying text, where the device has a clipboard: the PC sets it.)
 inline std::function<bool(const std::string&)>& PlatformCopy() { static std::function<bool(const std::string&)> f; return f; }
@@ -3912,7 +3925,12 @@ inline std::vector<std::string> MoverActions(int row)
                                     : std::vector<std::string>{ "First Free Place", "Party", "Next Box", "Previous Box" };
     const std::vector<PokemonHub::Mon> mons = MoverList();
     const int i = row - MOVER_FIRST;
-    if (m.summary && !m.swapping && i >= 0 && i < (int)mons.size()) return { "Copy As Showdown Text", "Close Summary" };
+    if (m.summary && m.editMenu && !m.swapping && i >= 0 && i < (int)mons.size())
+    {
+        if (!HubEditing()) return { "Turn On Editing", "Done" };
+        return { "Max IVs", "Clear EVs", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+    }
+    if (m.summary && !m.swapping && i >= 0 && i < (int)mons.size()) return { "Copy As Showdown Text", "Edit", "Close Summary" };
     if (i < 0 || i >= (int)mons.size() || !m.a || !m.b || m.from == m.to)
     {
         if (m.swapping) return std::vector<std::string>{ "Cancel Swap" };
@@ -4035,7 +4053,25 @@ inline std::string MoverDo(int row, int act)
         Hub().version++;
         return "";
     }
-    if (a == "Close Summary") { m.summary = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Close Summary") { m.summary = false; m.editMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Edit") { m.editMenu = true; m.msg = HubEditing() ? "" : "Editing is off. Pok\xC3\xA9mon changed here may not be allowed in online battles or trades."; Focus().pact = 0; return ""; }
+    if (a == "Done") { m.editMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Turn On Editing" || a == "Turn Off Editing") { HubEditingSet(a == "Turn On Editing"); m.msg = HubEditing() ? "Editing is on. The save is backed up before each change." : "Editing is off."; Focus().pact = 0; return ""; }
+    {
+        const PokemonHub::Edit what = a == "Max IVs" ? PokemonHub::Edit::MaxIvs : a == "Clear EVs" ? PokemonHub::Edit::ClearEvs : a == "Level 100" ? PokemonHub::Edit::Level100
+                                    : a == "Max Friendship" ? PokemonHub::Edit::MaxFriendship : a == "Next Nature" ? PokemonHub::Edit::NextNature : PokemonHub::Edit::OtherAbility;
+        if (HubEditing() && (a == "Max IVs" || a == "Clear EVs" || a == "Level 100" || a == "Max Friendship" || a == "Next Nature" || a == "Other Ability"))
+        {
+            if (i < 0 || i >= (int)mons.size() || !m.a) return "";
+            std::string err;
+            std::vector<std::string> backups;
+            if (!PokemonHub::EditMon(*m.a, mons[i].box, mons[i].slot, what, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
+            else m.msg = m.a->IsBank() ? "Changed." : "Changed. The save was backed up first.";
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
+    }
     if (a == "Copy As Showdown Text")
     {
         const PokemonHub::Save* src = m.a.get();
@@ -7653,37 +7689,55 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + iw - bs, y - (int)(14 * u), bs);
                 GT(c, ix, y + 12 * u, fit(Shown(d.nickname, d.species), 20 * u, true, iw - bs), 20 * u, text, true);
                 GT(c, ix, y + 36 * u, fit(d.species + (d.shiny ? "   \xC2\xB7   Shiny" : "") + "   \xC2\xB7   Lv " + std::to_string(d.level) + "   \xC2\xB7   " + Shown(d.trainer, "-") + " " + std::to_string(d.tid), 13 * u, true, iw - bs), 13 * u, d.shiny ? 0xFFF2C46Bu : hint, true);
-                y += (int)(48 * u);
-                auto small = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
-                    GT(c, cx, cy + 6 * u, k, 11 * u, hint, true);
-                    GT(c, cx, cy + 22 * u, fit(v.empty() ? std::string("-") : v, 13 * u, true, cw - (int)(8 * u)), 13 * u, text, true);
+                y += (int)(44 * u);
+                // (Label and value on one line, two to a row; the stats and the check below; the moves last. Editing:
+                // the stats and the check only, for the tools' buttons.)
+                auto line = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
+                    const int lw = (int)(cw * 0.36f);
+                    GT(c, cx, cy + 6 * u, fit(k, 11 * u, true, lw - (int)(4 * u)), 11 * u, hint, true);
+                    GT(c, cx + lw, cy + 6 * u, fit(v.empty() ? std::string("-") : v, 12 * u, true, cw - lw - (int)(6 * u)), 12 * u, text, true);
                 };
-                small(ix, y, iw / 2, "Nature", d.nature);
-                small(ix + iw / 2, y, iw / 2, "Ability", d.ability);
-                y += (int)(35 * u);
-                small(ix, y, iw / 2, "Item", d.item);
-                small(ix + iw / 2, y, iw / 2, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
-                y += (int)(38 * u);
-                // (Stats: the value, then IVs and EVs, in two columns of three.)
+                if (!m.editMenu)
+                {
+                    line(ix, y, iw / 2, "Nature", d.nature);
+                    line(ix + iw / 2, y, iw / 2, "Ability", d.ability);
+                    y += (int)(17 * u);
+                    line(ix, y, iw / 2, "Item", d.item);
+                    line(ix + iw / 2, y, iw / 2, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+                    y += (int)(22 * u);
+                }
+                if (m.editMenu)
+                {
+                    // (Editing: what is checked, then the tools; the summary again with Done.)
+                    GT(c, ix, y + 6 * u, fit(d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0], 12 * u, true, iw), 12 * u, d.problems.empty() ? okCol : noCol, true);
+                    y += (int)(20 * u);
+                }
+                else
+                {
                 GT(c, ix, y + 6 * u, "Stats   \xC2\xB7   IVs / EVs", 11 * u, hint, true);
-                y += (int)(16 * u);
+                // (CHECK: nothing found, or the first thing found, beside the stats' heading)
+                GT(c, ix + iw / 2, y + 6 * u, fit(d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()), 11 * u, true, iw / 2),
+                   11 * u, d.problems.empty() ? okCol : noCol, true);
+                y += (int)(15 * u);
                 const char* sn[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
                 for (int k = 0; k < 6; k++)
                 {
-                    const int cx = ix + (k / 3) * (iw / 2), cy = y + (k % 3) * (int)(16 * u);
+                    const int cx = ix + (k / 3) * (iw / 2), cy = y + (k % 3) * (int)(15 * u);
                     GT(c, cx, cy + 6 * u, sn[k], 12 * u, hint, true);
                     GT(c, cx + (int)(34 * u), cy + 6 * u, std::to_string(d.stats[k]), 12 * u, text, true);
                     GT(c, cx + (int)(70 * u), cy + 6 * u, std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]), 12 * u, d.ivs[k] == 31 ? okCol : hint, true);
                 }
-                y += (int)(52 * u);
-                GT(c, ix, y + 6 * u, "Moves", 11 * u, hint, true);
-                y += (int)(16 * u);
-                for (int k = 0; k < 4; k++)
-                {
-                    const int cx = ix + (k % 2) * (iw / 2), cy = y + (k / 2) * (int)(16 * u);
-                    GT(c, cx, cy + 6 * u, fit(d.moves[k].empty() ? std::string("-") : d.moves[k], 12 * u, true, iw / 2 - (int)(6 * u)), 12 * u, text, true);
+                y += (int)(49 * u);
                 }
-                y += (int)(40 * u);
+                if (!m.editMenu)
+                {
+                    for (int k = 0; k < 4; k++)
+                    {
+                        const int cx = ix + (k % 2) * (iw / 2), cy = y + (k / 2) * (int)(15 * u);
+                        GT(c, cx, cy + 6 * u, fit(d.moves[k].empty() ? std::string("-") : d.moves[k], 12 * u, true, iw / 2 - (int)(6 * u)), 12 * u, text, true);
+                    }
+                    y += (int)(32 * u);
+                }
             }
             else
             {
