@@ -1300,10 +1300,15 @@ inline void SplitSharedSaves(std::vector<Game>& games, const std::function<std::
         g.baseSave = k->save;
         g.name = HackName(g.rom);
         g.saveName = HackSave(g.rom);
-        const std::string own = savePath(g, g.saveName), base = savePath(g, g.baseSave);
+        const std::string own = savePath(g, g.saveName);
+        std::string base = savePath(g, g.baseSave);
+        // (Its game's save may be in that game's folder already.)
+        if (!RomHacks::Exists(base) && !GameFolders::FolderOfKey(g.baseSave).empty())
+            base = savePath(g, GameFolders::FolderOfKey(g.baseSave) + "/" + GameFolders::kSave);
         if (!RomHacks::Exists(own) && RomHacks::Exists(base) && RomHacks::CopyFile(base, own))
             fprintf(stderr, "[launcher] %s: shared %s with another copy of its game; a copy is its own save now (%s)\n", g.rom.c_str(), base.c_str(), own.c_str());
         g.hasSave = RomHacks::Exists(own);
+        UseGameFolder(g, g.folder); // (found to be a hack after its game's folder was chosen: its own folder)
         fprintf(stderr, "[launcher] %s: another ROM of %s is in the list; this one plays as a hack\n", g.rom.c_str(), k->name);
     }
 }
@@ -1374,6 +1379,7 @@ inline void ConfirmHack(std::vector<Game>& games, size_t index, const std::strin
     g.saveName = HackSave(g.rom);
     g.hasSave = RomHacks::Exists(savePath(g, g.saveName));
     AdoptHackSaves(games, savePath);
+    UseGameFolder(g, g.folder); // (found to be a hack after its game's folder was chosen: its own folder)
 }
 
 // By console (the list's sections), then known games first, in the list's order, then the rest
