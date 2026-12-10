@@ -1073,3 +1073,11 @@ Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands
 Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	이상한 카드를 고르세요. {}에 이상한소포처럼 전달되어 배달원이 건네줍니다. 먼저 세이브를 백업하고 클라우드에도 올립니다.
 {} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}이(가) 기다리고 있습니다. 배달원에게 받으세요. 이전 세이브는 백업에 있습니다.
 No gift added: {}	선물을 추가하지 못했습니다: {}
+Rename Box	박스 이름 바꾸기
+Nickname	이름
+BOX NAME	박스 이름
+The Box's Name	박스 이름
+The Pokémon's Nickname	포켓몬의 이름
+The box is renamed.	박스 이름을 바꿨습니다.
+Could not rename it. {}	이름을 바꾸지 못했습니다. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	다음 박스와 이전 박스로 뱅크의 박스를 넘겨 봅니다. 끝에는 항상 빈 박스가 있습니다.

@@ -3150,8 +3150,8 @@ inline int ToolAt(int x, int y)
     return 0;
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
-inline const char* KbTitle() { const int k = Focus().kbFor; return k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbTitle() { const int k = Focus().kbFor; return k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
 inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
@@ -3401,6 +3401,8 @@ inline int TabDialogPick(const std::string& pick, int& tab, std::string& note)
 // the search ("" clears it), a tab's name. tab: the tab shown after.
 inline void TradeEnterCode(const std::string& code); // (the Hub's Trade page, below)
 inline void ThemeSaveStart(const std::string& name); // (My Themes, below)
+inline void MoverBoxNamed(const std::string& name); // (Move Pokemon: the Bank's box, below)
+inline void MoverNicknamed(const std::string& name); // (Move Pokemon: a nickname, below)
 inline void KeyboardDone(int& tab, std::string& note)
 {
     GlassFocus& F = Focus();
@@ -3424,6 +3426,8 @@ inline void KeyboardDone(int& tab, std::string& note)
     }
     else if (F.kbFor == 4) TradeEnterCode(t);
     else if (F.kbFor == 5) ThemeSaveStart(t);
+    else if (F.kbFor == 9) MoverBoxNamed(t);
+    else if (F.kbFor == 10) MoverNicknamed(t);
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {
@@ -3618,6 +3622,7 @@ struct MoverState
     std::string swapName;
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
+    int nickBox = 0, nickSlot = 0; // (the Pokemon a nickname is for)
     bool editMenu = false; // (EDIT: the editing tools, in place of the summary's actions)
     bool summary = false; // (SUMMARY: the chosen Pokemon's stats, moves and more in the panel, in place of the move's check)
 #ifdef SSR_POKEMON_HUB
@@ -3918,6 +3923,8 @@ inline std::vector<std::string> MoverActions(int row)
         MoverOpenSaves();
         const bool canSort = m.a && !m.a->ReadOnly() && m.box != PokemonHub::PARTY && MonsIn(m.a.get(), m.box).size() > 1;
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
+        if (canSort && m.a->IsBank()) return { "Next Box", "Previous Box", "Sort This Box", "Rename Box" };
+        if (m.a && m.a->IsBank()) return { "Next Box", "Previous Box", "Rename Box" };
         if (canSort) return { "Next Box", "Previous Box", "Party", "Sort This Box" };
         return { "Next Box", "Previous Box", "Party" };
     }
@@ -3928,7 +3935,7 @@ inline std::vector<std::string> MoverActions(int row)
     if (m.summary && m.editMenu && !m.swapping && i >= 0 && i < (int)mons.size())
     {
         if (!HubEditing()) return { "Turn On Editing", "Done" };
-        return { "Max IVs", "Clear EVs", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+        return { "Nickname", "Max IVs", "Clear EVs", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
     }
     if (m.summary && !m.swapping && i >= 0 && i < (int)mons.size()) return { "Copy As Showdown Text", "Edit", "Close Summary" };
     if (i < 0 || i >= (int)mons.size() || !m.a || !m.b || m.from == m.to)
@@ -3980,6 +3987,7 @@ inline std::string MoverDo(int row, int act)
     if (row == 1)
     {
         if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
+        if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
         if (a == "Cancel") { m.sortMenu = false; Focus().pact = -1; return ""; }
         if (a.rfind("Sort By", 0) == 0 && m.a)
         {
@@ -4056,6 +4064,12 @@ inline std::string MoverDo(int row, int act)
     if (a == "Close Summary") { m.summary = false; m.editMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
     if (a == "Edit") { m.editMenu = true; m.msg = HubEditing() ? "" : "Editing is off. Pok\xC3\xA9mon changed here may not be allowed in online battles or trades."; Focus().pact = 0; return ""; }
     if (a == "Done") { m.editMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Nickname" && HubEditing() && i >= 0 && i < (int)mons.size())
+    {
+        m.nickBox = mons[i].box; m.nickSlot = mons[i].slot;
+        GlassFocus& K = Focus(); K.kbFor = 10; K.text = mons[i].nickname; K.dialog = 3; K.drow = 0;
+        return "";
+    }
     if (a == "Turn On Editing" || a == "Turn Off Editing") { HubEditingSet(a == "Turn On Editing"); m.msg = HubEditing() ? "Editing is on. The save is backed up before each change." : "Editing is off."; Focus().pact = 0; return ""; }
     {
         const PokemonHub::Edit what = a == "Max IVs" ? PokemonHub::Edit::MaxIvs : a == "Clear EVs" ? PokemonHub::Edit::ClearEvs : a == "Level 100" ? PokemonHub::Edit::Level100
@@ -4137,6 +4151,31 @@ inline std::string MoverDo(int row, int act)
     Hub().version++;
 #endif
     return "";
+}
+inline void MoverBoxNamed(const std::string& name)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    MoverOpenSaves();
+    std::string err;
+    if (!m.a || !m.a->IsBank() || !m.a->RenameBox(m.box, name) || !PokemonHub::Commit(*m.a, err)) m.msg = "Could not rename it. " + SettingSentence(err);
+    else m.msg = "The box is renamed.";
+    MoverOpenSaves(true);
+    Hub().version++;
+#endif
+}
+inline void MoverNicknamed(const std::string& name)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    MoverOpenSaves();
+    std::string err;
+    std::vector<std::string> backups;
+    if (!m.a || name.empty() || !PokemonHub::Nickname(*m.a, m.nickBox, m.nickSlot, name, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not rename it. " + SettingSentence(err);
+    else m.msg = m.a->IsBank() ? "Changed." : "Changed. The save was backed up first.";
+    MoverOpenSaves(true);
+    Hub().version++;
+#endif
 }
 // TRADE OVER WI-FI (the Hub's third page, hub_link.h): one of the player's games and its box, the
 // link to the other device, then the box's Pokémon to offer or send. Rows: 0 the game, 1 the box,
@@ -7668,7 +7707,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             if (m.a) cell(ix, y, iw / 2, "Box", m.box == PokemonHub::PARTY ? std::string("Party") : std::to_string(m.box + 1) + " of " + std::to_string(m.a->Boxes()));
             cell(ix + iw / 2, y, iw / 2, "Pok\xC3\xA9mon", std::to_string(MonsIn(m.a.get(), m.box).size()));
             y += (int)(56 * u);
-            para("Next Box and Previous Box go through its boxes; Party shows the Pok\xC3\xA9mon with you.", hint, 13 * u);
+            para(m.a && m.a->IsBank() ? "Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end." : "Next Box and Previous Box go through its boxes; Party shows the Pok\xC3\xA9mon with you.", hint, 13 * u);
         }
         else if (F.prow == 3)
         {

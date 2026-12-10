@@ -175,6 +175,8 @@ std::string Showdown(const Save& save, int box, int slot);
 // only. Nature and ability only from Generation 5, where they are not tied to the Pokemon's personality value.
 enum class Edit { MaxIvs, ClearEvs, Level100, MaxFriendship, NextNature, OtherAbility };
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error);
+// A new nickname (12 letters at most; the species' own name: none).
+bool Nickname(Save& save, int box, int slot, const std::string& name, std::string& error);
 
 // MYSTERY GIFT: Wonder Card files the player has (.pcd or .wc4 for Gen 4, .pgf for Gen 5), given to a save as the
 // game's Mystery Gift does (the deliveryman hands it over). Only cards of the save's generation are listed.

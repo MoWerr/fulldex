@@ -1488,6 +1488,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             // (moveedit: the summary's EDIT open; moveeditivs: editing on and Max IVs done, in the test folder's copies.)
             if (!strncmp(hb, "moveedit", 8)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::MoverDo(Launcher::MOVER_FIRST, 1); }
             if (!strncmp(hb, "moveeditivs", 11)) { if (!Launcher::HubEditing()) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
+            // (movebankname: the Bank's first box named "Favourites", as the keyboard does.)
+            // (movenick: the first Pokemon named "Sparky", editing on, as the keyboard does.)
+            if (!strncmp(hb, "movenick", 8)) { Launcher::MoverOpenSaves(); Launcher::HubEditingSet(true); const auto mons = Launcher::MoverList(); if (!mons.empty()) { Launcher::Mover().nickBox = mons[0].box; Launcher::Mover().nickSlot = mons[0].slot; Launcher::MoverNicknamed("Sparky"); } Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Mover().summary = true; }
+            if (!strncmp(hb, "movebankname", 12)) { Launcher::MoverOpenSaves(); Launcher::MoverBoxNamed("Favourites"); Launcher::Focus().prow = 1; }
             // (movepick: the box's first three chosen; movepickdo: and moved together.)
             if (!strncmp(hb, "movepick", 8))
             {

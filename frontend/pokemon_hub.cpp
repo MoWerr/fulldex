@@ -1016,6 +1016,22 @@ bool GiveGiftFile(const std::string& savePath, const std::string& file, std::str
     return Commit(*save, error);
 }
 
+bool Nickname(Save& save, int box, int slot, const std::string& name, std::string& error)
+{
+    if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
+    auto pk = save.d->At(box, slot);
+    if (!pk || pk->egg()) { error = "THERE IS NO POKEMON THERE"; return false; }
+    if (name.empty() || name.size() > 36) { error = "A NICKNAME HAS 1 TO 12 LETTERS"; return false; }
+    const std::string own = i18n::species(pk->language(), pk->species());
+    pk->nickname(name);
+    pk->nicknamed(name != own);
+    pk->refreshChecksum();
+    if (save.d->bank) Put(save, *pk, box, slot);
+    else { save.d->sav->pkm(*pk, (u8)box, (u8)slot, false); save.d->changed = true; }
+    return true;
+}
+
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
 {
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }

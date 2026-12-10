@@ -1073,3 +1073,11 @@ Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands
 Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Scegli una Cartolina Dono. {} la riceve come con Dono Segreto: te la consegna il fattorino. Prima viene fatta una copia del salvataggio, che va nel cloud.
 {} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} ti aspetta: te lo consegna il fattorino. Il salvataggio di prima è nelle copie.
 No gift added: {}	Nessun dono aggiunto: {}
+Rename Box	Rinomina box
+Nickname	Soprannome
+BOX NAME	NOME DEL BOX
+The Box's Name	Il nome del box
+The Pokémon's Nickname	Il soprannome del Pokémon
+The box is renamed.	Il box è stato rinominato.
+Could not rename it. {}	Impossibile rinominarlo. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Box successivo e Box precedente scorrono i box della Banca; alla fine ce n'è sempre uno vuoto.

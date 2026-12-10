@@ -1073,3 +1073,11 @@ Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands
 Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップし、クラウドにも送ります。
 {} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}が届いています。はいたついんから受け取ってください。前のセーブはバックアップにあります。
 No gift added: {}	おくりものを追加できませんでした: {}
+Rename Box	ボックスの名前を変える
+Nickname	ニックネーム
+BOX NAME	ボックスの名前
+The Box's Name	ボックスの名前
+The Pokémon's Nickname	ポケモンのニックネーム
+The box is renamed.	ボックスの名前を変えました。
+Could not rename it. {}	名前を変えられませんでした。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	次のボックスと前のボックスでバンクのボックスを見られます。最後にはいつも空のボックスがあります。

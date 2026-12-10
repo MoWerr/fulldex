@@ -1073,3 +1073,11 @@ Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands
 Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档，并上传到云端。
 {} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}正在等你：请找送货员领取。之前的存档在备份中。
 No gift added: {}	未添加礼物：{}
+Rename Box	重命名盒子
+Nickname	昵称
+BOX NAME	盒子名称
+The Box's Name	盒子的名称
+The Pokémon's Nickname	宝可梦的昵称
+The box is renamed.	盒子已重命名。
+Could not rename it. {}	无法重命名。{}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	用下一个盒子和上一个盒子浏览银行的盒子；最后总有一个空盒子。

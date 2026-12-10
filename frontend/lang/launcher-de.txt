@@ -1073,3 +1073,11 @@ Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands
 Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Wähle eine Wunderkarte. {} bekommt sie wie per Geheimgeschehen: der Bote überreicht sie. Dein Spielstand wird vorher gesichert und in die Cloud geladen.
 {} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} wartet auf dich: der Bote überreicht es. Dein Spielstand von vorher ist in den Sicherungen.
 No gift added: {}	Kein Geschenk hinzugefügt: {}
+Rename Box	Box umbenennen
+Nickname	Spitzname
+BOX NAME	BOXNAME
+The Box's Name	Der Name der Box
+The Pokémon's Nickname	Der Spitzname des Pokémon
+The box is renamed.	Die Box ist umbenannt.
+Could not rename it. {}	Es konnte nicht umbenannt werden. {}
+Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end.	Nächste Box und Vorherige Box blättern durch die Boxen der Bank; am Ende ist immer eine leere.
