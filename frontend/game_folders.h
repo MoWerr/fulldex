@@ -186,7 +186,26 @@ inline std::string DirName(const std::string& p) { const size_t s = p.find_last_
 // Whether a save is a game folder's (…/<game>/save.sav).
 inline bool InFolder(const std::string& save) { return BaseName(save) == kSave; }
 // A save's key: its own name, or its folder's for a game folder's save.sav.
-inline std::string FileKey(const std::string& save) { return InFolder(save) ? KeyOfFolder(BaseName(DirName(save))) : BaseName(save); }
+// The cloud name a folder keeps from its old save (a hack's old name had its version in it), in cloud-name.txt.
+inline std::string CloudNameFile(const std::string& folderPath) { return folderPath + "/cloud-name.txt"; }
+inline std::string KeptName(const std::string& folderPath)
+{
+    FILE* f = fopen(CloudNameFile(folderPath).c_str(), "r");
+    if (!f) return "";
+    char buf[512] = {};
+    const bool ok = fgets(buf, sizeof buf, f) != nullptr;
+    fclose(f);
+    std::string n = ok ? buf : "";
+    while (!n.empty() && (n.back() == '\n' || n.back() == '\r' || n.back() == ' ')) n.pop_back();
+    if (n.size() < 5 || n.find_first_of("/\\") != std::string::npos || n.compare(n.size() - 4, 4, ".sav") != 0) return "";
+    return n;
+}
+inline std::string FileKey(const std::string& save)
+{
+    if (!InFolder(save)) return BaseName(save);
+    const std::string kept = KeptName(DirName(save));
+    return kept.empty() ? KeyOfFolder(BaseName(DirName(save))) : kept;
+}
 inline std::string StatesOf(const std::string& save) { return DirName(save) + "/states"; }
 inline std::string CheatsOf(const std::string& save) { return DirName(save) + "/cheats"; }
 
@@ -265,6 +284,10 @@ inline std::string Adopt(const std::string& savesDir, const std::string& oldName
             fs::copy_file(f.path(), t, e);
             log += (e ? "NOT COPIED: " : "copied ") + f.path().u8string() + "\n";
         }
+    // (The old name kept for the cloud, so a save already in the cloud is still found.)
+    if (IsFile((to / kSave).u8string()) && oldName.size() > 4 && oldName.compare(oldName.size() - 4, 4, ".sav") == 0 &&
+        oldName != KeyOfFolder(folder) && !IsFile(CloudNameFile(to.u8string())))
+        if (FILE* f = fopen(CloudNameFile(to.u8string()).c_str(), "w")) { fputs((oldName + "\n").c_str(), f); fclose(f); log += "cloud name kept: " + oldName + "\n"; }
     return log;
 }
 // SAVE FOLDER (the ROMs page): a ROM pointed at another game's folder, when the name guessed is wrong. Kept in
