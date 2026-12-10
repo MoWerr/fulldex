@@ -870,14 +870,16 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
         g.name = k->name;
         g.saveName = k->save;
         // A hack keeps its game's code: told by the ROM not being one of the clean releases.
-        if (ScanCache() && RomHacks::CheckDs(rom, g.code, *ScanCache(), ScanWaits()) == RomHacks::Kind::Modified)
+        const RomHacks::Kind kind = ScanCache() ? RomHacks::CheckDs(rom, g.code, *ScanCache(), ScanWaits()) : RomHacks::Kind::Unknown;
+        if (kind == RomHacks::Kind::Modified)
         {
             g.hack = true;
             g.baseSave = k->save;
             g.name = HackName(rom);
             g.saveName = HackSave(rom);
         }
-        else
+        // (Only a ROM known to be clean: one still being read may be a hack, whose save is not its game's.)
+        else if (kind == RomHacks::Kind::Clean)
             TakeBackHackSave(folder, HackSave(rom), g.saveName);
     }
     else
