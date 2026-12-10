@@ -226,7 +226,9 @@ struct Save::Impl
     // species has one, and what the box shows of it either way.)
     struct HackSlot { std::unique_ptr<pksm::PKX> pk; Mon shown; bool any = false; std::vector<u8> raw; };
     bool cfru = false;
-    int cfruKind = 0, cfruOff[14] = {};
+    int cfruKind = 0, cfruOff[14] = {}, cfruWin[14] = {};
+    bool cfruWritable = false;           // (every section's checksum window proven by the file itself)
+    std::vector<u8> cfruOrig;            // (the save as read, to tell which sections changed)
     std::vector<u8> cfruImage;           // the save as it will be written (the file's first 128 KB)
     const void* cfruTables = nullptr;    // (its ROM's names: HackNames)
     std::string cfruGame;
@@ -464,6 +466,7 @@ void CfruSections(const u8* d, int off[14], bool unbound)
     {
         const u8* p = d + s * 0x1000;
         if (!unbound && (Rd32(p + 0xFF8) & 0xFFFFFF00u) != 0x08012000u) continue;
+        if (unbound && Rd32(p + 0xFF8) != 0x01121999u && Rd32(p + 0xFF8) != 0x01122000u) continue;
         const u16 id = Rd16(p + 0xFF4);
         if (id >= 14) continue;
         const u32 n = Rd32(p + 0xFFC);
@@ -475,7 +478,7 @@ int CfruKind(const u8* d, size_t n)
 {
     if (n < 0x20000) return 0;
     int stamps = 0;
-    for (int s = 0; s < 32; s++) if (Rd32(d + s * 0x1000 + 0xFF8) == 0x01121999u) stamps++;
+    for (int s = 0; s < 32; s++) if (Rd32(d + s * 0x1000 + 0xFF8) == 0x01121999u || Rd32(d + s * 0x1000 + 0xFF8) == 0x01122000u) stamps++;
     if (stamps >= 8) return 2;
     int off[14];
     CfruSections(d, off, false);
@@ -506,6 +509,55 @@ int PksmBallToCfru(int b)
 {
     for (int c = 0; c <= 26; c++) if (c != 16 && CfruBallToPksm(c) == b) return c;
     return 3; // (one the hack lacks: a Poke Ball)
+}
+// Where byte i of box b's place s is in the file; false: the save has no such place. Radical Red: boxes 1-19 in the
+// stream of sections 5-13, 20-22 in the raw sectors 30-31. Unbound: 1-19 in the stream of sections 5-12 (box 19 as far
+// as it reaches), 20-22 at fixed places in sectors 30-31, 23-24 in SaveBlock1 (sections 1-3), 25 its preset box in
+// section 0.
+bool CfruSlotFile(const int kind, const int off[14], int b, int s, size_t i, size_t& file)
+{
+    const size_t BOX = 30 * 58, at = (size_t)s * 58 + i;
+    if (s < 0 || s >= 30 || i >= 58 || b < 0) return false;
+    if (b < 19)
+    {
+        const int last = kind == 1 ? 13 : 12;
+        size_t total = 0;
+        for (int id = 5; id <= last; id++) total += kind == 1 ? CFRU_WINDOWS[id] : 0xFF0;
+        const size_t a0 = 4 + b * BOX + (size_t)s * 58;
+        if (a0 + 58 > total) return false;
+        size_t a = a0 + i;
+        for (int id = 5; id <= last; id++)
+        {
+            const size_t len = kind == 1 ? CFRU_WINDOWS[id] : 0xFF0;
+            if (a < len) { file = off[id] + a; return true; }
+            a -= len;
+        }
+        return false;
+    }
+    if (kind == 1)
+    {
+        if (b > 21) return false;
+        const size_t ro = 0xB0C + (b - 19) * BOX + at;
+        file = ro < 0xFF0 ? 0x1E000 + ro : 0x1F000 + (ro - 0xFF0);
+        return true;
+    }
+    switch (b)
+    {
+        case 19: if (s > 20) return false; file = 0x1EB0C + at; return true;
+        case 20: file = 0x1F1E8 + at; return true;
+        case 21: file = 0x1F8B4 + at; return true;
+        case 22:
+        case 23:
+        {
+            const size_t bo = 0x1F08 + (b - 22) * BOX + at;
+            const int sec = 1 + (int)(bo / 0xFF0);
+            if (sec > 4) return false;
+            file = off[sec] + bo % 0xFF0;
+            return true;
+        }
+        case 24: file = off[0] + 0xB0 + at; return true;
+    }
+    return false;
 }
 // One 58-byte Pokemon, as a Generation 7 (or 9) one with national numbers, and what its box shows.
 void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
@@ -586,34 +638,26 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
         stream.insert(stream.end(), file.begin() + off[id], file.begin() + off[id] + len);
     }
     const HackNames& h = NamesFromRom(romPath);
-    const int streamBoxes = kind == 1 ? 19 : 18;
-    const size_t BOX = 30 * 58;
-    d.cfruBoxes.clear();
-    d.cfruNames.clear();
-    for (int b = 0; b < streamBoxes; b++)
+    // (Every place of every box, through the file's own places; a place the save does not have stays empty-handed.)
+    const int boxes = kind == 1 ? 22 : 25;
+    for (int b = 0; b < boxes; b++)
     {
         d.cfruBoxes.emplace_back(30);
         for (int s = 0; s < 30; s++)
         {
-            const size_t a = 4 + b * BOX + s * 58;
-            if (a + 58 <= stream.size()) CfruMon(&stream[a], h, b, s, d.cfruBoxes.back()[s]);
-            else d.cfruBoxes.back()[s].raw.assign(58, 0);
+            u8 r[58];
+            bool all = true;
+            for (size_t i = 0; i < 58 && all; i++)
+            {
+                size_t f = 0;
+                all = CfruSlotFile(kind, off, b, s, i, f) && f < 0x20000;
+                if (all) r[i] = file[f];
+            }
+            if (all) CfruMon(r, h, b, s, d.cfruBoxes.back()[s]);
         }
     }
     if (kind == 1)
     {
-        // (Sectors 30 and 31 as one run without the first one's footer: boxes 20-22 start 0xB0C into it.)
-        std::vector<u8> raw(file.begin() + 0x1E000, file.begin() + 0x1EFF0);
-        raw.insert(raw.end(), file.begin() + 0x1F000, file.begin() + 0x1FFF0);
-        for (int b = 0; b < 3; b++)
-        {
-            d.cfruBoxes.emplace_back(30);
-            for (int s = 0; s < 30; s++)
-            {
-                const size_t a = 0xB0C + b * BOX + s * 58;
-                if (a + 58 <= raw.size()) CfruMon(&raw[a], h, streamBoxes + b, s, d.cfruBoxes.back()[s]);
-            }
-        }
         // (Box names: boxes 1-14 forwards from 0x8344 of the stream, the others backwards below it.)
         for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
         {
@@ -631,14 +675,25 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
     d.cfruKind = kind;
     for (int i = 0; i < 14; i++) d.cfruOff[i] = off[i];
     d.cfruImage.assign(file.begin(), file.begin() + 0x20000);
+    d.cfruOrig = d.cfruImage;
     d.cfruTables = &h;
+    d.cfruWritable = true;
+    for (int id = 0; id < 14; id++)
+    {
+        const u16 stored = Rd16(&file[off[id] + 0xFF6]);
+        const int cand[] = { kind == 1 ? (int)CFRU_WINDOWS[id] : 0xFF0, 0xFF0, 0xFF4, 0xF24, 0xADC, (int)CFRU_WINDOWS[id], (int)FRLG_WINDOWS[id] };
+        d.cfruWin[id] = 0;
+        for (int c : cand) if (c > 0 && G3Checksum(&file[off[id]], (size_t)c) == stored) { d.cfruWin[id] = c; break; }
+        if (!d.cfruWin[id]) d.cfruWritable = false;
+    }
     if (getenv("SSR_LIST_HUB"))
     {
         int all = 0, named = 0;
         for (const auto& b : d.cfruBoxes) for (const auto& x : b) if (x.any) { all++; if (x.pk) named++; }
-        printf("test: hack %s: %d boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves\n", d.cfruGame.c_str(),
-               (int)d.cfruBoxes.size(), all, named, (int)h.species.size(), (int)h.moves.size());
-        fflush(stdout);
+        int places = 0;
+        for (const auto& b : d.cfruBoxes) for (const auto& x : b) places += x.raw.size() == 58;
+        fprintf(stderr, "test: hack %s: %d boxes, %d places, %d pokemon, %d with national numbers; ROM names %d species, %d moves; writable %d\n",
+                d.cfruGame.c_str(), (int)d.cfruBoxes.size(), places, all, named, (int)h.species.size(), (int)h.moves.size(), d.cfruWritable ? 1 : 0);
     }
     return true;
 }
@@ -737,7 +792,6 @@ void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 // else of the save is touched: the bytes past each section's own checksum window stay as they were.
 void CfruWrite(Save::Impl& d)
 {
-    const size_t BOX = 30 * 58;
     for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
         for (int s = 0; s < 30; s++)
         {
@@ -745,29 +799,17 @@ void CfruWrite(Save::Impl& d)
             if (raw.size() != 58) continue;
             for (size_t i = 0; i < 58; i++)
             {
-                size_t file = std::string::npos;
-                if (b < 19)
-                {
-                    size_t a = 4 + b * BOX + s * 58 + i;
-                    for (int id = 5; id <= 13 && file == std::string::npos; id++)
-                    {
-                        if (a < CFRU_WINDOWS[id]) file = d.cfruOff[id] + a;
-                        else a -= CFRU_WINDOWS[id];
-                    }
-                }
-                else
-                {
-                    const size_t ro = 0xB0C + (b - 19) * BOX + s * 58 + i;
-                    file = ro < 0xFF0 ? 0x1E000 + ro : 0x1F000 + (ro - 0xFF0);
-                }
-                if (file < d.cfruImage.size()) d.cfruImage[file] = raw[i];
+                size_t file = 0;
+                if (CfruSlotFile(d.cfruKind, d.cfruOff, b, s, i, file) && file < d.cfruImage.size()) d.cfruImage[file] = raw[i];
             }
         }
-    for (int id = 5; id <= 13; id++)
+    for (int id = 0; id < 14; id++)
     {
-        const u16 c = G3Checksum(&d.cfruImage[d.cfruOff[id]], CFRU_WINDOWS[id]);
-        d.cfruImage[d.cfruOff[id] + 0xFF6] = (u8)c;
-        d.cfruImage[d.cfruOff[id] + 0xFF7] = (u8)(c >> 8);
+        const size_t o = (size_t)d.cfruOff[id];
+        if (!d.cfruWin[id] || std::equal(d.cfruImage.begin() + o, d.cfruImage.begin() + o + 0xFF4, d.cfruOrig.begin() + o)) continue;
+        const u16 c = G3Checksum(&d.cfruImage[o], (size_t)d.cfruWin[id]);
+        d.cfruImage[o + 0xFF6] = (u8)c;
+        d.cfruImage[o + 0xFF7] = (u8)(c >> 8);
     }
 }
 }
@@ -813,7 +855,7 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
         if (CfruLoad(*s->d, whole, rom))
         {
             const HackNames& h = *(const HackNames*)s->d->cfruTables;
-            s->d->readOnly = !(s->d->cfruKind == 1 && h.ok && h.species.size() > 1000 && h.moves.size() > 300);
+            s->d->readOnly = !(s->d->cfruWritable && h.ok && h.species.size() > 1000 && h.moves.size() > 300);
         }
     }
     return s;
@@ -960,7 +1002,7 @@ bool Save::FirstEmpty(int& box, int& slot) const
 {
     for (box = 0; box < Boxes(); box++)
         for (slot = 0; slot < 30; slot++)
-            if (!d->At(box, slot)) return true;
+            if (d->cfru ? d->cfruBoxes[box][slot].raw.size() == 58 && !d->cfruBoxes[box][slot].any : !d->At(box, slot)) return true;
     return false;
 }
 
@@ -1181,10 +1223,12 @@ bool Place(const Save& to, int& box, int& slot)
     {
         // (A box chosen, not a slot: its first free one.)
         for (slot = 0; slot < 30; slot++)
-            if (!to.d->At(box, slot)) return true;
+            if (to.d->cfru ? to.d->cfruBoxes[box][slot].raw.size() == 58 && !to.d->cfruBoxes[box][slot].any : !to.d->At(box, slot)) return true;
         return false;
     }
-    return !to.d->At(box, slot) && box >= 0 && box < to.Boxes() && slot >= 0 && slot < 30;
+    if (box < 0 || box >= to.Boxes() || slot < 0 || slot >= 30) return false;
+    if (to.d->cfru) return to.d->cfruBoxes[box][slot].raw.size() == 58 && !to.d->cfruBoxes[box][slot].any;
+    return !to.d->At(box, slot);
 }
 }
 
@@ -1268,6 +1312,7 @@ bool WriteSave(Save& s, std::string& error)
         out.insert(out.end(), s.d->tail.begin(), s.d->tail.end());
         const bool ok = WriteAtomic(s.d->path, out.data(), out.size());
         if (!ok) error = "CANNOT WRITE " + Upper(s.GameName()) + "'S SAVE";
+        else s.d->cfruOrig = s.d->cfruImage;
         return ok;
     }
     s.d->sav->finishEditing();
@@ -1725,6 +1770,7 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
     if (save.d->cfru)
     {
         if (!save.d->cfruBoxes[box][slot].any) { error = "THERE IS NO POKEMON THERE"; return false; }
+        if (save.d->cfruBoxes[toBox][toSlot].raw.size() != 58) { error = "THERE IS NO ROOM THERE"; return false; }
         const std::vector<u8> a = save.d->cfruBoxes[box][slot].raw, b = save.d->cfruBoxes[toBox][toSlot].raw;
         CfruSet(*save.d, toBox, toSlot, a);
         CfruSet(*save.d, box, slot, b);
