@@ -1900,7 +1900,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "SÍ: LOS POKÉMON DE CADA ENTRENADOR SE CAMBIAN POR OTROS, SIEMPRE IGUAL EN ESTA PARTIDA.",
       "A record of a Nuzlocke run": "Un registro de un desafío Nuzlocke",
       "RUN RESET": "DESAFÍO REINICIADO",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatorio: estos son los Pokémon originales del juego, no los que encontrarás."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatorio: estos son los Pokémon originales del juego, no los que encontrarás.",
+      "FOLLOWER": "POKÉMON ACOMPAÑANTE",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "SÍ: TU PRIMER POKÉMON CAMINA DETRÁS DE TI CON SU SPRITE DE HEARTGOLD Y SOULSILVER, Y TE RESPONDE SI LE HABLAS. NECESITA LOS SPRITES QUE DESCARGA EL KIT DE ESMERALDA.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "SÍ: CUÁNTAS IMÁGENES MUESTRA EL JUEGO CADA SEGUNDO, EN LA ESQUINA SUPERIOR IZQUIERDA.",
+      "ENTER: SELECT   ESC: BACK": "ENTRAR: ELEGIR   ESC: VOLVER",
+      "ENTER: SELECT   ESC: RESUME": "ENTRAR: ELEGIR   ESC: CONTINUAR",
+      "A: SELECT   B: BACK": "A: ELEGIR   B: VOLVER",
+      "A: SELECT   B: RESUME": "A: ELEGIR   B: CONTINUAR"
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3802,7 +3809,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "SÌ: I POKÉMON DI OGNI ALLENATORE SONO SOSTITUITI DA ALTRI, SEMPRE ALLO STESSO MODO PER QUESTO SALVATAGGIO.",
       "A record of a Nuzlocke run": "Un registro di una sfida Nuzlocke",
       "RUN RESET": "SFIDA AZZERATA",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Casuale: questi sono i Pokémon originali del gioco, non quelli che incontri."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Casuale: questi sono i Pokémon originali del gioco, non quelli che incontri.",
+      "FOLLOWER": "POKÉMON AL SEGUITO",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "SÌ: IL TUO PRIMO POKÉMON TI SEGUE CON IL SUO SPRITE DI HEARTGOLD E SOULSILVER E TI RISPONDE QUANDO GLI PARLI. SERVONO GLI SPRITE CHE SCARICA IL KIT DI SMERALDO.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "SÌ: QUANTE IMMAGINI MOSTRA IL GIOCO OGNI SECONDO, NELL'ANGOLO IN ALTO A SINISTRA.",
+      "ENTER: SELECT   ESC: BACK": "INVIO: SCEGLI   ESC: INDIETRO",
+      "ENTER: SELECT   ESC: RESUME": "INVIO: SCEGLI   ESC: RIPRENDI",
+      "A: SELECT   B: BACK": "A: SCEGLI   B: INDIETRO",
+      "A: SELECT   B: RESUME": "A: SCEGLI   B: RIPRENDI"
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5704,7 +5718,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "OUI : LES POKÉMON DE CHAQUE DRESSEUR SONT REMPLACÉS PAR D'AUTRES, TOUJOURS DE LA MÊME FAÇON POUR CETTE SAUVEGARDE.",
       "A record of a Nuzlocke run": "Le suivi d'une partie Nuzlocke",
       "RUN RESET": "PARTIE REMISE À ZÉRO",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aléatoire : ce sont les Pokémon d'origine du jeu, pas ceux que tu rencontres."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aléatoire : ce sont les Pokémon d'origine du jeu, pas ceux que tu rencontres.",
+      "FOLLOWER": "POKÉMON QUI SUIT",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "OUI : TON PREMIER POKÉMON TE SUIT AVEC SON SPRITE DE HEARTGOLD ET SOULSILVER, ET TE RÉPOND QUAND TU LUI PARLES. IL FAUT LES SPRITES QUE TÉLÉCHARGE LE KIT ÉMERAUDE.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "OUI : COMBIEN D'IMAGES LE JEU AFFICHE CHAQUE SECONDE, DANS LE COIN SUPÉRIEUR GAUCHE.",
+      "ENTER: SELECT   ESC: BACK": "ENTRÉE : CHOISIR   ÉCHAP : RETOUR",
+      "ENTER: SELECT   ESC: RESUME": "ENTRÉE : CHOISIR   ÉCHAP : REPRENDRE",
+      "A: SELECT   B: BACK": "A : CHOISIR   B : RETOUR",
+      "A: SELECT   B: RESUME": "A : CHOISIR   B : REPRENDRE"
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7606,7 +7627,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "AN: DIE POKÉMON JEDES TRAINERS WERDEN GEGEN ANDERE GETAUSCHT, FÜR DIESEN SPIELSTAND IMMER GLEICH.",
       "A record of a Nuzlocke run": "Ein Protokoll eines Nuzlocke-Laufs",
       "RUN RESET": "LAUF ZURÜCKGESETZT",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Zufällig: Das sind die Pokémon des Spiels, nicht die, die du triffst."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Zufällig: Das sind die Pokémon des Spiels, nicht die, die du triffst.",
+      "FOLLOWER": "BEGLEIT-POKÉMON",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "AN: DEIN ERSTES POKÉMON LÄUFT MIT SEINEM HEARTGOLD- UND SOULSILVER-SPRITE HINTER DIR HER UND ANTWORTET, WENN DU ES ANSPRICHST. BRAUCHT DIE SPRITES, DIE DAS SMARAGD-KIT LÄDT.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "AN: WIE VIELE BILDER DAS SPIEL PRO SEKUNDE ZEIGT, OBEN LINKS IN DER ECKE.",
+      "ENTER: SELECT   ESC: BACK": "ENTER: WÄHLEN   ESC: ZURÜCK",
+      "ENTER: SELECT   ESC: RESUME": "ENTER: WÄHLEN   ESC: WEITERSPIELEN",
+      "A: SELECT   B: BACK": "A: WÄHLEN   B: ZURÜCK",
+      "A: SELECT   B: RESUME": "A: WÄHLEN   B: WEITERSPIELEN"
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9508,7 +9536,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "オン：トレーナーのポケモンが別のポケモンになります。このセーブでは毎回同じ組み合わせです。",
       "A record of a Nuzlocke run": "ナズロックの記録",
       "RUN RESET": "記録をリセットしました",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "ランダム：これはゲーム本来のポケモンで、実際に出会うポケモンではありません。"
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "ランダム：これはゲーム本来のポケモンで、実際に出会うポケモンではありません。",
+      "FOLLOWER": "つれあるき",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "オン：先頭のポケモンがハートゴールド・ソウルシルバーの姿であとをついて歩き、話しかけると答えます。エメラルドキットが取得するスプライトが必要です。",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "オン：ゲームが1秒間に表示する画面の数を左上に表示します。",
+      "ENTER: SELECT   ESC: BACK": "Enter: 決定   Esc: 戻る",
+      "ENTER: SELECT   ESC: RESUME": "Enter: 決定   Esc: ゲームに戻る",
+      "A: SELECT   B: BACK": "A: 決定   B: 戻る",
+      "A: SELECT   B: RESUME": "A: 決定   B: ゲームに戻る"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11410,7 +11445,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "켜기: 모든 트레이너의 포켓몬이 다른 포켓몬으로 바뀝니다. 이 세이브에서는 항상 같은 방식입니다.",
       "A record of a Nuzlocke run": "너즐록 기록",
       "RUN RESET": "기록을 초기화했습니다",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "랜덤: 게임 원래의 포켓몬이며 실제로 만나는 포켓몬이 아닙니다."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "랜덤: 게임 원래의 포켓몬이며 실제로 만나는 포켓몬이 아닙니다.",
+      "FOLLOWER": "데리고 걷기",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "켜기: 선두 포켓몬이 하트골드·소울실버 모습으로 뒤를 따라 걷고, 말을 걸면 대답합니다. 에메랄드 키트가 받아오는 스프라이트가 필요합니다.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "켜기: 게임이 1초에 보여 주는 화면 수를 왼쪽 위에 표시합니다.",
+      "ENTER: SELECT   ESC: BACK": "Enter: 선택   Esc: 뒤로",
+      "ENTER: SELECT   ESC: RESUME": "Enter: 선택   Esc: 게임으로",
+      "A: SELECT   B: BACK": "A: 선택   B: 뒤로",
+      "A: SELECT   B: RESUME": "A: 선택   B: 게임으로"
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -13312,7 +13354,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "开：每位训练家的宝可梦都换成其他宝可梦，此存档每次都相同。",
       "A record of a Nuzlocke run": "Nuzlocke 挑战记录",
       "RUN RESET": "记录已重置",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "随机：这些是游戏原本的宝可梦，不是你会遇到的。"
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "随机：这些是游戏原本的宝可梦，不是你会遇到的。",
+      "FOLLOWER": "带着宝可梦走",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "开：队首的宝可梦以心金魂银的形象跟在你身后，和它说话时会回应。需要绿宝石套件获取的图像。",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "开：在左上角显示游戏每秒显示的画面数。",
+      "ENTER: SELECT   ESC: BACK": "Enter: 选择   Esc: 返回",
+      "ENTER: SELECT   ESC: RESUME": "Enter: 选择   Esc: 继续游戏",
+      "A: SELECT   B: BACK": "A: 选择   B: 返回",
+      "A: SELECT   B: RESUME": "A: 选择   B: 继续游戏"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -15214,7 +15263,14 @@
       "ON: EVERY TRAINER'S POKEMON ARE SWAPPED FOR OTHERS, THE SAME WAY EACH TIME FOR THIS SAVE.": "LIGADO: OS POKÉMON DE CADA TREINADOR SÃO TROCADOS POR OUTROS, SEMPRE DO MESMO JEITO NESTE SAVE.",
       "A record of a Nuzlocke run": "Um registro de um desafio Nuzlocke",
       "RUN RESET": "DESAFIO REINICIADO",
-      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatório: estes são os Pokémon originais do jogo, não os que você encontra."
+      "Randomised: these are the game's own Pokemon, not the ones you meet.": "Aleatório: estes são os Pokémon originais do jogo, não os que você encontra.",
+      "FOLLOWER": "POKÉMON ACOMPANHANTE",
+      "ON: YOUR LEAD POKEMON WALKS BEHIND YOU ON ITS HEARTGOLD AND SOULSILVER SPRITE, AND ANSWERS WHEN YOU TALK TO IT. NEEDS THE SPRITES THE EMERALD KIT FETCHES.": "LIGADO: SEU PRIMEIRO POKÉMON ANDA ATRÁS DE VOCÊ COM O SPRITE DE HEARTGOLD E SOULSILVER, E RESPONDE QUANDO VOCÊ FALA COM ELE. PRECISA DOS SPRITES QUE O KIT ESMERALDA BAIXA.",
+      "ON: HOW MANY PICTURES THE GAME SHOWS EACH SECOND, IN THE TOP LEFT CORNER.": "LIGADO: QUANTAS IMAGENS O JOGO MOSTRA POR SEGUNDO, NO CANTO SUPERIOR ESQUERDO.",
+      "ENTER: SELECT   ESC: BACK": "ENTER: ESCOLHER   ESC: VOLTAR",
+      "ENTER: SELECT   ESC: RESUME": "ENTER: ESCOLHER   ESC: CONTINUAR",
+      "A: SELECT   B: BACK": "A: ESCOLHER   B: VOLTAR",
+      "A: SELECT   B: RESUME": "A: ESCOLHER   B: CONTINUAR"
     }
   }
 }
