@@ -1130,3 +1130,8 @@ No game has a save yet	아직 세이브가 있는 게임이 없습니다
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	도구를 쓸 게임을 고르세요: 이상한소포, 트레이너 카드, 너즐록 기록, 백업·내보내기·가져오기.
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	돈이나 도구를 바꾸려면 편집을 켜세요(포켓몬 옮기기, 포켓몬, 편집). 쓰기 전에 세이브를 백업합니다.
 A ROM hack's save is only read here: its items and data can be its own.	롬핵 세이브는 여기서 읽기만 합니다. 도구와 데이터가 독자적일 수 있습니다.
+Your Pokémon in every game and the Bank: move, sort, check and edit	모든 게임과 뱅크의 포켓몬: 옮기기, 정렬, 확인, 편집
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	모든 게임과 뱅크의 포켓몬을 박스별로: 집어서 다른 게임, 뱅크, 다른 박스에 둘 수 있고, 요약을 보고 정렬하고 편집할 수 있습니다.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	돈이나 도구를 바꾸려면 편집을 켜세요(뱅크, 포켓몬, 편집). 쓰기 전에 세이브를 백업합니다.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	돈이나 도구를 바꾸려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	롬핵 세이브는 여기서 보기만 합니다. 포켓몬을 집을 수 없습니다.

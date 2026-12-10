@@ -1130,3 +1130,8 @@ No game has a save yet	Ningún juego tiene partida aún
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	Elige un juego para sus herramientas: Regalo Misterioso, la Ficha de Entrenador, el Informe Nuzlocke y sus copias, exportaciones e importaciones.
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	Cambiar el dinero o los objetos requiere activar la edición (Mover Pokémon, un Pokémon, Editar). Cada partida se copia antes de escribir nada.
 A ROM hack's save is only read here: its items and data can be its own.	Aquí la partida de un hack solo se lee: sus objetos y datos pueden ser propios.
+Your Pokémon in every game and the Bank: move, sort, check and edit	Tus Pokémon de cada juego y del Banco: mueve, ordena, revisa y edita
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	Tus Pokémon de cada juego y del Banco, caja por caja: coge uno y déjalo en otro juego, el Banco u otra caja; mira su resumen; ordena y edita.
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Cambiar el dinero o los objetos requiere activar la edición (Banco, un Pokémon, Editar). Cada partida se copia antes de escribir nada.
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	Para cambiar el dinero o los objetos, activa la edición: Banco, un Pokémon, Editar.
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Aquí la partida de un hack solo se mira: sus Pokémon no se pueden coger.

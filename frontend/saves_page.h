@@ -484,7 +484,7 @@ inline bool SavesEnter(int row)
         snprintf(time, sizeof time, "%d:%02d", t.hours, t.minutes);
         const std::string text = t.name + "   \xC2\xB7   ID " + id + "   \xC2\xB7   Money " + std::to_string(t.money) + "   \xC2\xB7   Badges " + std::to_string(t.badges) +
                                  "   \xC2\xB7   Played " + time + "   \xC2\xB7   " + std::to_string(t.items) + " items of " + std::to_string(t.kinds) + " kinds" +
-                                 (s.hack ? std::string("   \xC2\xB7   A ROM hack's save is only read here: its items and data can be its own.") : HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon's Summary, Edit.");
+                                 (s.hack ? std::string("   \xC2\xB7   A ROM hack's save is only read here: its items and data can be its own.") : HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.");
         if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Close" }, { "#tool:money", "#tool:items", "#close" }, 2);
         else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
     }

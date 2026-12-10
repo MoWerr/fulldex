@@ -3971,6 +3971,7 @@ inline std::vector<std::string> MoverActions(int row)
         const PokemonHub::Mon& mo = mons[i];
         if (m.held) return { "Put Here", "Put Back" };
         if (mo.species == 0) return {};
+        if ((MoverRight(row) ? m.b : m.a) && (MoverRight(row) ? m.b : m.a)->ReadOnly()) return { "Copy As Showdown Text" };
         if (MoverRight(row)) return { "Pick Up", "Copy As Showdown Text" };
         if (m.editMenu)
         {
@@ -4048,6 +4049,7 @@ inline bool MoverGridEnter(int row)
     if (!m.held)
     {
         if (!s || mo.species == 0) return true;
+        if (s->ReadOnly()) { m.msg = "A ROM hack's save is only looked at here: its Pok\xC3\xA9mon can't be picked up."; Hub().version++; return true; }
         const std::string n = Shown(mo.nickname, MonName(mo.speciesName));
         m.held = true; m.heldSide = side; m.heldBox = box; m.heldSlot = slot; m.heldSpecies = mo.species; m.heldEgg = mo.egg;
         m.heldName = MonName(n) == MonName(mo.speciesName) ? MonName(mo.speciesName) : n;
@@ -6097,7 +6099,7 @@ inline void DrawToolsPage(Canvas& c, bool solid, float u, int L, int R, int top,
     for (const std::string& line : WrapLines("Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.", 14 * u, iw, false))
     { GT(c, ix, y + 8 * u, line, 14 * u, text, false); y += (int)(20 * u); }
     y += (int)(10 * u);
-    for (const std::string& line : WrapLines("Changing money or items needs editing turned on (Move Pok\xC3\xA9mon, a Pok\xC3\xA9mon, Edit). Each save is backed up before anything is written.", 13 * u, iw, false))
+    for (const std::string& line : WrapLines("Changing money or items needs editing turned on (Bank, a Pok\xC3\xA9mon, Edit). Each save is backed up before anything is written.", 13 * u, iw, false))
     { GT(c, ix, y + 8 * u, line, 13 * u, hint, false); y += (int)(19 * u); }
 }
 #include "dex_page.h" // (COMBINED POKEDEX: the Hub's fifth row)
@@ -6585,7 +6587,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
     const int barH = portP ? (int)(44 * u) : sp.tabsY * 2 + sp.tabsH;
     const int L = sp.bannerX, R = sp.bannerX + sp.bannerW, top = sp.pageTop > 0 ? sp.pageTop : barH + (int)((portP ? 10 : 18) * u), bottom = sp.pageBottom > 0 ? sp.pageBottom : PhoneLook() && c.h > c.w && sp.navY > 0 ? sp.navY - (int)(12 * u) : c.h - (int)((LargeUi() ? 38 : ShortNow() ? 14 : 64) * u); // (a phone sideways: the panels run to the foot of the screen, the back button is in the bar)
     const float titleY = sp.pageTitleY > 0 ? (float)sp.pageTitleY : barH * 0.5f;
-    GT(c, sp.tabsX + (int)(6 * u), titleY, F.page == SIDE_ROMS ? "ROMs" : F.page == SIDE_HUB ? (Mover().open ? "Move Pok\xC3\xA9mon" : HubMode() == 1 ? "Cloud Saves" : HubMode() == 2 ? "Trade" : HubMode() == 3 ? SavesTitle() : HubMode() == 6 ? std::string("Game Tools") : HubMode() == 4 ? std::string("Pok\xC3\xA9" "dex") : std::string("Hub")) : F.page == SIDE_SETTINGS ? (F.pageTitle.empty() ? std::string("Settings") : F.pageTitle) : F.page == SIDE_LAUNCHER ? (LauncherMode() == 1 ? "Theme Editor" : LauncherMode() == 2 ? "My Themes" : LauncherMode() == 3 ? "Theme Library" : LauncherMode() == 5 ? "Theme Gallery" : LauncherMode() == 4 ? "Font" : "Launcher") : "About", 26 * u, text, true);
+    GT(c, sp.tabsX + (int)(6 * u), titleY, F.page == SIDE_ROMS ? "ROMs" : F.page == SIDE_HUB ? (Mover().open ? "Bank" : HubMode() == 1 ? "Cloud Saves" : HubMode() == 2 ? "Trade" : HubMode() == 3 ? SavesTitle() : HubMode() == 6 ? std::string("Game Tools") : HubMode() == 4 ? std::string("Pok\xC3\xA9" "dex") : std::string("Hub")) : F.page == SIDE_SETTINGS ? (F.pageTitle.empty() ? std::string("Settings") : F.pageTitle) : F.page == SIDE_LAUNCHER ? (LauncherMode() == 1 ? "Theme Editor" : LauncherMode() == 2 ? "My Themes" : LauncherMode() == 3 ? "Theme Library" : LauncherMode() == 5 ? "Theme Gallery" : LauncherMode() == 4 ? "Font" : "Launcher") : "About", 26 * u, text, true);
     const std::string where = std::string("FullDex   \xC2\xB7   ") + PlatformLabel();
     if (!ShortNow() && !portP) GT(c, R - GW(where, 16 * u, true), titleY, where, 16 * u, hint, true);
     if (F.page == SIDE_ROMS)
@@ -7688,8 +7690,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 #endif
             else
             {
-                name = "Move Pok\xC3\xA9mon";
-                sub = "Between your own games, as a trade would";
+                name = "Bank";
+                sub = "Your Pok\xC3\xA9mon in every game and the Bank: move, sort, check and edit";
                 st = std::to_string(moverGames) + (moverGames == 1 ? " Save" : " Saves");
             }
             if (i == 5)
@@ -7699,7 +7701,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 st = std::to_string((int)games.size()) + (games.size() == 1 ? " Game" : " Games");
                 col = 0xFF8CC8FFu;
             }
-            const int icon = i == 0 ? Glass::I_GLOBE : i == 2 ? Glass::I_PEOPLE : i == 3 ? Glass::I_CHAT : i == 4 ? Glass::I_GRID : i == 5 ? Glass::I_SPARKLE : Glass::I_POKEBALL;
+            const int icon = i == 0 ? Glass::I_GLOBE : i == 2 ? Glass::I_PEOPLE : i == 3 ? Glass::I_CHAT : i == 4 ? Glass::I_GRID : i == 5 ? Glass::I_SPARKLE : Glass::I_BANK;
             if (i == F.prow) { chosenIcon = icon; chosenSt = st; chosenCol = col; }
             // (the icon large in a glass circle, the name, two lines of what it is, how it stands)
             const int d = std::min((int)(64 * u), th / 3), cxI = rx + (int)(18 * u), cyI = ry + (int)(18 * u);
@@ -7802,7 +7804,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             GT(c, cx, cy + 28 * u, v, 15 * u, text, true);
             (void)cw;
         };
-        GT(c, ix, y + 14 * u, F.prow == 0 ? "Cloud Saves" : F.prow == 2 ? "Trade" : F.prow == 3 ? "Fulldex Discord" : F.prow == 4 ? "Pok\xC3\xA9" "dex" : F.prow == 5 ? "Game Tools" : "Move Pok\xC3\xA9mon", 22 * u, text, true);
+        GT(c, ix, y + 14 * u, F.prow == 0 ? "Cloud Saves" : F.prow == 2 ? "Trade" : F.prow == 3 ? "Fulldex Discord" : F.prow == 4 ? "Pok\xC3\xA9" "dex" : F.prow == 5 ? "Game Tools" : "Bank", 22 * u, text, true);
         y += (int)(44 * u);
         if (F.prow == 5)
         {
@@ -7872,7 +7874,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         }
         else
         {
-            para("Move a Pok\xC3\xA9mon from one of your games to another, as a trade between them would.", text, 14 * u);
+            para("Your Pok\xC3\xA9mon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.", text, 14 * u);
             para("They can go to a newer game, never an older one. Fulldex says first what one would lose on the way, and backs up both saves before it writes them.", hint, 13 * u);
             cell(ix, y, iw, "Games With A Save", std::to_string(moverGames));
             y += (int)(56 * u);

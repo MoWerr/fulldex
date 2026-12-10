@@ -1130,3 +1130,8 @@ No game has a save yet	还没有游戏有存档
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	选择一个游戏来使用其工具：神秘礼物、训练家卡片、Nuzlocke报告，以及备份、导出和导入。
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（移动宝可梦、一只宝可梦、编辑）。写入前会先备份存档。
 A ROM hack's save is only read here: its items and data can be its own.	这里只读取改版ROM的存档：其道具和数据可能是自己的。
+Your Pokémon in every game and the Bank: move, sort, check and edit	每个游戏和银行里的宝可梦：移动、排序、查看和编辑
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	每个游戏和银行里的宝可梦，按盒子显示：拿起一只放到另一个游戏、银行或另一个盒子；查看概要；排序和编辑。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	更改金钱或道具需要开启编辑（银行、一只宝可梦、编辑）。写入前会先备份存档。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	要更改金钱或道具，请开启编辑：银行、宝可梦、编辑。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	这里只能查看改版ROM的存档：无法拿起其中的宝可梦。

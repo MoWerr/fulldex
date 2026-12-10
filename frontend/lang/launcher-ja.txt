@@ -1130,3 +1130,8 @@ No game has a save yet	まだセーブのあるゲームがありません
 Choose a game for its tools: Mystery Gift, the Trainer Card, the Nuzlocke Report, and its backups, exports and imports.	ツールを使うゲームを選んでください: ふしぎなおくりもの、トレーナーカード、ナズロック記録、バックアップ・書き出し・読み込み。
 Changing money or items needs editing turned on (Move Pokémon, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(ポケモンを移動、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
 A ROM hack's save is only read here: its items and data can be its own.	改造ROMのセーブはここでは読むだけです。道具やデータが独自のことがあります。
+Your Pokémon in every game and the Bank: move, sort, check and edit	すべてのゲームとバンクのポケモン: 移動・並べ替え・確認・へんしゅう
+Your Pokémon in every game and the Bank, box by box: pick one up and put it down in another game, the Bank or another box; see its summary; sort and edit.	すべてのゲームとバンクのポケモンをボックスごとに: つかんで、ほかのゲーム・バンク・ボックスにおけます。ようすを見て、並べ替え、へんしゅうもできます。
+Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(バンク、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
+To change money or items, turn on editing: Bank, a Pokémon, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+A ROM hack's save is only looked at here: its Pokémon can't be picked up.	改造ROMのセーブはここでは見るだけです。ポケモンはつかめません。
