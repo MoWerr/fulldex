@@ -1493,6 +1493,225 @@ bool B8Load(Save::Impl& d, const std::vector<u8>& file, const std::string& path)
     }
     return true;
 }
+// --- Monomyth (read only; FullDex's own reading of its save) ---
+// Emerald's 32 sectors, each section's data compressed: a u16 header (bit 15: a run of literal words comes first; the
+// low bits: the stream's length, which is also the checksum's window), then u16 counts taking turns, literal words and
+// zero words, to 0xF80 bytes. Records are Gen 3's (80 bytes, Gen 3's fields and moves), XORed with a key of the hack's
+// own: found as the record's word that decrypts it with a right checksum. Species in Monomyth's own order, named from
+// the player's ROM (the table holding "Spinarak" then "Ariados", 11 bytes apart, back to its "??????????").
+bool MonoDecompress(const u8* sec, std::vector<u8>& out)
+{
+    const u16 h = Rd16(sec);
+    const size_t n = h & 0x7FFF;
+    bool lit = (h & 0x8000) != 0;
+    if (n < 2 || n > 0xFF4) return false;
+    out.clear();
+    size_t p = 2;
+    while (p < n)
+    {
+        if (p + 2 > n) return false;
+        const size_t c = Rd16(sec + p);
+        p += 2;
+        if (lit)
+        {
+            if (p + 2 * c > n) return false;
+            out.insert(out.end(), sec + p, sec + p + 2 * c);
+            p += 2 * c;
+        }
+        else out.insert(out.end(), 2 * c, (u8)0);
+        lit = !lit;
+        if (out.size() > 0xF80) return false;
+    }
+    out.resize(0xF80, 0);
+    return true;
+}
+std::vector<u8> G3Plain(const std::string& t)
+{
+    std::vector<u8> o;
+    for (char c : t) o.push_back(c >= 'A' && c <= 'Z' ? (u8)(0xBB + c - 'A') : c >= 'a' && c <= 'z' ? (u8)(0xD5 + c - 'a') : (u8)0);
+    o.push_back(0xFF);
+    return o;
+}
+// (A name entry: text ending in 0xFF within its 11 bytes.)
+bool G3Entry(const std::vector<u8>& r, size_t o)
+{
+    if (o + 11 > r.size() || r[o] == 0xFF) return false;
+    for (size_t i = 0; i < 11; i++)
+    {
+        if (r[o + i] == 0xFF) return true;
+        if (r[o + i] > 0x00 && r[o + i] < 0x1A) return false;
+    }
+    return false;
+}
+const HackNames& MonoNames(const std::string& romPath)
+{
+    static std::mutex m;
+    static std::map<std::string, HackNames> kept;
+    std::lock_guard<std::mutex> l(m);
+    auto it = kept.find(romPath);
+    if (it != kept.end()) return it->second;
+    HackNames& h = kept[romPath];
+    std::vector<u8> rom;
+    if (romPath.empty() || !ReadFile(romPath, rom)) return h;
+    const std::vector<u8> a = G3Plain("Spinarak"), b = G3Plain("Ariados");
+    size_t start = 0;
+    for (size_t i = 11; i + 22 < rom.size() && !start; i++)
+    {
+        if (rom[i] != a[0] || !std::equal(a.begin(), a.end(), rom.begin() + (long)i) || !std::equal(b.begin(), b.end(), rom.begin() + (long)(i + 11))) continue;
+        size_t s0 = i;
+        for (int k = 0; k < 2000 && s0 >= 11 && G3Entry(rom, s0 - 11); k++)
+        {
+            s0 -= 11;
+            bool none = rom[s0 + 10] == 0xFF;
+            for (int j = 0; j < 10 && none; j++) none = rom[s0 + (size_t)j] == 0xAC;
+            if (none) { start = s0; break; }
+        }
+    }
+    if (!start) return h;
+    for (size_t o = start; G3Entry(rom, o) && h.species.size() < 2000; o += 11) h.species.push_back(G3Text(&rom[o], 11));
+    std::vector<std::pair<std::string, int>> sk;
+    for (int n = 1; n <= 1025; n++) sk.push_back({ NameKey(i18n::species(pksm::Language::ENG, pksm::Species{(u16)n})), n });
+    std::vector<bool> seen(1026, false);
+    h.nat.assign(h.species.size(), 0);
+    h.form.assign(h.species.size(), false);
+    for (size_t k = 1; k < h.species.size(); k++)
+    {
+        const int n = MatchName(h.species[k], 11, sk);
+        h.nat[k] = n;
+        if (n > 0) { h.form[k] = seen[n]; seen[n] = true; }
+    }
+    h.natMove.assign(355, 0);
+    for (int k = 1; k <= 354; k++) h.natMove[(size_t)k] = k;
+    h.ok = true;
+    return h;
+}
+void MonoMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
+{
+    out.raw.assign(r, r + 80);
+    const u32 pid = Rd32(r), ids = Rd32(r + 4);
+    if (pid == 0 && ids == 0) return;
+    // (The key: one of the record's own words, a zero field encrypted, the one whose decryption sums right.)
+    u8 s[48] = {};
+    bool found = false;
+    for (int c = 0; c < 12 && !found; c++)
+    {
+        const u32 key = Rd32(r + 0x20 + 4 * c);
+        u8 raw[48];
+        for (int i = 0; i < 48; i += 4) Put32(raw + i, Rd32(r + 0x20 + i) ^ key);
+        u16 sum = 0;
+        for (int i = 0; i < 48; i += 2) sum = (u16)(sum + Rd16(raw + i));
+        if (sum != Rd16(r + 0x1C)) continue;
+        const char* o = EXP_ORDER[pid % 24];
+        for (int i = 0; i < 4; i++) memcpy(s + 12 * ExpSub(o[i]), raw + 12 * i, 12);
+        found = true;
+    }
+    Mon& m = out.shown;
+    m.box = box;
+    m.slot = slot;
+    out.any = true;
+    if (!found) { m.speciesName = "BAD EGG"; return; }
+    const u8 *G = s, *A = s + 12, *E = s + 24, *M = s + 36;
+    const u16 sp = Rd16(G);
+    if (sp == 0) { out.any = false; return; }
+    const std::string romName = sp < h.species.size() ? h.species[sp] : std::string();
+    const int nat = sp < h.nat.size() ? h.nat[sp] : 0;
+    const u32 iv = Rd32(M + 4);
+    const u16 origins = Rd16(M + 2);
+    const std::string nick = G3Text(r + 8, 10), ot = G3Text(r + 0x14, 7);
+    m.pid = pid;
+    m.nickname = nick;
+    m.trainer = ot;
+    m.egg = (iv & 0x40000000u) != 0;
+    m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    if (nat <= 0 || nat > 1025 || (sp < h.form.size() && h.form[sp])) return; // (one of Monomyth's own: shown, nothing more)
+    std::unique_ptr<pksm::PKX> pk;
+    if (nat <= 807) pk = pksm::PKX::getPKM<pksm::PK7>(nullptr, 0);
+    else pk = pksm::PKX::getPKM<pksm::PK9>(nullptr, 0);
+    if (!pk) return;
+    pk->species(pksm::Species{(u16)nat});
+    pk->PID(pid);
+    pk->encryptionConstant(pid);
+    pk->TID((u16)(ids & 0xFFFF));
+    pk->SID((u16)(ids >> 16));
+    pk->language(pksm::Language::ENG);
+    pk->experience(Rd32(G + 4));
+    pk->nature(pksm::Nature{(u8)(pid % 25)});
+    pk->otName(ot.empty() ? std::string("-") : ot);
+    pk->nickname(nick.empty() ? romName : nick);
+    pk->nicknamed(NameKey(nick) != NameKey(romName));
+    pk->otFriendship(G[9]);
+    pk->egg(m.egg);
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    for (int i = 0; i < 6; i++) { pk->iv(order[i], (u8)((iv >> (5 * i)) & 0x1F)); pk->ev(order[i], E[i]); }
+    for (int i = 0; i < 4; i++)
+    {
+        const u16 mv = Rd16(A + 2 * i);
+        pk->move((u8)i, pksm::Move{(u16)(mv < h.natMove.size() ? h.natMove[mv] : 0)});
+    }
+    pk->ball(pksm::Ball{(u8)((origins >> 11) & 0xF ? ((origins >> 11) & 0xF) : 4)});
+    pk->metLevel((u8)(origins & 0x7F));
+    pk->otGender((origins & 0x8000) ? pksm::Gender::Female : pksm::Gender::Male);
+    if (iv & 0x80000000u) pk->setAbility(1);
+    pk->refreshChecksum();
+    m = MonOf(*pk, box, slot);
+    m.speciesName = Upper(romName);
+    m.egg = (iv & 0x40000000u) != 0;
+    m.heldItem = 0;
+    out.pk = std::move(pk);
+}
+bool MonoLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
+{
+    if (file.size() < 0x20000) return false;
+    int off[14];
+    u32 idx[14] = {};
+    for (int i = 0; i < 14; i++) off[i] = -1;
+    for (int sct = 0; sct < 32; sct++)
+    {
+        const u8* p = &file[(size_t)sct * 0x1000];
+        if (Rd32(p + 0xFF8) != 0x08012025u || Rd16(p + 0xFF4) >= 14) continue;
+        const u16 id = Rd16(p + 0xFF4);
+        if (off[id] < 0 || Rd32(p + 0xFFC) >= idx[id]) { off[id] = sct * 0x1000; idx[id] = Rd32(p + 0xFFC); }
+    }
+    std::vector<std::vector<u8>> data(14);
+    for (int id = 0; id < 14; id++)
+    {
+        if (off[id] < 0) return false;
+        const u8* p = &file[(size_t)off[id]];
+        // (Every section a stream whose own length is its checksum's window: no other save is laid out so.)
+        if (G3Checksum(p, Rd16(p) & 0x7FFF) != Rd16(p + 0xFF6) || !MonoDecompress(p, data[id])) return false;
+    }
+    std::vector<u8> st;
+    for (int id = 5; id <= 13; id++) st.insert(st.end(), data[id].begin(), data[id].end());
+    const HackNames& h = MonoNames(romPath);
+    for (int b = 0; b < 14; b++)
+    {
+        d.cfruBoxes.emplace_back(30);
+        for (int sl = 0; sl < 30; sl++) MonoMon(&st[4 + ((size_t)b * 30 + (size_t)sl) * 80], h, b, sl, d.cfruBoxes.back()[sl]);
+        std::string n = G3Text(&st[0x8344 + (size_t)b * 21], 20);
+        d.cfruNames.push_back(n.empty() ? "BOX " + std::to_string(b + 1) : n);
+    }
+    d.cfru = true;
+    d.cfruKind = 7;
+    d.cfruGen = 3;
+    d.cfruTrainer = G3Text(data[0].data(), 7);
+    d.cfruGame = "Monomyth";
+    d.cfruTables = &h;
+    d.cfruWritable = false;
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0;
+        for (const auto& b2 : d.cfruBoxes) for (const auto& x : b2) all += x.any;
+        // (The party, as a check of the records' key and names: SaveBlock1 0x23C, 100 bytes each.)
+        std::vector<u8> sb1;
+        for (int id = 1; id <= 4; id++) sb1.insert(sb1.end(), data[id].begin(), data[id].end());
+        Save::Impl::HackSlot p0;
+        MonoMon(&sb1[0x23C], h, -1, 0, p0);
+        fprintf(stderr, "test: hack Monomyth: trainer %s, 14 boxes, %d pokemon; ROM names %d species; party 1st %s %s lv %d\n", d.cfruTrainer.c_str(), all,
+                (int)h.species.size(), p0.shown.speciesName.c_str(), p0.shown.nickname.c_str(), (int)sb1[0x23C + 0x54]);
+    }
+    return true;
+}
 // (A hack's own record: CFRU's 58 bytes, an expansion hack's 80, or a Generation 4 or 5 hack's 136.)
 size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 || d.cfruKind == 5 ? 136 : d.cfruKind == 4 ? 80 : 58; }
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
@@ -1731,7 +1950,7 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
-    if (d.cfruKind == 6) return; // (Brilliant Diamond / Shining Pearl: read only)
+    if (d.cfruKind == 6 || d.cfruKind == 7) return; // (Brilliant Diamond / Shining Pearl, Monomyth: read only)
     if (d.cfruKind == 5)
     {
         x = Save::Impl::HackSlot();
@@ -1934,6 +2153,26 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
     auto data = std::shared_ptr<u8[]>(new u8[size]);
     std::copy(s->d->original.begin(), s->d->original.begin() + size, data.get());
     s->d->sav = pksm::Sav::getSave(data, (u32)size);
+    {
+        // (Monomyth: its sections compressed, whatever PKSM made of them.)
+        std::string monoRom;
+        {
+            std::lock_guard<std::mutex> l(HackRomLock());
+            auto it = HackRoms().find(path);
+            if (it != HackRoms().end()) monoRom = it->second;
+        }
+        if ((romHack || !monoRom.empty()) && size == 0x20000)
+        {
+            std::vector<u8> whole(s->d->original.begin(), s->d->original.begin() + 0x20000);
+            if (MonoLoad(*s->d, whole, monoRom))
+            {
+                s->d->sav.reset();
+                s->d->path = path;
+                s->d->readOnly = true;
+                return s;
+            }
+        }
+    }
     if (!s->d->sav || GenNumber(s->d->sav->generation()) == 0)
     {
         std::string rom;

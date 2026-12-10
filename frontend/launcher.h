@@ -8049,6 +8049,12 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                     std::vector<uint32_t> ic;
                     const int is = (int)(cellS * 0.92f);
                     if (mo.species && !isHeld && MonIcon(mo.species, mo.egg, ic)) DrawMonIcon(c, ic, cx + (cellS - is) / 2, cy + (cellS - is) / 2 - (int)(2 * u), is);
+                    // (A hack's own Pokemon, with no icon anywhere: a "?" so the slot doesn't look empty.)
+                    else if (!mo.species && mo.pid && !mo.speciesName.empty() && !isHeld)
+                    {
+                        Glass::Round(c, cx + cellS / 2 - (int)(14 * u), cy + cellS / 2 - (int)(14 * u), (int)(28 * u), (int)(28 * u), 14 * u, 0x30FFFFFFu);
+                        GT(c, cx + cellS / 2 - (int)(4 * u), cy + cellS / 2 - (int)(1 * u), "?", 20 * u, 0xFFFFFFFFu, true);
+                    }
                     if (mo.species && mo.shiny && !isHeld) Glass::DrawIcon(c, Glass::I_SPARKLE, cx + cellS - 11 * u, cy + 11 * u, 5 * u, 0xFFF2C46Bu);
                     if (pick) Glass::Round(c, cx + (int)(6 * u), cy + (int)(6 * u), (int)(9 * u), (int)(9 * u), 4.5f * u, swapCol);
                 }
