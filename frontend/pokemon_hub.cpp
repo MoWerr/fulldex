@@ -1,5 +1,9 @@
 // The Pokémon hub (pokemon_hub.h) on PKSM-Core.
 #include "pokemon_hub.h"
+#include "pkx/PK9.hpp"
+#include "pkx/PK7.hpp"
+#include <mutex>
+#include <map>
 
 #include "personal/personal.hpp"
 #include "pkx/PKX.hpp"
@@ -211,9 +215,21 @@ struct Save::Impl
     struct BankBox { std::string name; std::vector<Slot> slots = std::vector<Slot>(30); };
     bool bank = false;
     std::vector<BankBox> boxes, boxesRead;
+    // (A CFRU hack's save: its boxes as read, each Pokemon as a Generation 9 one with national numbers where its
+    // species has one, and what the box shows of it either way.)
+    struct HackSlot { std::unique_ptr<pksm::PKX> pk; Mon shown; bool any = false; };
+    bool cfru = false;
+    std::string cfruGame;
+    std::vector<std::string> cfruNames;
+    std::vector<std::vector<HackSlot>> cfruBoxes;
 
     std::unique_ptr<pksm::PKX> At(int box, int slot) const
     {
+        if (cfru)
+        {
+            if (box < 0 || box >= (int)cfruBoxes.size() || slot < 0 || slot >= 30 || !cfruBoxes[box][slot].pk) return nullptr;
+            return cfruBoxes[box][slot].pk->clone();
+        }
         if (bank)
         {
             if (box < 0 || box >= (int)boxes.size() || slot < 0 || slot >= 30) return nullptr;
@@ -272,6 +288,334 @@ Mon MonOf(const pksm::PKX& pk, int box, int slot)
 }
 }
 
+
+// --- ROM hacks on the CFRU engine (Radical Red, Unbound) ---
+// PKForge's ideas, written for FullDex: a CFRU save keeps FireRed's 32 sectors but sizes each section's checksum
+// to its own table, keeps the PC as a stream of 58-byte unencrypted Pokemon across sections 5-13 (plus three boxes in
+// the raw sectors 30-31), and numbers species and moves its own way. Names come from the player's own ROM: the
+// species and move name tables are found by their first entries, and each name is matched to its national one.
+namespace
+{
+u16 Rd16(const u8* p) { return (u16)(p[0] | p[1] << 8); }
+u32 Rd32(const u8* p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
+
+char G3Char(u8 c)
+{
+    if (c >= 0xBB && c <= 0xD4) return (char)('A' + c - 0xBB);
+    if (c >= 0xD5 && c <= 0xEE) return (char)('a' + c - 0xD5);
+    if (c >= 0xA1 && c <= 0xAA) return (char)('0' + c - 0xA1);
+    switch (c)
+    {
+        case 0x00: return ' ';
+        case 0xAB: return '!';
+        case 0xAC: return '?';
+        case 0xAD: return '.';
+        case 0xAE: return '-';
+        case 0xB4: return '\'';
+        case 0xB8: return ',';
+        case 0xBA: return '/';
+        case 0xF0: return ':';
+        case 0x1B: return 'e';
+        case 0xB5: return 'M';
+        case 0xB6: return 'F';
+    }
+    return 0;
+}
+std::string G3Text(const u8* p, size_t n)
+{
+    std::string s;
+    for (size_t i = 0; i < n && p[i] != 0xFF; i++)
+    {
+        const char ch = G3Char(p[i]);
+        if (!ch) break;
+        s += ch;
+    }
+    while (!s.empty() && s.back() == ' ') s.pop_back();
+    return s;
+}
+// (Names compared as their letters and digits, any case; "é" as "e".)
+std::string NameKey(const std::string& s)
+{
+    std::string k;
+    for (size_t i = 0; i < s.size(); i++)
+    {
+        const unsigned char ch = (unsigned char)s[i];
+        if (ch == 0xC3 && i + 1 < s.size() && ((unsigned char)s[i + 1] == 0xA9 || (unsigned char)s[i + 1] == 0x89)) { k += 'e'; i++; }
+        else if (isalnum(ch)) k += (char)tolower(ch);
+    }
+    return k;
+}
+// A ROM's table of fixed-length names, found by its first two real entries (the entry before them is its "none").
+// The longest such table wins: a hack keeps the old one beside its own.
+std::vector<std::string> RomNames(const std::vector<u8>& rom, const std::string& first, const std::string& second)
+{
+    std::vector<std::string> best;
+    const size_t n = rom.size();
+    for (size_t i = 24; i + 64 < n; i++)
+    {
+        if (G3Char(rom[i]) != first[0] || rom[i + first.size()] != 0xFF || G3Text(&rom[i], first.size() + 1) != first) continue;
+        for (size_t st = 11; st <= 20; st++)
+        {
+            if (i + st + second.size() >= n || rom[i + st + second.size()] != 0xFF || G3Text(&rom[i + st], second.size() + 1) != second) continue;
+            std::vector<std::string> t;
+            for (size_t o = i - st; o + st <= n && t.size() < 4000; o += st)
+            {
+                if (rom[o] == 0x00 || !G3Char(rom[o])) break;
+                t.push_back(G3Text(&rom[o], st));
+            }
+            if (t.size() > best.size()) best = std::move(t);
+        }
+    }
+    return best;
+}
+struct HackNames
+{
+    bool ok = false;
+    std::vector<std::string> species, moves;
+    std::vector<int> nat, natMove; // national numbers (0: none)
+    std::vector<bool> form;        // a species the hack keeps as a form of an earlier one
+};
+// (A name as the ROM has it, matched to the national list: whole, or the start of one name only when the ROM cut it.)
+int MatchName(const std::string& name, size_t cut, const std::vector<std::pair<std::string, int>>& keys)
+{
+    const std::string k = NameKey(name);
+    if (k.empty()) return 0;
+    for (const auto& p : keys) if (p.first == k) return p.second;
+    if (name.size() + 1 < cut) return 0;
+    // (A name the ROM had to shorten, "Fletchindr" or "Dazzle Gleam": its letters in order in one national name that
+    // starts the same; when several, the shortest, if only one is.)
+    int found = 0;
+    size_t best = 0;
+    bool tie = false;
+    for (const auto& p : keys)
+    {
+        if (p.first.empty() || p.first[0] != k[0]) continue;
+        size_t j = 0;
+        for (size_t i = 0; i < p.first.size() && j < k.size(); i++) if (p.first[i] == k[j]) j++;
+        if (j != k.size()) continue;
+        if (!found || p.first.size() < best) { found = p.second; best = p.first.size(); tie = false; }
+        else if (p.first.size() == best) tie = true;
+    }
+    return tie ? 0 : found;
+}
+const HackNames& NamesFromRom(const std::string& romPath)
+{
+    static std::mutex m;
+    static std::map<std::string, HackNames> kept;
+    std::lock_guard<std::mutex> l(m);
+    auto it = kept.find(romPath);
+    if (it != kept.end()) return it->second;
+    HackNames& h = kept[romPath];
+    std::vector<u8> rom;
+    if (romPath.empty() || !ReadFile(romPath, rom) || rom.size() < 0x100000) return h;
+    h.species = RomNames(rom, "Bulbasaur", "Ivysaur");
+    if (h.species.empty()) h.species = RomNames(rom, "BULBASAUR", "IVYSAUR");
+    h.moves = RomNames(rom, "Pound", "Karate Chop");
+    if (h.moves.empty()) h.moves = RomNames(rom, "POUND", "KARATE CHOP");
+    if (h.species.size() < 252) return h;
+    std::vector<std::pair<std::string, int>> sk, mk;
+    for (int n = 1; n <= 1025; n++) sk.push_back({ NameKey(i18n::species(pksm::Language::ENG, pksm::Species{(u16)n})), n });
+    for (int n = 1; n <= 919; n++) mk.push_back({ NameKey(i18n::move(pksm::Language::ENG, pksm::Move{(u16)n})), n });
+    std::vector<bool> seen(1026, false);
+    h.nat.assign(h.species.size(), 0);
+    h.form.assign(h.species.size(), false);
+    for (size_t k = 1; k < h.species.size(); k++)
+    {
+        // (Kanto and Johto keep their numbers in every Generation 3 game; after them, the names decide.)
+        const std::string key = NameKey(h.species[k]);
+        // (Unown's letters are species of their own in these games: "UNOWNB".)
+        const int n = k <= 251 ? (int)k : key.size() == 6 && key.compare(0, 5, "unown") == 0 ? 201 : MatchName(h.species[k], 11, sk);
+        h.nat[k] = n;
+        if (n > 0) { h.form[k] = seen[n]; seen[n] = true; }
+    }
+    h.natMove.assign(h.moves.size(), 0);
+    for (size_t k = 1; k < h.moves.size(); k++) h.natMove[k] = MatchName(h.moves[k], 11, mk);
+    h.ok = true;
+    return h;
+}
+
+std::mutex& HackRomLock() { static std::mutex m; return m; }
+std::map<std::string, std::string>& HackRoms() { static std::map<std::string, std::string> m; return m; }
+
+u16 G3Checksum(const u8* p, size_t len)
+{
+    u32 t = 0;
+    for (size_t o = 0; o + 4 <= (len & ~(size_t)3); o += 4) t += Rd32(p + o);
+    return (u16)(t + (t >> 16));
+}
+const u16 CFRU_WINDOWS[14] = { 0xF24, 0xFF0, 0xFF0, 0xFF0, 0xD98, 0xFF0, 0xFF0, 0xFF0, 0xFF0, 0xFF0, 0xFF0, 0xFF0, 0xFF0, 0x450 };
+const u16 FRLG_WINDOWS[14] = { 0xF2C, 0xF80, 0xF80, 0xF80, 0xF08, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0x7D0 };
+// (Each section's newest copy; -1: none. unbound: any signature, else FireRed's family only.)
+void CfruSections(const u8* d, int off[14], bool unbound)
+{
+    u32 idx[14] = {};
+    for (int i = 0; i < 14; i++) off[i] = -1;
+    for (int s = 0; s < 32; s++)
+    {
+        const u8* p = d + s * 0x1000;
+        if (!unbound && (Rd32(p + 0xFF8) & 0xFFFFFF00u) != 0x08012000u) continue;
+        const u16 id = Rd16(p + 0xFF4);
+        if (id >= 14) continue;
+        const u32 n = Rd32(p + 0xFFC);
+        if (off[id] < 0 || n >= idx[id]) { off[id] = s * 0x1000; idx[id] = n; }
+    }
+}
+// 0: not CFRU; 1: Radical Red's layout; 2: Unbound's.
+int CfruKind(const u8* d, size_t n)
+{
+    if (n < 0x20000) return 0;
+    int stamps = 0;
+    for (int s = 0; s < 32; s++) if (Rd32(d + s * 0x1000 + 0xFF8) == 0x01121999u) stamps++;
+    if (stamps >= 8) return 2;
+    int off[14];
+    CfruSections(d, off, false);
+    int frlgBad = 0;
+    for (int i = 0; i < 14; i++)
+    {
+        if (off[i] < 0) return 0;
+        const u16 stored = Rd16(d + off[i] + 0xFF6);
+        if (G3Checksum(d + off[i], CFRU_WINDOWS[i]) != stored) return 0;
+        if (G3Checksum(d + off[i], FRLG_WINDOWS[i]) != stored) frlgBad++;
+    }
+    if (!frlgBad) return 0; // FireRed itself
+    bool erased = true;
+    for (size_t o = 0x1E000; o < 0x20000 && erased; o++) erased = d[o] == 0xFF;
+    if (erased) return 0; // another hack with these windows (Fire Red Extended): not claimed
+    return Rd32(d + off[1] + 0x34) <= 6 ? 1 : 0;
+}
+// One 58-byte Pokemon, as a Generation 9 one with national numbers, and what its box shows.
+void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
+{
+    const u16 sp = Rd16(r + 0x1C);
+    if (sp == 0) return;
+    out.any = true;
+    const std::string romName = sp < h.species.size() ? h.species[sp] : std::string();
+    const int nat = sp < h.nat.size() ? h.nat[sp] : 0;
+    const u32 pid = Rd32(r), ids = Rd32(r + 4), exp = Rd32(r + 0x20), iv = Rd32(r + 0x36);
+    const std::string nick = G3Text(r + 8, 10), ot = G3Text(r + 0x14, 7);
+    Mon& m = out.shown;
+    m.box = box;
+    m.slot = slot;
+    m.pid = pid;
+    m.nickname = nick;
+    m.trainer = ot;
+    m.egg = (iv & 0x80000000u) != 0;
+    m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    if (nat <= 0 || nat > 1025) return; // (one the national list has no name for: shown, but nothing more)
+    // (Generation 7 knows every species to Melmetal and their stats; Generation 9 the ones after.)
+    std::unique_ptr<pksm::PKX> pk;
+    if (nat <= 807) pk = pksm::PKX::getPKM<pksm::PK7>(nullptr, 0);
+    else pk = pksm::PKX::getPKM<pksm::PK9>(nullptr, 0);
+    if (!pk) return;
+    pk->species(pksm::Species{(u16)nat});
+    pk->PID(pid);
+    pk->encryptionConstant(pid);
+    pk->TID((u16)(ids & 0xFFFF));
+    pk->SID((u16)(ids >> 16));
+    pk->language(pksm::Language::ENG);
+    pk->experience(exp);
+    pk->nature(pksm::Nature{(u8)(pid % 25)});
+    pk->otName(ot.empty() ? std::string("-") : ot);
+    pk->nickname(nick.empty() ? romName : nick);
+    pk->nicknamed(NameKey(nick) != NameKey(romName));
+    pk->otFriendship(r[0x25]);
+    pk->egg(m.egg);
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    for (int i = 0; i < 6; i++) pk->iv(order[i], (u8)((iv >> (5 * i)) & 0x1F));
+    for (int i = 0; i < 6; i++) pk->ev(order[i], r[0x2C + i]);
+    u64 packed = 0;
+    for (int i = 0; i < 5; i++) packed |= (u64)r[0x27 + i] << (8 * i);
+    for (int i = 0; i < 4; i++)
+    {
+        const u16 mv = (u16)((packed >> (10 * i)) & 0x3FF);
+        const int nm = mv < h.natMove.size() ? h.natMove[mv] : 0;
+        pk->move((u8)i, pksm::Move{(u16)nm});
+    }
+    pk->refreshChecksum();
+    m = MonOf(*pk, box, slot);
+    m.speciesName = Upper(romName);
+    m.egg = (iv & 0x80000000u) != 0;
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    m.heldItem = 0;
+    out.pk = std::move(pk);
+}
+// The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
+bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
+{
+    if (file.size() < 0x20000) return false;
+    const int kind = CfruKind(file.data(), file.size());
+    if (!kind) return false;
+    int off[14];
+    CfruSections(file.data(), off, kind == 2);
+    for (int i = 0; i < 14; i++) if (off[i] < 0) return false;
+    std::vector<u8> stream;
+    for (int id = 5; id <= (kind == 1 ? 13 : 12); id++)
+    {
+        const int len = kind == 1 ? CFRU_WINDOWS[id] : 0xFF0;
+        stream.insert(stream.end(), file.begin() + off[id], file.begin() + off[id] + len);
+    }
+    const HackNames& h = NamesFromRom(romPath);
+    const int streamBoxes = kind == 1 ? 19 : 18;
+    const size_t BOX = 30 * 58;
+    d.cfruBoxes.clear();
+    d.cfruNames.clear();
+    for (int b = 0; b < streamBoxes; b++)
+    {
+        d.cfruBoxes.emplace_back(30);
+        for (int s = 0; s < 30; s++)
+        {
+            const size_t a = 4 + b * BOX + s * 58;
+            if (a + 58 <= stream.size()) CfruMon(&stream[a], h, b, s, d.cfruBoxes.back()[s]);
+        }
+    }
+    if (kind == 1)
+    {
+        // (Sectors 30 and 31 as one run without the first one's footer: boxes 20-22 start 0xB0C into it.)
+        std::vector<u8> raw(file.begin() + 0x1E000, file.begin() + 0x1EFF0);
+        raw.insert(raw.end(), file.begin() + 0x1F000, file.begin() + 0x1FFF0);
+        for (int b = 0; b < 3; b++)
+        {
+            d.cfruBoxes.emplace_back(30);
+            for (int s = 0; s < 30; s++)
+            {
+                const size_t a = 0xB0C + b * BOX + s * 58;
+                if (a + 58 <= raw.size()) CfruMon(&raw[a], h, streamBoxes + b, s, d.cfruBoxes.back()[s]);
+            }
+        }
+        const size_t names = 4 + 19 * BOX;
+        for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
+        {
+            const size_t a = names + b * 9;
+            d.cfruNames.push_back(b < 19 && a + 9 <= stream.size() ? G3Text(&stream[a], 9) : std::string());
+        }
+    }
+    for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
+    {
+        if ((int)d.cfruNames.size() <= b) d.cfruNames.push_back(std::string());
+        if (d.cfruNames[b].empty()) d.cfruNames[b] = "BOX " + std::to_string(b + 1);
+    }
+    d.cfru = true;
+    d.cfruGame = kind == 1 ? "Radical Red" : "Unbound";
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0, named = 0;
+        for (const auto& b : d.cfruBoxes) for (const auto& x : b) if (x.any) { all++; if (x.pk) named++; }
+        printf("test: hack %s: %d boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves\n", d.cfruGame.c_str(),
+               (int)d.cfruBoxes.size(), all, named, (int)h.species.size(), (int)h.moves.size());
+        fflush(stdout);
+    }
+    return true;
+}
+}
+
+void Save::SetHackRom(const std::string& savePath, const std::string& romPath)
+{
+    std::lock_guard<std::mutex> l(HackRomLock());
+    HackRoms()[savePath] = romPath;
+}
+std::string Save::HackLayout() const { return d->cfru ? d->cfruGame : std::string(); }
+
 Save::Save() : d(new Impl) {}
 Save::~Save() {}
 
@@ -294,18 +638,30 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
     if (!s->d->sav || GenNumber(s->d->sav->generation()) == 0) { error = "THIS SAVE IS NOT ONE THE HUB KNOWS"; return nullptr; }
     s->d->path = path;
     s->d->readOnly = romHack;
+    if (romHack && GenNumber(s->d->sav->generation()) == 3)
+    {
+        std::string rom;
+        {
+            std::lock_guard<std::mutex> l(HackRomLock());
+            auto it = HackRoms().find(path);
+            if (it != HackRoms().end()) rom = it->second;
+        }
+        std::vector<u8> whole(s->d->original.begin(), s->d->original.begin() + size);
+        CfruLoad(*s->d, whole, rom);
+    }
     return s;
 }
 
 const std::string& Save::Path() const { return d->path; }
 int Save::Generation() const { return d->bank ? 0 : GenNumber(d->sav->generation()); }
-std::string Save::GameName() const { return d->bank ? std::string("Bank") : GameNameOf(*d->sav); }
+std::string Save::GameName() const { return d->bank ? std::string("Bank") : d->cfru ? d->cfruGame : GameNameOf(*d->sav); }
 std::string Save::Trainer() const { return d->bank ? std::string() : d->sav->otName(); }
 bool Save::ReadOnly() const { return d->readOnly; }
-int Save::Boxes() const { return d->bank ? (int)d->boxes.size() : d->sav->maxBoxes(); }
+int Save::Boxes() const { return d->bank ? (int)d->boxes.size() : d->cfru ? (int)d->cfruBoxes.size() : d->sav->maxBoxes(); }
 std::string Save::BoxName(int box) const
 {
     if (d->bank) return box >= 0 && box < (int)d->boxes.size() ? d->boxes[box].name : std::string();
+    if (d->cfru) return box >= 0 && box < (int)d->cfruNames.size() ? d->cfruNames[box] : std::string();
     return d->sav->boxName((u8)box);
 }
 bool Save::Changed() const { return d->changed; }
@@ -403,6 +759,12 @@ bool Save::RenameBox(int box, const std::string& name)
 std::vector<Mon> Save::Box(int box) const
 {
     std::vector<Mon> out;
+    if (d->cfru)
+    {
+        if (box >= 0 && box < (int)d->cfruBoxes.size())
+            for (const auto& x : d->cfruBoxes[box]) if (x.any) out.push_back(x.shown);
+        return out;
+    }
     for (int slot = 0; slot < 30; slot++)
         if (auto pk = d->At(box, slot)) out.push_back(MonOf(*pk, box, slot));
     return out;
@@ -934,7 +1296,9 @@ MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
         for (int j = i + 1; j < 4; j++)
             if (!m.moves[i].empty() && m.moves[i] == m.moves[j]) m.problems.push_back("The same move twice");
     if ((int)pk->move(0) == 0 && !m.egg) m.problems.push_back("No first move");
-    if (!save.d->bank && save.MaxSpecies() > 0 && (int)pk->species() > save.MaxSpecies()) m.problems.push_back("A PokÃ©mon this game does not have");
+    if (!save.d->bank && save.MaxSpecies() > 0 && (int)pk->species() > save.MaxSpecies()) m.problems.push_back("A Pokémon this game does not have");
+    // (A ROM hack's Pokemon: its own game decides what it may be, so there is nothing to check it against.)
+    if (save.d->cfru) m.problems.clear();
     std::sort(m.problems.begin(), m.problems.end());
     m.problems.erase(std::unique(m.problems.begin(), m.problems.end()), m.problems.end());
     return m;

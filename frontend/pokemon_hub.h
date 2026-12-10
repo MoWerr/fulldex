@@ -53,6 +53,11 @@ public:
     // Pokemon keeps the generation it came from, and leaves the Bank only for a game of that generation or newer.
     // There is always an empty box at the end. Open() of a path that is a folder, or ends in "bank", opens it.
     static std::unique_ptr<Save> OpenBank(const std::string& folder, std::string& error);
+    // ROM HACKS ON THE CFRU ENGINE (Radical Red, Unbound; PKForge's idea, FullDex's own code): their saves keep
+    // Pokemon in their own layout and numbering, so they are read from it, with names from the player's own ROM
+    // (SetHackRom: the ROM a hack's save goes with). Read-only. HackLayout(): "" or the layout's name.
+    static void SetHackRom(const std::string& savePath, const std::string& romPath);
+    std::string HackLayout() const;
     bool IsBank() const;
     bool RenameBox(int box, const std::string& name); // (the Bank's; written at the next Commit)
     const std::string& Path() const;

@@ -3674,6 +3674,7 @@ inline std::vector<MoverGame> MoverGames()
     std::vector<MoverGame> r;
     for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) && !HubWritableHack(*g.g) });
 #ifdef SSR_POKEMON_HUB
+    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave && g.g->platform == GBA && IsHack(*g.g)) PokemonHub::Save::SetHackRom(g.path, g.g->rom);
     // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
     if (!r.empty())
     {
