@@ -607,6 +607,19 @@ inline std::string HackName(const std::string& rom)
 }
 // A romhack: a DS ROM romhacks.h found is not a clean release (hack), or a GBA game that is not one
 // of the official ones by its code (Ultra Violet, ...).
+// CHECKED HACKS (the Hub writes their saves): DS hacks that keep their game's save layout, species, moves and items,
+// so a Pokemon moved in or out is one the game knows. A version or hack not here is only read.
+inline bool HubWritableHack(const Game& g)
+{
+    if (g.platform != DS) return false;
+    std::string n;
+    for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
+    if (n.find("following") != std::string::npos) return false; // (its follower is kept in the save: not checked)
+    for (const char* k : { "renegade platinum", "renegade-platinum", "sacred gold", "sacred-gold", "storm silver", "storm-silver",
+                           "blaze black", "blaze-black", "volt white", "volt-white" })
+        if (n.find(k) != std::string::npos) return true;
+    return false;
+}
 inline bool IsHack(const Game& g)
 {
     if (g.hack) return true; // (a DS hack: told apart from its clean game by romhacks.h)
@@ -3659,7 +3672,7 @@ inline std::string HubLangCode()
 inline std::vector<MoverGame> MoverGames()
 {
     std::vector<MoverGame> r;
-    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) });
+    for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) && !HubWritableHack(*g.g) });
 #ifdef SSR_POKEMON_HUB
     // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
     if (!r.empty())

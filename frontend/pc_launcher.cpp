@@ -1482,6 +1482,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         {
             // (move:from,to opens Move Pokemon; moved:from,to also moves the box's first Pokemon, for real, in the test folder's save copies.)
             Launcher::MoverShow(true);
+            { const auto gl = Launcher::MoverGames(); for (size_t k = 0; k < gl.size(); k++) fprintf(stderr, "test: game %zu %s%s\n", k, gl[k].name.c_str(), gl[k].hack ? " (read only)" : ""); }
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
