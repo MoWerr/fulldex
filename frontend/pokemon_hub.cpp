@@ -4,6 +4,7 @@
 #include "pkx/PK7.hpp"
 #include <functional>
 #include <cstring>
+#include <cctype>
 #include <mutex>
 #include <map>
 
@@ -239,6 +240,10 @@ struct Save::Impl
     std::string cfruGame;
     std::vector<std::string> cfruNames;
     std::vector<std::vector<HackSlot>> cfruBoxes;
+    // (An expansion hack's storage: the sector id its stream starts at, how many bytes each sector holds, and where each
+    // id's newest sector is in the file.)
+    int expFirst = 5, expChunk = 0xF80;
+    std::vector<int> expOff;
 
     std::unique_ptr<pksm::PKX> At(int box, int slot) const
     {
@@ -364,14 +369,14 @@ std::string NameKey(const std::string& s)
 }
 // A ROM's table of fixed-length names, found by its first two real entries (the entry before them is its "none").
 // The longest such table wins: a hack keeps the old one beside its own.
-std::vector<std::string> RomNames(const std::vector<u8>& rom, const std::string& first, const std::string& second)
+std::vector<std::string> RomNames(const std::vector<u8>& rom, const std::string& first, const std::string& second, size_t maxStride = 20)
 {
     std::vector<std::string> best;
     const size_t n = rom.size();
     for (size_t i = 24; i + 64 < n; i++)
     {
         if (G3Char(rom[i]) != first[0] || rom[i + first.size()] != 0xFF || G3Text(&rom[i], first.size() + 1) != first) continue;
-        for (size_t st = 11; st <= 20; st++)
+        for (size_t st = 11; st <= maxStride; st++)
         {
             if (i + st + second.size() >= n || rom[i + st + second.size()] != 0xFF || G3Text(&rom[i + st], second.size() + 1) != second) continue;
             std::vector<std::string> t;
@@ -943,8 +948,294 @@ bool G4HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& r
     }
     return true;
 }
-// (A hack's own record: CFRU's 58 bytes, or a Generation 4 hack's 136.)
-size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 ? 136 : 58; }
+// --- pokeemerald-expansion hacks (Emerald Imperium; PKForge's idea, FullDex's own code) ---
+// The save keeps Emerald's 32 sectors; the boxes are 14 of 30 80-byte records across sections 5-13 (0xF80 each, the last
+// 0x7D0), after a 4-byte current box, names at 0x8344. A record is Gen 3's: its 48 bytes XORed with PID ^ OTID and
+// shuffled by PID % 24, but the expansion packs its fields: 11-bit species and moves, 21-bit EXP, the ball in growth.
+const char EXP_ORDER[24][5] = { "GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+                                "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG" };
+int ExpSub(char c) { return c == 'G' ? 0 : c == 'A' ? 1 : c == 'E' ? 2 : 3; }
+void Put32(u8* p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+// (The four substructs, decrypted, in Growth Attacks EVs Misc order; false when the record's checksum is wrong.)
+bool ExpDecrypt(const u8* r, u8 out[48])
+{
+    const u32 pid = Rd32(r), key = pid ^ Rd32(r + 4);
+    u8 raw[48];
+    for (int i = 0; i < 48; i += 4) Put32(raw + i, Rd32(r + 0x20 + i) ^ key);
+    u16 sum = 0;
+    for (int i = 0; i < 48; i += 2) sum = (u16)(sum + Rd16(raw + i));
+    const char* o = EXP_ORDER[pid % 24];
+    for (int i = 0; i < 4; i++) memcpy(out + 12 * ExpSub(o[i]), raw + 12 * i, 12);
+    return sum == Rd16(r + 0x1C);
+}
+void ExpEncrypt(u8* r, const u8 sub[48])
+{
+    const u32 pid = Rd32(r), key = pid ^ Rd32(r + 4);
+    u16 sum = 0;
+    for (int i = 0; i < 48; i += 2) sum = (u16)(sum + Rd16(sub + i));
+    r[0x1C] = (u8)sum;
+    r[0x1D] = (u8)(sum >> 8);
+    const char* o = EXP_ORDER[pid % 24];
+    u8 raw[48];
+    for (int i = 0; i < 4; i++) memcpy(raw + 12 * i, sub + 12 * ExpSub(o[i]), 12);
+    for (int i = 0; i < 48; i += 4) Put32(r + 0x20 + i, Rd32(raw + i) ^ key);
+}
+u32 Bits(const u8* p, int bit, int width)
+{
+    u32 v = 0;
+    for (int i = 0; i < width; i++) v |= (u32)((p[(bit + i) >> 3] >> ((bit + i) & 7)) & 1) << i;
+    return v;
+}
+void SetBits(u8* p, int bit, int width, u32 v)
+{
+    for (int i = 0; i < width; i++)
+    {
+        const int q = bit + i;
+        p[q >> 3] = (u8)((p[q >> 3] & ~(1 << (q & 7))) | (((v >> i) & 1) << (q & 7)));
+    }
+}
+// (The expansion's ball numbers, as PKSM's: Poke, Great, Ultra, Master, Premier, Heal, Net, Nest, Dive, Dusk, Timer, Quick,
+// Repeat, Luxury, Level, Lure, Moon, Friend, Love, Fast, Heavy, Dream, Safari, Sport, Park (none), Beast, Cherish.)
+const u8 EXP_BALLS[28] = { 0, 4, 3, 2, 1, 12, 14, 6, 8, 7, 13, 10, 15, 9, 11, 18, 19, 23, 22, 21, 17, 20, 25, 5, 24, 0, 26, 16 };
+int ExpBallToPksm(int b) { return b >= 0 && b < 28 && EXP_BALLS[b] ? EXP_BALLS[b] : 4; }
+int PksmBallToExp(int b)
+{
+    for (int i = 1; i < 28; i++) if (EXP_BALLS[i] == b) return i;
+    return 1; // (one the hack lacks: a Poke Ball)
+}
+// (Its names: the species and move tables found in the player's ROM at any stride; species in national order to Pecharunt
+// and moves to Hyperspace Fury where the ROM has no table, the names deciding after them.)
+const HackNames& NamesFromExpansionRom(const std::string& romPath)
+{
+    static std::mutex m;
+    static std::map<std::string, HackNames> kept;
+    std::lock_guard<std::mutex> l(m);
+    auto it = kept.find(romPath);
+    if (it != kept.end()) return it->second;
+    HackNames& h = kept[romPath];
+    std::vector<u8> rom;
+    if (!romPath.empty() && ReadFile(romPath, rom) && rom.size() >= 0x100000)
+    {
+        h.species = RomNames(rom, "Bulbasaur", "Ivysaur", 256);
+        if (h.species.empty()) h.species = RomNames(rom, "BULBASAUR", "IVYSAUR", 256);
+        h.moves = RomNames(rom, "Pound", "Karate Chop", 256);
+        if (h.moves.empty()) h.moves = RomNames(rom, "POUND", "KARATE CHOP", 256);
+    }
+    std::vector<std::pair<std::string, int>> sk, mk;
+    for (int n = 1; n <= 1025; n++) sk.push_back({ NameKey(i18n::species(pksm::Language::ENG, pksm::Species{(u16)n})), n });
+    for (int n = 1; n <= 919; n++) mk.push_back({ NameKey(i18n::move(pksm::Language::ENG, pksm::Move{(u16)n})), n });
+    const size_t ns = std::max<size_t>(h.species.size(), 1026);
+    h.species.resize(ns);
+    std::vector<bool> seen(1026, false);
+    h.nat.assign(ns, 0);
+    h.form.assign(ns, false);
+    for (size_t k = 1; k < ns; k++)
+    {
+        int n = h.species[k].empty() ? 0 : MatchName(h.species[k], 13, sk);
+        if (!n && h.species[k].empty() && k <= 1025) n = (int)k;
+        h.nat[k] = n;
+        if (h.species[k].empty() && n > 0) h.species[k] = i18n::species(pksm::Language::ENG, pksm::Species{(u16)n});
+        if (n > 0) { h.form[k] = seen[n]; seen[n] = true; }
+    }
+    const size_t nm = std::max<size_t>(h.moves.size(), 622);
+    h.moves.resize(nm);
+    h.natMove.assign(nm, 0);
+    for (size_t k = 1; k < nm; k++) h.natMove[k] = k <= 621 ? (int)k : h.moves[k].empty() ? 0 : MatchName(h.moves[k], 16, mk);
+    h.ok = true;
+    return h;
+}
+void ExpMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
+{
+    out.raw.assign(r, r + 80);
+    if (Rd32(r) == 0 && Rd32(r + 4) == 0) return;
+    u8 s[48];
+    const bool good = ExpDecrypt(r, s);
+    const u16 sp = (u16)(Rd16(s) & 0x7FF);
+    Mon& m = out.shown;
+    m.box = box;
+    m.slot = slot;
+    if (!good) { out.any = true; m.speciesName = "BAD EGG"; return; }
+    if (sp == 0) return;
+    out.any = true;
+    const u8 *G = s, *A = s + 12, *E = s + 24, *M = s + 36;
+    const std::string romName = sp < h.species.size() ? h.species[sp] : std::string();
+    const int nat = sp < h.nat.size() ? h.nat[sp] : 0;
+    const u32 pid = Rd32(r), ids = Rd32(r + 4), iv = Rd32(M + 4);
+    const std::string nick = G3Text(r + 8, 10), ot = G3Text(r + 0x14, 7);
+    m.pid = pid;
+    m.nickname = nick;
+    m.trainer = ot;
+    m.egg = (iv & 0x40000000u) != 0;
+    m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    if (nat <= 0 || nat > 1025 || (sp < h.form.size() && h.form[sp])) return;
+    std::unique_ptr<pksm::PKX> pk;
+    if (nat <= 807) pk = pksm::PKX::getPKM<pksm::PK7>(nullptr, 0);
+    else pk = pksm::PKX::getPKM<pksm::PK9>(nullptr, 0);
+    if (!pk) return;
+    pk->species(pksm::Species{(u16)nat});
+    pk->PID(pid);
+    pk->encryptionConstant(pid);
+    pk->TID((u16)(ids & 0xFFFF));
+    pk->SID((u16)(ids >> 16));
+    pk->language(pksm::Language::ENG);
+    pk->experience(Bits(G, 32, 21));
+    int nature = (int)(pid % 25) ^ (r[0x12] >> 3);
+    if (nature >= 25) nature = (int)(pid % 25);
+    pk->nature(pksm::Nature{(u8)nature});
+    pk->otName(ot.empty() ? std::string("-") : ot);
+    pk->nickname(nick.empty() ? romName : nick);
+    pk->nicknamed(NameKey(nick) != NameKey(romName));
+    pk->otFriendship(G[9]);
+    pk->egg(m.egg);
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    for (int i = 0; i < 6; i++) { pk->iv(order[i], (u8)((iv >> (5 * i)) & 0x1F)); pk->ev(order[i], E[i]); }
+    for (int i = 0; i < 4; i++)
+    {
+        const u32 mv = Bits(A, 16 * i, 11);
+        pk->move((u8)i, pksm::Move{(u16)(mv < h.natMove.size() ? h.natMove[mv] : 0)});
+    }
+    pk->ball(pksm::Ball{(u8)ExpBallToPksm((int)Bits(G, 80, 6))});
+    pk->metLevel((u8)Bits(M, 16, 7));
+    pk->otGender(Bits(M, 31, 1) ? pksm::Gender::Female : pksm::Gender::Male);
+    const u32 slotA = Bits(M, 93, 2);
+    pk->setAbility(slotA == 2 ? 2 : (u8)(slotA & 1));
+    pk->refreshChecksum();
+    m = MonOf(*pk, box, slot);
+    m.speciesName = Upper(romName);
+    m.egg = (iv & 0x40000000u) != 0;
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    m.heldItem = 0;
+    out.pk = std::move(pk);
+}
+// (A byte of the storage stream, as its place in the file: from sector id first on, chunk bytes a sector.)
+bool ExpStreamFile(const std::vector<int>& off, int first, int chunk, size_t so, size_t& file)
+{
+    const size_t id = (size_t)first + so / (size_t)chunk, in = so % (size_t)chunk;
+    if (id >= off.size() || off[id] < 0) return false;
+    file = (size_t)off[id] + in;
+    return true;
+}
+bool ExpSlotFile(const std::vector<int>& off, int first, int chunk, int b, int s, size_t i, size_t& file)
+{
+    return ExpStreamFile(off, first, chunk, 4 + ((size_t)b * 30 + (size_t)s) * 80 + i, file);
+}
+// (Where the storage is: the box names prove it. They sit 0x8344 into the stream, nine bytes each, numbered "Box1"
+// or "BOX 1" on; the sector holding them and the chunk size that puts them there give the stream's first sector.
+// Emerald's own, sections 5-13 of 0xF80, when no names are found.)
+void ExpFindStorage(const std::vector<u8>& file, const std::vector<int>& off, int& first, int& chunk)
+{
+    first = 5;
+    chunk = 0xF80;
+    auto endsWith = [](const std::string& t, const std::string& n) { return t.size() > n.size() && t.compare(t.size() - n.size(), n.size(), n) == 0; };
+    for (int id = 0; id < (int)off.size(); id++)
+    {
+        if (off[id] < 0) continue;
+        const u8* p = &file[(size_t)off[id]];
+        for (int k = 0; k + 9 * 3 < 0xFF0; k++)
+        {
+            if (!G3Char(p[k])) continue;
+            const std::string a = G3Text(p + k, 9), b = G3Text(p + k + 9, 9), c = G3Text(p + k + 18, 9);
+            if (a.size() < 2 || !endsWith(a, "1") || !endsWith(b, "2") || !endsWith(c, "3") || a.substr(0, a.size() - 1) != b.substr(0, b.size() - 1)) continue;
+            for (int ch : { 0xF80, 0xFF0, 0xFF4 })
+            {
+                const int before = 0x8344 - k;
+                if (before < 0 || before % ch != 0 || id - before / ch < 1) continue;
+                first = id - before / ch;
+                chunk = ch;
+                return;
+            }
+        }
+    }
+}
+// An expansion save: read when the ROM is one the Hub knows is on the expansion (named), or when the save itself proves
+// the expansion's SaveBlock3 (a SaveBlock1 sector that sums only with the 116 bytes after Emerald's 0xF80); writable only
+// when named and every box section's checksum window is proven.
+bool ExpLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath, bool named)
+{
+    if (file.size() < 0x20000) return false;
+    std::vector<int> off(32, -1);
+    u32 idx[32] = {};
+    for (int sct = 0; sct < 32; sct++)
+    {
+        const u8* p = &file[(size_t)sct * 0x1000];
+        if (Rd32(p + 0xFF8) != 0x08012025u) continue;
+        const u16 id = Rd16(p + 0xFF4);
+        if (id >= 32) continue;
+        const u32 n = Rd32(p + 0xFFC);
+        if (off[id] < 0 || n >= idx[id]) { off[id] = sct * 0x1000; idx[id] = n; }
+    }
+    for (int i = 0; i < 14; i++) if (off[i] < 0) return false;
+    int first = 5, chunk = 0xF80;
+    ExpFindStorage(file, off, first, chunk);
+    bool sb3 = false;
+    for (int id = 1; id <= 3; id++)
+    {
+        const u8* p = &file[(size_t)off[id]];
+        const u16 stored = Rd16(p + 0xFF6);
+        if (G3Checksum(p, 0xFF4) == stored && G3Checksum(p, 0xF80) != stored) sb3 = true;
+    }
+    if (!named && !sb3) return false;
+    const HackNames& h = NamesFromExpansionRom(romPath);
+    for (int b = 0; b < 14; b++)
+    {
+        d.cfruBoxes.emplace_back(30);
+        for (int s = 0; s < 30; s++)
+        {
+            u8 r[80];
+            bool all = true;
+            for (size_t i = 0; i < 80 && all; i++)
+            {
+                size_t f = 0;
+                all = ExpSlotFile(off, first, chunk, b, s, i, f);
+                if (all) r[i] = file[f];
+            }
+            if (all) ExpMon(r, h, b, s, d.cfruBoxes.back()[s]);
+        }
+        std::string n;
+        {
+            u8 nb[9];
+            bool all = true;
+            for (size_t i = 0; i < 9 && all; i++)
+            {
+                size_t f = 0;
+                all = ExpStreamFile(off, first, chunk, 0x8344 + (size_t)b * 9 + i, f);
+                if (all) nb[i] = file[f];
+            }
+            if (all) n = G3Text(nb, 9);
+        }
+        while (!n.empty() && n.back() == ' ') n.pop_back();
+        d.cfruNames.push_back(n.empty() ? "BOX " + std::to_string(b + 1) : n);
+    }
+    d.cfru = true;
+    d.cfruKind = 4;
+    d.cfruGame = romPath.empty() ? std::string("Expansion hack") : S(P(romPath).stem());
+    d.expOff = off;
+    d.expFirst = first;
+    d.expChunk = chunk;
+    d.cfruImage.assign(file.begin(), file.begin() + 0x20000);
+    d.cfruOrig = d.cfruImage;
+    d.cfruTables = &h;
+    d.cfruWritable = named;
+    // (The storage sectors' checksums: over the chunk the save keeps there, proven against what each one stores.)
+    const int last = first + (int)((0x8344 + 14 * 9 + 14 + (size_t)chunk - 1) / (size_t)chunk) - 1;
+    for (int id = first; id <= last; id++)
+    {
+        if (id >= (int)off.size() || off[id] < 0) { d.cfruWritable = false; continue; }
+        const u16 stored = Rd16(&file[(size_t)off[id] + 0xFF6]);
+        if (G3Checksum(&file[(size_t)off[id]], (size_t)chunk) != stored) d.cfruWritable = false;
+    }
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0, named2 = 0;
+        for (const auto& b : d.cfruBoxes) for (const auto& x : b) if (x.any) { all++; if (x.pk) named2++; }
+        fprintf(stderr, "test: hack %s (expansion): storage from id %d, %X a sector; 14 boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves; writable %d\n",
+                d.cfruGame.c_str(), first, chunk, all, named2, (int)h.species.size(), (int)h.moves.size(), d.cfruWritable ? 1 : 0);
+    }
+    return true;
+}
+// (A hack's own record: CFRU's 58 bytes, an expansion hack's 80, or a Generation 4 hack's 136.)
+size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 ? 136 : d.cfruKind == 4 ? 80 : 58; }
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
 bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
 {
@@ -1063,9 +1354,69 @@ bool G4RecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, s
     r.resize(136, 0);
     return true;
 }
+bool ExpRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
+{
+    const HackNames& h = *(const HackNames*)to.cfruTables;
+    const std::string game = Upper(to.cfruGame);
+    const int nat = (int)pk.species();
+    if (pk.egg()) { error = "EGGS STAY IN THEIR OWN GAME"; return false; }
+    if (pk.alternativeForm() != 0 && nat != 201) { error = SpeciesName(nat) + " IS IN A FORM " + game + " CANNOT STORE"; return false; }
+    int sp = 0;
+    for (size_t k = 1; k < h.nat.size() && !sp; k++) if (h.nat[k] == nat && !h.form[k]) sp = (int)k;
+    if (!sp) { error = SpeciesName(nat) + " IS NOT IN " + game; return false; }
+    int mv[4] = {};
+    for (int i = 0; i < 4; i++)
+    {
+        const int m = (int)pk.move((u8)i);
+        if (!m) continue;
+        for (size_t k = 1; k < h.natMove.size() && !mv[i]; k++) if (h.natMove[k] == m) mv[i] = (int)k;
+        if (!mv[i]) { error = "IT KNOWS " + MoveName(m) + ", A MOVE " + game + " DOES NOT HAVE"; return false; }
+    }
+    if (pk.heldItem() != 0 && losses) losses->push_back("LEAVES ITS " + ItemName(pk.heldItem()) + " BEHIND");
+    r.assign(80, 0);
+    Put32(&r[0], pk.PID());
+    Put32(&r[4], (u32)pk.TID() | (u32)pk.SID() << 16);
+    bool ok = true;
+    const std::string romName = (size_t)sp < h.species.size() ? h.species[sp] : std::string();
+    std::vector<u8> nick = G3Encode(pk.nicknamed() ? pk.nickname() : romName, 10, ok);
+    if (!ok) nick = G3Encode(romName, 10, ok);
+    std::copy(nick.begin(), nick.end(), r.begin() + 8);
+    r[0x12] = 2;    // (English)
+    r[0x13] = 0x02; // (it has a species)
+    const std::vector<u8> ot = G3Encode(pk.otName(), 7, ok);
+    std::copy(ot.begin(), ot.end(), r.begin() + 0x14);
+    u8 s[48] = {};
+    u8 *G = s, *A = s + 12, *E = s + 24, *M = s + 36;
+    G[0] = (u8)sp;
+    G[1] = (u8)((sp >> 8) & 0x07);
+    SetBits(G, 32, 21, std::min<u32>(pk.experience(), 0x1FFFFF));
+    G[9] = pk.currentFriendship();
+    SetBits(G, 80, 6, (u32)PksmBallToExp((int)pk.ball()));
+    for (int i = 0; i < 4; i++)
+    {
+        SetBits(A, 16 * i, 11, (u32)mv[i]);
+        A[8 + i] = (u8)std::min<int>(mv[i] ? pk.PP((u8)i) : 0, 0x7F);
+    }
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    u32 iv = 0;
+    for (int i = 0; i < 6; i++)
+    {
+        E[i] = (u8)std::min<int>(pk.ev(order[i]), 255);
+        iv |= (u32)(pk.iv(order[i]) & 0x1F) << (5 * i);
+    }
+    M[1] = 0xFE; // (met: in a trade)
+    SetBits(M, 16, 7, (u32)std::min<int>(pk.metLevel(), 100));
+    SetBits(M, 23, 4, 3);
+    SetBits(M, 31, 1, pk.otGender() == pksm::Gender::Female ? 1u : 0u);
+    Put32(M + 4, iv);
+    SetBits(M, 93, 2, pk.abilityNumber() == 4 ? 2u : pk.abilityNumber() == 2 ? 1u : 0u);
+    ExpEncrypt(r.data(), s);
+    return true;
+}
 bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
 {
     if (to.cfruKind == 3) return G4RecordOf(pk, to, r, error, losses);
+    if (to.cfruKind == 4) return ExpRecordOf(pk, to, r, error, losses);
     const HackNames& h = *(const HackNames*)to.cfruTables;
     const std::string game = Upper(to.cfruGame);
     const int nat = (int)pk.species();
@@ -1121,6 +1472,16 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
+    if (d.cfruKind == 4)
+    {
+        x = Save::Impl::HackSlot();
+        std::vector<u8> r = raw;
+        r.resize(80, 0);
+        ExpMon(r.data(), *(const HackNames*)d.cfruTables, box, slot, x);
+        x.raw = r;
+        d.changed = true;
+        return;
+    }
     if (d.cfruKind == 3)
     {
         x = Save::Impl::HackSlot();
@@ -1142,6 +1503,30 @@ void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 // else of the save is touched: the bytes past each section's own checksum window stay as they were.
 void CfruWrite(Save::Impl& d)
 {
+    if (d.cfruKind == 4)
+    {
+        for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
+            for (int s = 0; s < 30; s++)
+            {
+                const std::vector<u8>& raw = d.cfruBoxes[b][s].raw;
+                if (raw.size() != 80) continue;
+                for (size_t i = 0; i < 80; i++)
+                {
+                    size_t file = 0;
+                    if (ExpSlotFile(d.expOff, d.expFirst, d.expChunk, b, s, i, file) && file < d.cfruImage.size()) d.cfruImage[file] = raw[i];
+                }
+            }
+        for (int id = d.expFirst; id < (int)d.expOff.size(); id++)
+        {
+            if (d.expOff[id] < 0) continue;
+            const size_t o = (size_t)d.expOff[id];
+            if (std::equal(d.cfruImage.begin() + o, d.cfruImage.begin() + o + 0xFF4, d.cfruOrig.begin() + o)) continue;
+            const u16 c = G3Checksum(&d.cfruImage[o], (size_t)d.expChunk);
+            d.cfruImage[o + 0xFF6] = (u8)c;
+            d.cfruImage[o + 0xFF7] = (u8)(c >> 8);
+        }
+        return;
+    }
     if (d.cfruKind == 3)
     {
         const size_t st = (size_t)d.cfruOff[0], sz = (size_t)d.cfruOff[1];
@@ -1248,6 +1633,48 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
             if (it != HackRoms().end()) rom = it->second;
         }
         s->d->sav.reset();
+        // (An expansion hack's save, which PKSM refuses for its checksums: its trainer's details from a copy summed as
+        // Emerald sums it, its boxes from the hack's own layout.)
+        if ((romHack || !rom.empty()) && size == 0x20000)
+        {
+            std::string low;
+            for (char c : S(P(rom).filename())) low += (char)tolower((unsigned char)c);
+            const bool named = low.find("imperium") != std::string::npos;
+            static const u16 E[14] = { 0xF2C, 0xF80, 0xF80, 0xF80, 0x3D0, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0x7D0 };
+            // (Each section's newest copy in its own sector of the first slot, as PKSM expects a save laid out: the hack
+            // may rotate its sections across both slots.)
+            auto shell = std::shared_ptr<u8[]>(new u8[0x20000]());
+            int newest[14];
+            u32 count[14] = {};
+            for (int i = 0; i < 14; i++) newest[i] = -1;
+            for (int sct = 0; sct < 32; sct++)
+            {
+                const u8* p = &s->d->original[(size_t)sct * 0x1000];
+                if (Rd32(p + 0xFF8) != 0x08012025u || Rd16(p + 0xFF4) >= 14) continue;
+                const u16 id = Rd16(p + 0xFF4);
+                if (newest[id] < 0 || Rd32(p + 0xFFC) >= count[id]) { newest[id] = sct; count[id] = Rd32(p + 0xFFC); }
+            }
+            for (int id = 0; id < 14; id++)
+            {
+                if (newest[id] < 0) continue;
+                u8* p = shell.get() + (size_t)id * 0x1000;
+                std::copy(s->d->original.begin() + (size_t)newest[id] * 0x1000, s->d->original.begin() + (size_t)newest[id] * 0x1000 + 0x1000, p);
+                const u16 c = G3Checksum(p, E[id]);
+                p[0xFF6] = (u8)c;
+                p[0xFF7] = (u8)(c >> 8);
+            }
+            s->d->sav = pksm::Sav::getSave(shell, 0x20000);
+            std::vector<u8> whole(s->d->original.begin(), s->d->original.begin() + 0x20000);
+            if (s->d->sav && GenNumber(s->d->sav->generation()) == 3 && ExpLoad(*s->d, whole, rom, named))
+            {
+                s->d->path = path;
+                s->d->readOnly = !s->d->cfruWritable;
+                return s;
+            }
+            s->d->sav.reset();
+            s->d->cfruBoxes.clear();
+            s->d->cfruNames.clear();
+        }
         if ((romHack || !rom.empty()) && G4HackLoad(*s->d, s->d->original, rom))
         {
             s->d->path = path;
@@ -1278,6 +1705,14 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
         {
             const HackNames& h = *(const HackNames*)s->d->cfruTables;
             s->d->readOnly = !(s->d->cfruWritable && h.ok && h.species.size() > 1000 && h.moves.size() > 300);
+        }
+        else
+        {
+            // (Hacks on pokeemerald-expansion the Hub has checked a save of, by the ROM's name.)
+            std::string low;
+            for (char c : S(P(rom).filename())) low += (char)tolower((unsigned char)c);
+            const bool named = low.find("imperium") != std::string::npos;
+            if (ExpLoad(*s->d, whole, rom, named)) s->d->readOnly = !s->d->cfruWritable;
         }
     }
     return s;
@@ -1344,7 +1779,7 @@ bool WriteBank(Save::Impl& d, std::string& error)
             if (y && *y == x) continue;
             if (!x.data.empty() && !WriteAtomic(BankSlotFile(d.path, b, i, x.gen), x.data.data(), x.data.size())) { error = "CANNOT WRITE THE BANK"; return false; }
             const std::string hf = BankSlotFile(d.path, b, i, 0).substr(0, BankSlotFile(d.path, b, i, 0).size() - 4) + ".cfru";
-            if (!x.data.empty() && (x.hack.size() == 58 || x.hack.size() == 136))
+            if (!x.data.empty() && (x.hack.size() == 58 || x.hack.size() == 80 || x.hack.size() == 136))
             {
                 std::vector<u8> h(x.hackGame.begin(), x.hackGame.end());
                 h.push_back('\n');
@@ -1387,7 +1822,7 @@ std::unique_ptr<Save> Save::OpenBank(const std::string& folder, std::string& err
             const std::string hf = BankSlotFile(folder, b, i, 0).substr(0, BankSlotFile(folder, b, i, 0).size() - 4) + ".cfru";
             if (box.slots[i].data.empty() || !ReadFile(hf, h)) continue;
             const auto nl = std::find(h.begin(), h.end(), (u8)'\n');
-            if (nl == h.end() || (h.end() - nl - 1 != 58 && h.end() - nl - 1 != 136)) continue;
+            if (nl == h.end() || (h.end() - nl - 1 != 58 && h.end() - nl - 1 != 80 && h.end() - nl - 1 != 136)) continue;
             box.slots[i].hackGame.assign(h.begin(), nl);
             box.slots[i].hack.assign(nl + 1, h.end());
         }
@@ -1623,7 +2058,7 @@ void Take(Save& s, int box, int slot)
         CfruSet(*s.d, box, slot, r);
         return;
     }
-    if (s.d->cfru) { CfruSet(*s.d, box, slot, std::vector<u8>(58, 0)); return; }
+    if (s.d->cfru) { CfruSet(*s.d, box, slot, std::vector<u8>(HackRecLen(*s.d), 0)); return; }
     if (s.d->bank)
     {
         s.d->boxes[box].slots[slot] = Save::Impl::Slot();
