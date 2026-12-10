@@ -1064,3 +1064,12 @@ A level below the one it was met at	Un livello inferiore a quello dell'incontro
 The same move twice	La stessa mossa due volte
 No first move	Nessuna prima mossa
 A Pokémon this game does not have	Un Pokémon che questo gioco non ha
+Mystery Gift	Dono Segreto
+Wonder Cards from the mystery-gift folder beside your saves	Cartoline Dono dalla cartella mystery-gift accanto ai salvataggi
+Open Mystery Gift Folder	Apri cartella Dono Segreto
+There is no save for {} yet: play it and save once, then add a gift.	Non c'è ancora un salvataggio di {}: gioca e salva una volta, poi aggiungi un dono.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Non ci sono Cartoline Dono per questo gioco nella cartella mystery-gift accanto ai salvataggi. Mettici dei file di Cartoline Dono (.pcd o .wc4 per Diamante, Perla, Platino, HeartGold e SoulSilver; .pgf per Nero, Bianco, Nero 2 e Bianco 2), poi scegli di nuovo Dono Segreto.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Scegli una Cartolina Dono. {} la riceve come con Dono Segreto: te la consegna il fattorino. Prima viene fatta una copia del salvataggio.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Scegli una Cartolina Dono. {} la riceve come con Dono Segreto: te la consegna il fattorino. Prima viene fatta una copia del salvataggio, che va nel cloud.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} ti aspetta: te lo consegna il fattorino. Il salvataggio di prima è nelle copie.
+No gift added: {}	Nessun dono aggiunto: {}

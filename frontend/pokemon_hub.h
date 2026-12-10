@@ -176,6 +176,12 @@ std::string Showdown(const Save& save, int box, int slot);
 enum class Edit { MaxIvs, ClearEvs, Level100, MaxFriendship, NextNature, OtherAbility };
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error);
 
+// MYSTERY GIFT: Wonder Card files the player has (.pcd or .wc4 for Gen 4, .pgf for Gen 5), given to a save as the
+// game's Mystery Gift does (the deliveryman hands it over). Only cards of the save's generation are listed.
+struct Gift { std::string file, title; int generation = 0, species = 0; bool pokemon = false; };
+std::vector<Gift> GiftsIn(const std::string& folder, const std::string& savePath);
+bool GiveGiftFile(const std::string& savePath, const std::string& file, std::string& title, std::string& error);
+
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };
 bool SortBox(Save& save, int box, SortBy by, std::string& error);

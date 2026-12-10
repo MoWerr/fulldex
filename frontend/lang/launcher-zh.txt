@@ -1064,3 +1064,12 @@ A level below the one it was met at	等级低于相遇时的等级
 The same move twice	同一招式两次
 No first move	没有第一个招式
 A Pokémon this game does not have	此游戏中没有的宝可梦
+Mystery Gift	神秘礼物
+Wonder Cards from the mystery-gift folder beside your saves	存档旁mystery-gift文件夹中的神秘卡片
+Open Mystery Gift Folder	打开神秘礼物文件夹
+There is no save for {} yet: play it and save once, then add a gift.	{}还没有存档：先玩一次并存档，然后再添加礼物。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	存档旁的mystery-gift文件夹中没有此游戏的神秘卡片。请放入神秘卡片文件（钻石、珍珠、白金、心金、魂银用.pcd或.wc4；黑、白、黑2、白2用.pgf），然后再次选择神秘礼物。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	请选择一张神秘卡片。{}会像神秘礼物那样收到它：由送货员交给你。会先备份存档，并上传到云端。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}正在等你：请找送货员领取。之前的存档在备份中。
+No gift added: {}	未添加礼物：{}

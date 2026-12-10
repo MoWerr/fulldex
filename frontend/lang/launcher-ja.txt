@@ -1064,3 +1064,12 @@ A level below the one it was met at	出会ったときより低いレベル
 The same move twice	同じわざが2つ
 No first move	1つめのわざがありません
 A Pokémon this game does not have	このゲームにいないポケモン
+Mystery Gift	ふしぎなおくりもの
+Wonder Cards from the mystery-gift folder beside your saves	セーブの横のmystery-giftフォルダのふしぎなカード
+Open Mystery Gift Folder	ふしぎなおくりものフォルダを開く
+There is no save for {} yet: play it and save once, then add a gift.	{}のセーブがまだありません。一度遊んでセーブしてから、おくりものを追加してください。
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	セーブの横のmystery-giftフォルダに、このゲームのふしぎなカードがありません。ふしぎなカードのファイル(ダイヤモンド・パール・プラチナ・ハートゴールド・ソウルシルバーは.pcdか.wc4、ブラック・ホワイト・ブラック2・ホワイト2は.pgf)を入れてから、もう一度ふしぎなおくりものを選んでください。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップします。
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	ふしぎなカードを選んでください。{}にふしぎなおくりものと同じように届き、はいたついんが渡してくれます。先にセーブをバックアップし、クラウドにも送ります。
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}が届いています。はいたついんから受け取ってください。前のセーブはバックアップにあります。
+No gift added: {}	おくりものを追加できませんでした: {}

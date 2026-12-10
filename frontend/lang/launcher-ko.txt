@@ -1064,3 +1064,12 @@ A level below the one it was met at	만났을 때보다 낮은 레벨
 The same move twice	같은 기술이 두 번
 No first move	첫 번째 기술이 없습니다
 A Pokémon this game does not have	이 게임에 없는 포켓몬
+Mystery Gift	이상한소포
+Wonder Cards from the mystery-gift folder beside your saves	세이브 옆 mystery-gift 폴더의 이상한 카드
+Open Mystery Gift Folder	이상한소포 폴더 열기
+There is no save for {} yet: play it and save once, then add a gift.	{}의 세이브가 아직 없습니다. 한 번 플레이하고 저장한 뒤 선물을 추가하세요.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	세이브 옆 mystery-gift 폴더에 이 게임의 이상한 카드가 없습니다. 이상한 카드 파일(디아루가·펄기아·기라티나·하트골드·소울실버는 .pcd 또는 .wc4, 블랙·화이트·블랙2·화이트2는 .pgf)을 넣은 뒤 이상한소포를 다시 고르세요.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	이상한 카드를 고르세요. {}에 이상한소포처럼 전달되어 배달원이 건네줍니다. 먼저 세이브를 백업합니다.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	이상한 카드를 고르세요. {}에 이상한소포처럼 전달되어 배달원이 건네줍니다. 먼저 세이브를 백업하고 클라우드에도 올립니다.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{}이(가) 기다리고 있습니다. 배달원에게 받으세요. 이전 세이브는 백업에 있습니다.
+No gift added: {}	선물을 추가하지 못했습니다: {}

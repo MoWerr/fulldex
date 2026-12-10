@@ -1064,3 +1064,12 @@ A level below the one it was met at	Un niveau inférieur à celui de la rencontr
 The same move twice	La même capacité deux fois
 No first move	Pas de première capacité
 A Pokémon this game does not have	Un Pokémon absent de ce jeu
+Mystery Gift	Cadeau Mystère
+Wonder Cards from the mystery-gift folder beside your saves	Cartes Mystère du dossier mystery-gift à côté de vos sauvegardes
+Open Mystery Gift Folder	Ouvrir le dossier Cadeau Mystère
+There is no save for {} yet: play it and save once, then add a gift.	Il n'y a pas encore de sauvegarde de {} : jouez et sauvegardez une fois, puis ajoutez un cadeau.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Aucune Carte Mystère pour ce jeu dans le dossier mystery-gift à côté de vos sauvegardes. Placez-y des fichiers de Cartes Mystère (.pcd ou .wc4 pour Diamant, Perle, Platine, HeartGold et SoulSilver ; .pgf pour Noir, Blanc, Noir 2 et Blanc 2), puis choisissez à nouveau Cadeau Mystère.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Choisissez une Carte Mystère. {} la reçoit comme avec Cadeau Mystère : le livreur vous la remet. Votre sauvegarde est copiée avant.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Choisissez une Carte Mystère. {} la reçoit comme avec Cadeau Mystère : le livreur vous la remet. Votre sauvegarde est copiée avant et envoyée dans le cloud.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} vous attend : le livreur vous le remet. Votre sauvegarde d'avant est dans les copies.
+No gift added: {}	Aucun cadeau ajouté : {}

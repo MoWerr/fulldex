@@ -5,6 +5,9 @@
 #include "pkx/PKX.hpp"
 #include "sav/Sav.hpp"
 #include "utils/i18n.hpp"
+#include "wcx/PCD.hpp"
+#include "wcx/PGF.hpp"
+#include "wcx/WC4.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -935,6 +938,82 @@ MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
     std::sort(m.problems.begin(), m.problems.end());
     m.problems.erase(std::unique(m.problems.begin(), m.problems.end()), m.problems.end());
     return m;
+}
+
+namespace
+{
+std::unique_ptr<pksm::WCX> ReadCard(const std::string& file, std::vector<u8>& raw)
+{
+    raw.clear();
+    if (!ReadFile(file, raw)) return nullptr;
+    std::string ext = S(P(file).extension());
+    for (char& ch : ext) ch = (char)tolower((unsigned char)ch);
+    if (ext == ".pgf" && raw.size() == pksm::PGF::length) return std::make_unique<pksm::PGF>(raw.data());
+    if ((ext == ".pcd" || ext == ".wc4") && raw.size() == (size_t)pksm::PCD::length) return std::make_unique<pksm::PCD>(raw.data());
+    return nullptr;
+}
+std::string CardTitle(const pksm::WCX& wc)
+{
+    std::string t = wc.title();
+    while (!t.empty() && (t.back() == ' ' || t.back() == '\0')) t.pop_back();
+    if (t.empty() && wc.pokemon() && (int)wc.species() > 0) t = i18n::species(pksm::Language::ENG, wc.species());
+    return t.empty() ? std::string("Wonder Card") : t;
+}
+}
+
+std::vector<Gift> GiftsIn(const std::string& folder, const std::string& savePath)
+{
+    std::vector<Gift> out;
+    std::string err;
+    std::unique_ptr<Save> save = Save::Open(savePath, err, false);
+    if (!save || save->IsBank()) return out;
+    std::error_code ec;
+    for (const fs::directory_entry& e : fs::directory_iterator(P(folder), ec))
+    {
+        if (!e.is_regular_file(ec)) continue;
+        std::vector<u8> raw;
+        auto wc = ReadCard(S(e.path()), raw);
+        if (!wc || GenNumber(wc->generation()) != save->Generation()) continue;
+        Gift g;
+        g.file = S(e.path());
+        g.title = CardTitle(*wc);
+        g.generation = GenNumber(wc->generation());
+        g.pokemon = wc->pokemon();
+        g.species = wc->pokemon() ? (int)wc->species() : 0;
+        out.push_back(g);
+    }
+    std::sort(out.begin(), out.end(), [](const Gift& a, const Gift& b) { return a.title < b.title; });
+    // (Two cards of one title: each with its file's name, to tell them apart.)
+    for (size_t i = 0; i < out.size(); i++)
+        for (size_t j = 0; j < out.size(); j++)
+            if (i != j && out[i].title.rfind(out[j].title, 0) == 0 && out[i].title.find("   \xC2\xB7   ") == std::string::npos && out[j].title == out[i].title)
+            {
+                for (Gift* g : { &out[i], &out[j] }) if (g->title.find("   \xC2\xB7   ") == std::string::npos) g->title += "   \xC2\xB7   " + S(P(g->file).stem());
+            }
+    return out;
+}
+
+bool GiveGiftFile(const std::string& savePath, const std::string& file, std::string& title, std::string& error)
+{
+    std::unique_ptr<Save> save = Save::Open(savePath, error, false);
+    if (!save) return false;
+    if (save->ReadOnly() || save->IsBank()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    std::vector<u8> raw;
+    auto wc = ReadCard(file, raw);
+    if (!wc) { error = "THAT FILE IS NOT A WONDER CARD THE HUB CAN READ"; return false; }
+    if (GenNumber(wc->generation()) != save->Generation()) { error = "THAT WONDER CARD IS FOR ANOTHER GENERATION"; return false; }
+    // (The first place with no card in it, else the first.)
+    const int slots = (int)save->d->sav->maxWondercards();
+    int pos = 0;
+    for (int p = 0; p < slots; p++)
+    {
+        auto have = save->d->sav->mysteryGift(p);
+        if (!have || (have->ID() == 0 && (int)have->species() == 0)) { pos = p; break; }
+    }
+    title = CardTitle(*wc);
+    save->d->sav->mysteryGift(*wc, pos);
+    save->d->changed = true;
+    return Commit(*save, error);
 }
 
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)

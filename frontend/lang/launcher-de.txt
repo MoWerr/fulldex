@@ -1064,3 +1064,12 @@ A level below the one it was met at	Ein Level unter dem beim Treffen
 The same move twice	Dieselbe Attacke zweimal
 No first move	Keine erste Attacke
 A Pokémon this game does not have	Ein Pokémon, das es in diesem Spiel nicht gibt
+Mystery Gift	Geheimgeschehen
+Wonder Cards from the mystery-gift folder beside your saves	Wunderkarten aus dem Ordner mystery-gift neben deinen Spielständen
+Open Mystery Gift Folder	Ordner für Geheimgeschehen öffnen
+There is no save for {} yet: play it and save once, then add a gift.	Für {} gibt es noch keinen Spielstand: spiele und speichere einmal, dann füge ein Geschenk hinzu.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	Im Ordner mystery-gift neben deinen Spielständen ist keine Wunderkarte für dieses Spiel. Lege dort Wunderkarten-Dateien ab (.pcd oder .wc4 für Diamant, Perl, Platin, HeartGold und SoulSilver; .pgf für Schwarz, Weiß, Schwarz 2 und Weiß 2) und wähle dann erneut Geheimgeschehen.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Wähle eine Wunderkarte. {} bekommt sie wie per Geheimgeschehen: der Bote überreicht sie. Dein Spielstand wird vorher gesichert.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Wähle eine Wunderkarte. {} bekommt sie wie per Geheimgeschehen: der Bote überreicht sie. Dein Spielstand wird vorher gesichert und in die Cloud geladen.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} wartet auf dich: der Bote überreicht es. Dein Spielstand von vorher ist in den Sicherungen.
+No gift added: {}	Kein Geschenk hinzugefügt: {}

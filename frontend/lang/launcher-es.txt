@@ -1064,3 +1064,12 @@ A level below the one it was met at	Un nivel menor que el de su encuentro
 The same move twice	El mismo movimiento dos veces
 No first move	Sin primer movimiento
 A Pokémon this game does not have	Un Pokémon que este juego no tiene
+Mystery Gift	Regalo Misterioso
+Wonder Cards from the mystery-gift folder beside your saves	Cartas Misteriosas de la carpeta mystery-gift junto a tus partidas
+Open Mystery Gift Folder	Abrir carpeta de Regalo Misterioso
+There is no save for {} yet: play it and save once, then add a gift.	Aún no hay partida de {}: juega y guarda una vez, luego añade un regalo.
+There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.	No hay Cartas Misteriosas para este juego en la carpeta mystery-gift junto a tus partidas. Pon allí archivos de Cartas Misteriosas (.pcd o .wc4 para Diamante, Perla, Platino, Oro HeartGold y Plata SoulSilver; .pgf para Negro, Blanco, Negro 2 y Blanco 2) y vuelve a elegir Regalo Misterioso.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first.	Elige una Carta Misteriosa. {} la recibe como con Regalo Misterioso: el repartidor te la entrega. Antes se hace una copia de tu partida.
+Choose a Wonder Card. {} gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first, and goes up to the cloud.	Elige una Carta Misteriosa. {} la recibe como con Regalo Misterioso: el repartidor te la entrega. Antes se hace una copia de tu partida, que se sube a la nube.
+{} is waiting for you: the deliveryman hands it over. Your save before it is in the backups.	{} te está esperando: el repartidor te lo entrega. Tu partida anterior está en las copias.
+No gift added: {}	No se añadió el regalo: {}

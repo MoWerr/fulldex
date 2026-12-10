@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -251,6 +251,10 @@ inline std::vector<int> SavesRowIds()
     const SavesState& s = Saves();
     std::vector<int> r = { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT };
     if (s.link) r.push_back(SV_LINK);
+#ifdef SSR_POKEMON_HUB
+    // (MYSTERY GIFT: the Gen 4 and Gen 5 DS games, whose Wonder Cards the Hub can give.)
+    if (s.ds && s.gameSave.empty()) r.push_back(SV_GIFT);
+#endif
     if (s.ds && StateSlots::Exists(SavesStatePath())) r.push_back(SV_QUICK);
     if (!s.deleted.empty() && SvExists(s.deleted + ".deleted")) r.push_back(SV_UNDO);
     r.push_back(SV_INFO);
@@ -466,6 +470,26 @@ inline bool SavesEnter(int row)
                                                                 : "Choose the save to bring in.")
                                        + " Your save as it is now is backed up first" + (cloud ? ", and the new one goes up to the cloud." : "."), items, paths, 0);
     }
+#ifdef SSR_POKEMON_HUB
+    else if (id == SV_GIFT)
+    {
+        if (!has) { SavesSay("There is no save for " + s.name + " yet: play it and save once, then add a gift."); return true; }
+        const std::string dir = SvDir(s.save) + "/mystery-gift";
+        { std::error_code ec; std::filesystem::create_directories(std::filesystem::u8path(dir), ec); }
+        std::vector<std::string> items, paths;
+        for (const PokemonHub::Gift& g : PokemonHub::GiftsIn(dir, s.save)) { items.push_back(g.title); paths.push_back("#gift:" + g.file); }
+        std::string msg;
+        if (items.empty())
+        {
+            msg = "There is no Wonder Card for this game in the mystery-gift folder beside your saves. Put Wonder Card files there (.pcd or .wc4 for Diamond, Pearl, Platinum, HeartGold and SoulSilver; .pgf for Black, White, Black 2 and White 2), then choose Mystery Gift again.";
+            items.push_back("Open Mystery Gift Folder"); paths.push_back("#folder:" + dir);
+        }
+        else msg = "Choose a Wonder Card. " + s.name + " gets it as Mystery Gift gives it: the deliveryman hands it over. Your save is backed up first" + (cloud ? ", and goes up to the cloud." : ".");
+        if (items.size() > 7) { items.resize(7); paths.resize(7); }
+        items.push_back("Close"); paths.push_back("#close");
+        SavesDialog(17, "Mystery Gift", msg, items, paths, 0);
+    }
+#endif
     else if (id == SV_LINK)
     {
         if (!has) { SavesSay("There is no save for " + s.name + " yet: play it and save once, then link it."); return true; }
@@ -622,6 +646,17 @@ inline void SavesPick(const std::string& pick)
         after("Imported " + SvFile(f) + ". Your save before it is in the backups.");
         return;
     }
+#ifdef SSR_POKEMON_HUB
+    if (pick.rfind("#gift:", 0) == 0)
+    {
+        const std::string f = pick.substr(6);
+        std::string error, title;
+        if (!PokemonHub::GiveGiftFile(s.save, f, title, error)) { close(); SavesSay("No gift added: " + error); return; }
+        fprintf(stderr, "[launcher] mystery gift: %s into %s\n", f.c_str(), s.save.c_str());
+        after(title + " is waiting for you: the deliveryman hands it over. Your save before it is in the backups.");
+        return;
+    }
+#endif
     if (pick.rfind("#link:", 0) == 0 || pick.rfind("#linkanyway:", 0) == 0)
     {
         const bool anyway = pick[5] != ':';
@@ -882,6 +917,7 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         case SV_EXPORT: name = "Export Save"; icon = Glass::I_CHEVRON_U; sub = "A copy in the exports folder"; break;
         case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, or from the import folder" : "From the import folder beside your saves"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
+        case SV_GIFT: name = "Mystery Gift"; icon = Glass::I_SPARKLE; sub = "Wonder Cards from the mystery-gift folder beside your saves"; break;
         case SV_QUICK: name = "Play From Quick Save"; icon = Glass::I_PLAY; sub = "Saved " + StateSlots::Friendly(SavesStatePath()); break;
         case SV_UNDO: name = "Undo Delete"; icon = Glass::I_REWIND; sub = "The slot deleted last comes back"; break;
         case SV_INFO: name = "Game Info"; icon = Glass::I_INFO; sub = "File, size, CRC32 and SHA-1, for a question or a bug report"; break;
