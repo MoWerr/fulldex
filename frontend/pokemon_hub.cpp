@@ -11,6 +11,7 @@
 #include "personal/personal.hpp"
 #include "pkx/PKX.hpp"
 #include "sav/Sav.hpp"
+#include "utils/crypto.hpp"
 #include "utils/i18n.hpp"
 #include "wcx/PCD.hpp"
 #include "wcx/PGF.hpp"
@@ -1307,6 +1308,73 @@ const HackNames& NamesFromNds5(const std::string& romPath)
     h.ok = true;
     return h;
 }
+// (Each block of a copy: its offset and length, its [u16 counter][u16 CRC] footer after it.)
+const int BB2_BLOCKS[90][2] = {
+    {0x00000, 0x03E0}, {0x00400, 0x0FF0}, {0x01400, 0x0FF0}, {0x02400, 0x0FF0}, {0x03400, 0x0FF0}, {0x04400, 0x0FF0},
+    {0x05400, 0x0FF0}, {0x06400, 0x0FF0}, {0x07400, 0x0FF0}, {0x08400, 0x0FF0}, {0x09400, 0x0FF0}, {0x0A400, 0x0FF0}, {0x0B400, 0x0FF0}, {0x0C400, 0x0FF0}, {0x0D400, 0x0FF0}, {0x0E400, 0x0FF0}, {0x0F400, 0x0FF0}, {0x10400, 0x0FF0}, {0x11400, 0x0FF0}, {0x12400, 0x0FF0}, {0x13400, 0x0FF0}, {0x14400, 0x0FF0}, {0x15400, 0x0FF0}, {0x16400, 0x0FF0}, {0x17400, 0x0FF0}, {0x18400, 0x09EC}, {0x18E00, 0x0534}, {0x19400, 0x00B0}, {0x19500, 0x00A8}, {0x19600, 0x1338}, {0x1AA00, 0x07C4}, {0x1B200, 0x0D54}, {0x1C000, 0x0094}, {0x1C100, 0x0658}, {0x1C800, 0x0A94}, {0x1D300, 0x01AC}, {0x1D500, 0x03EC}, {0x1D900, 0x005C}, {0x1DA00, 0x01E0}, {0x1DC00, 0x00A8}, {0x1DD00, 0x0460}, {0x1E200, 0x1400}, {0x1F700, 0x02A4}, {0x1FA00, 0x00E0}, {0x1FB00, 0x034C}, {0x1FF00, 0x04E0}, {0x20400, 0x00F8}, {0x20500, 0x02FC}, {0x20800, 0x0094}, {0x20900, 0x035C}, {0x20D00, 0x01D4}, {0x20F00, 0x01E0}, {0x21100, 0x00F0}, {0x21200, 0x01B4}, {0x21400, 0x04DC}, {0x21900, 0x0034}, {0x21A00, 0x003C}, {0x21B00, 0x01AC}, {0x21D00, 0x0B90}, {0x22900, 0x00AC}, {0x22A00, 0x0850}, {0x23300, 0x0284}, {0x23600, 0x0010}, {0x23700, 0x00A8}, {0x23800, 0x016C}, {0x23A00, 0x0080}, {0x23B00, 0x00FC}, {0x23C00, 0x16A8}, {0x25300, 0x0498}, {0x25800, 0x0060}, {0x25900, 0x00FC}, {0x25A00, 0x03E4}, {0x25E00, 0x00F0}, {0x25F00, 0x0FF0}, {0x26F00, 0x0FF0}, {0x27F00, 0x0FF0}, {0x28F00, 0x0FF0}, {0x29F00, 0x0FF0}, {0x2AF00, 0x0FF0}, {0x2BF00, 0x0FF0}, {0x2CF00, 0x0FF0}, {0x2DF00, 0x0FF0}, {0x2EF00, 0x0FF0}, {0x2FF00, 0x0FF0}, {0x30F00, 0x0FF0}, {0x31F00, 0x0FF0}, {0x32F00, 0x0FF0}, {0x33F00, 0x0FF0}, {0x34F00, 0x0FF0}, {0x35F00, 0x0290}
+};
+const size_t BB2_MIRROR = 0xC5000, BB2_TABLE = 0x36200, BB2_COUNTER = 0x362B4, BB2_END = 0x362C4;
+bool B2CopyValid(const std::vector<u8>& f, size_t c)
+{
+    if (Rd32(&f[c + 0x362BC]) != 0x31053527u || Rd32(&f[c + 0x362B8]) != BB2_END) return false;
+    if (Ccitt16(&f[c + BB2_TABLE], BB2_COUNTER - BB2_TABLE) != Rd16(&f[c + 0x362C2])) return false;
+    for (int k = 0; k < 90; k++)
+    {
+        const size_t o = c + (size_t)BB2_BLOCKS[k][0], n = (size_t)BB2_BLOCKS[k][1];
+        const u16 crc = Ccitt16(&f[o], n);
+        if (Rd16(&f[o + n + 2]) != crc || Rd16(&f[c + BB2_TABLE + 2 * (size_t)k]) != crc) return false;
+    }
+    return true;
+}
+// (The seal: the live B2DEXEXT slot keeps a SHA-256 of a salt, every block (index, length, bytes) and the table, and a
+// SHA-256 of its own header, that hash zeroed, and its payload.)
+std::array<u8, 32> B2Binding(const std::vector<u8>& f, size_t c)
+{
+    static const char salt[16] = { 'B', '2', 'D', 'E', 'X', '-', 'n', 'a', 't', 'i', 'v', 'e', '-', 'v', '2', 0 };
+    std::vector<u8> buf(salt, salt + 16);
+    for (int k = 0; k < 90; k++)
+    {
+        u8 head[8];
+        Put32(head, (u32)k);
+        Put32(head + 4, (u32)BB2_BLOCKS[k][1]);
+        buf.insert(buf.end(), head, head + 8);
+        buf.insert(buf.end(), f.begin() + (long)(c + (size_t)BB2_BLOCKS[k][0]), f.begin() + (long)(c + (size_t)BB2_BLOCKS[k][0] + (size_t)BB2_BLOCKS[k][1]));
+    }
+    buf.insert(buf.end(), f.begin() + (long)(c + BB2_TABLE), f.begin() + (long)(c + BB2_END));
+    return pksm::crypto::sha256(std::span<const u8>(buf.data(), buf.size()));
+}
+std::array<u8, 32> B2SelfHash(const std::vector<u8>& f, size_t slot)
+{
+    std::vector<u8> buf(f.begin() + (long)slot, f.begin() + (long)slot + 0x80);
+    std::fill(buf.begin() + 0x54, buf.begin() + 0x74, (u8)0);
+    const u32 len = Rd32(&f[slot + 0x0C]);
+    buf.insert(buf.end(), f.begin() + (long)slot + 0x80, f.begin() + (long)slot + 0x80 + len);
+    return pksm::crypto::sha256(std::span<const u8>(buf.data(), buf.size()));
+}
+bool B2SlotIntact(const std::vector<u8>& f, size_t slot)
+{
+    if (memcmp(&f[slot], "B2DEXEXT", 8) != 0 || memcmp(&f[slot + 0x20000 - 16], "B2DEX-COMMIT-v1!", 16) != 0) return false;
+    if (Rd32(&f[slot + 0x0C]) > 0x20000 - 0x80 - 16) return false;
+    const auto h = B2SelfHash(f, slot);
+    return memcmp(h.data(), &f[slot + 0x54], 32) == 0;
+}
+// (The live slot, when the save is as the game left it: both copies valid and the same, one intact slot of the save's
+// counter, its binding and its copy of the Pokedex block matching. Else -1: read only.)
+long B2LiveSlot(const std::vector<u8>& f)
+{
+    if (!B2CopyValid(f, 0) || !B2CopyValid(f, BB2_MIRROR) || !std::equal(f.begin(), f.begin() + (long)BB2_END, f.begin() + (long)BB2_MIRROR)) return -1;
+    const u32 counter = Rd32(&f[BB2_COUNTER]);
+    long live = -1;
+    int count = 0;
+    for (size_t slot : { (size_t)0x80000, (size_t)0xA0000 })
+        if (B2SlotIntact(f, slot) && Rd32(&f[slot + 0x14]) == counter) { live = (long)slot; count++; }
+    if (count != 1) return -1;
+    const auto b = B2Binding(f, 0);
+    if (memcmp(b.data(), &f[(size_t)live + 0x34], 32) != 0) return -1;
+    const size_t dex = (size_t)BB2_BLOCKS[54][0], dexLen = (size_t)BB2_BLOCKS[54][1];
+    if (Rd32(&f[(size_t)live + 0x0C]) < 0x4000 + dexLen || !std::equal(f.begin() + (long)dex, f.begin() + (long)(dex + dexLen), f.begin() + live + 0x80 + 0x4000)) return -1;
+    return live;
+}
 // The save: 1 MB, Black 2's save twice (copy A at 0, B at 0xC5000), boxes 1-24 where Black 2 keeps them and 25-40 from
 // 0x25F00, the hack's own checksum table at 0x36200 (magic 0x31053527 at 0x362BC). Read from copy A, read only: the game
 // seals the save with a SHA-256 it checks at boot.
@@ -1341,7 +1409,12 @@ bool B2HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& r
     d.cfruKind = 5;
     d.cfruGame = "Boundless Black 2";
     d.cfruTables = &h;
-    d.cfruWritable = false;
+    // (Writable only when the save is sealed as the game left it, and its names were read from the ROM.)
+    const long live = B2LiveSlot(file);
+    d.cfruOff[0] = (int)live;
+    d.cfruImage = file;
+    d.cfruOrig = file;
+    d.cfruWritable = live >= 0 && h.ok;
     if (getenv("SSR_LIST_HUB"))
     {
         int all = 0, named = 0;
@@ -1457,7 +1530,7 @@ std::vector<u8> G3Encode(const std::string& s, size_t n, bool& ok)
 // or a move has none there. Its held item stays behind (the hack numbers items its own way).
 bool G4RecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
 {
-    if (GenNumber(pk.generation()) > 4) { error = "POKEMON ONLY MOVE TO NEWER GAMES, AS IN THE ORIGINAL GAMES"; return false; }
+    if (GenNumber(pk.generation()) > (to.cfruKind == 5 ? 5 : 4)) { error = "POKEMON ONLY MOVE TO NEWER GAMES, AS IN THE ORIGINAL GAMES"; return false; }
     auto a = to.sav->transfer(pk);
     if (!a) { error = "IT CANNOT GO TO " + Upper(to.cfruGame); return false; }
     const auto why = to.sav->invalidTransferReason(*a);
@@ -1532,7 +1605,7 @@ bool ExpRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, 
 }
 bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
 {
-    if (to.cfruKind == 3) return G4RecordOf(pk, to, r, error, losses);
+    if (to.cfruKind == 3 || to.cfruKind == 5) return G4RecordOf(pk, to, r, error, losses);
     if (to.cfruKind == 4) return ExpRecordOf(pk, to, r, error, losses);
     const HackNames& h = *(const HackNames*)to.cfruTables;
     const std::string game = Upper(to.cfruGame);
@@ -1589,7 +1662,16 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
-    if (d.cfruKind == 5) return; // (Boundless Black 2: read only)
+    if (d.cfruKind == 5)
+    {
+        x = Save::Impl::HackSlot();
+        std::vector<u8> r = raw;
+        r.resize(136, 0);
+        G4HackMon(r.data(), *(const HackNames*)d.cfruTables, box, slot, x, 5);
+        x.raw = r;
+        d.changed = true;
+        return;
+    }
     if (d.cfruKind == 4)
     {
         x = Save::Impl::HackSlot();
@@ -1621,6 +1703,46 @@ void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 // else of the save is touched: the bytes past each section's own checksum window stay as they were.
 void CfruWrite(Save::Impl& d)
 {
+    if (d.cfruKind == 5)
+    {
+        // (Both copies the same: each changed box block, its footer CRC and table entry, the table's CRC; then the live
+        // slot's binding and its own hash. Counters kept: the game reads it as the save it wrote last.)
+        bool any = false;
+        for (int b = 0; b < (int)d.cfruBoxes.size() && b < 40; b++)
+        {
+            const int k = b < 24 ? 1 + b : 73 + b - 24;
+            const size_t off = (size_t)BB2_BLOCKS[k][0], len = (size_t)BB2_BLOCKS[k][1];
+            for (int s = 0; s < 30; s++)
+            {
+                const std::vector<u8>& raw = d.cfruBoxes[b][s].raw;
+                if (raw.size() == 136) std::copy(raw.begin(), raw.end(), d.cfruImage.begin() + (long)(off + (size_t)s * 136));
+            }
+            if (std::equal(d.cfruImage.begin() + (long)off, d.cfruImage.begin() + (long)(off + len), d.cfruOrig.begin() + (long)off)) continue;
+            any = true;
+            const u16 crc = Ccitt16(&d.cfruImage[off], len);
+            for (size_t c : { (size_t)0, BB2_MIRROR })
+            {
+                std::copy(d.cfruImage.begin() + (long)off, d.cfruImage.begin() + (long)(off + len), d.cfruImage.begin() + (long)(c + off));
+                d.cfruImage[c + off + len + 2] = (u8)crc;
+                d.cfruImage[c + off + len + 3] = (u8)(crc >> 8);
+                d.cfruImage[c + BB2_TABLE + 2 * (size_t)k] = (u8)crc;
+                d.cfruImage[c + BB2_TABLE + 2 * (size_t)k + 1] = (u8)(crc >> 8);
+            }
+        }
+        if (!any || d.cfruOff[0] < 0) return;
+        for (size_t c : { (size_t)0, BB2_MIRROR })
+        {
+            const u16 t = Ccitt16(&d.cfruImage[c + BB2_TABLE], BB2_COUNTER - BB2_TABLE);
+            d.cfruImage[c + 0x362C2] = (u8)t;
+            d.cfruImage[c + 0x362C3] = (u8)(t >> 8);
+        }
+        const size_t live = (size_t)d.cfruOff[0];
+        const auto bind = B2Binding(d.cfruImage, 0);
+        std::copy(bind.begin(), bind.end(), d.cfruImage.begin() + (long)(live + 0x34));
+        const auto self = B2SelfHash(d.cfruImage, live);
+        std::copy(self.begin(), self.end(), d.cfruImage.begin() + (long)(live + 0x54));
+        return;
+    }
     if (d.cfruKind == 4)
     {
         for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
@@ -1796,7 +1918,7 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
         if ((romHack || !rom.empty()) && B2HackLoad(*s->d, s->d->original, rom))
         {
             s->d->path = path;
-            s->d->readOnly = true;
+            s->d->readOnly = !s->d->cfruWritable;
             return s;
         }
         if ((romHack || !rom.empty()) && G4HackLoad(*s->d, s->d->original, rom))
@@ -2173,7 +2295,7 @@ void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 }
 void Take(Save& s, int box, int slot)
 {
-    if (s.d->cfru && s.d->cfruKind == 3)
+    if (s.d->cfru && (s.d->cfruKind == 3 || s.d->cfruKind == 5))
     {
         // (An empty place as HeartGold keeps it: an empty Pokemon, encrypted.)
         auto e = BoxForm(*s.d->sav->emptyPkm());

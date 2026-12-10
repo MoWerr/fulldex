@@ -622,6 +622,7 @@ inline bool HubWritableHack(const Game& g)
     std::string n;
     for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
     if (n.find("following") != std::string::npos) return false; // (its follower is kept in the save: not checked)
+    if (g.code == "IMWE") return true; // (Boundless Black 2: written by the Hub's own reader, sealed as the game seals it)
     for (const char* k : { "renegade platinum", "renegade-platinum", "sacred gold", "sacred-gold", "storm silver", "storm-silver",
                            "blaze black", "blaze-black", "volt white", "volt-white",
                            // (HeartGold's layout in bigger blocks, read and written by the Hub's own reader.)
