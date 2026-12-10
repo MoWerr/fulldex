@@ -1106,6 +1106,24 @@ bool GiveGiftFile(const std::string& savePath, const std::string& file, std::str
     return Commit(*save, error);
 }
 
+bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error)
+{
+    if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box == PARTY || toBox == PARTY) { error = "THE PARTY IS ARRANGED IN THE GAME"; return false; }
+    if (box < 0 || toBox < 0 || box >= save.Boxes() || toBox >= save.Boxes() || slot < 0 || slot >= 30 || toSlot < 0 || toSlot >= 30) { error = "THERE IS NO ROOM THERE"; return false; }
+    auto a = save.d->At(box, slot);
+    if (!a) { error = "THERE IS NO POKEMON THERE"; return false; }
+    auto b = save.d->At(toBox, toSlot);
+    auto place = [&](const pksm::PKX* pk, int bx, int sl) {
+        if (!pk) { Take(save, bx, sl); return; }
+        if (save.d->bank) Put(save, *pk, bx, sl);
+        else { save.d->sav->pkm(*pk, (u8)bx, (u8)sl, false); save.d->changed = true; }
+    };
+    place(a.get(), toBox, toSlot);
+    place(b.get(), box, slot);
+    return true;
+}
+
 bool Nickname(Save& save, int box, int slot, const std::string& name, std::string& error)
 {
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }

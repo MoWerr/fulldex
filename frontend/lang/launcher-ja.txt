@@ -1102,3 +1102,21 @@ Money set to the most. Your save before it is in the backups.	おこづかいを
 Every item is at 99 already.	道具はすべて99です。
 Not changed: {}	変更していません: {}
 The Hub cannot read this save's trainer card.	Hubはこのセーブのトレーナーカードを読めません。
+Pick Up	つかむ
+Put Here	ここにおく
+Put Back	もとにもどす
+Holding {}: choose where it goes.	{}をつかんでいます。おく場所を選んでください。
+{} moved.	{}を移しました。
+{} moved. The saves were backed up first.	{}を移しました。先にセーブをバックアップしました。
+Enter: put it here	Enter: ここにおく
+Esc: put it back	Esc: もとにもどす
+Enter: pick up	Enter: つかむ
+Right: more	右: そのほか
+Right Box	右のボックス
+Left Box	左のボックス
+An Empty Place	あいている場所
+Enter puts {} here.	Enterで{}をここにおきます。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Enterでポケモンをつかみ、ここにおけます。このゲームでも、もう一方でも。
+THE PARTY IS ARRANGED IN THE GAME	てもちは ゲームの中で ならべかえてください
+Looks Right	問題なし
+Check It	要確認

@@ -175,6 +175,8 @@ std::string Showdown(const Save& save, int box, int slot);
 // only. Nature and ability only from Generation 5, where they are not tied to the Pokemon's personality value.
 enum class Edit { MaxIvs, ClearEvs, Level100, MaxFriendship, NextNature, OtherAbility };
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error);
+// Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
+bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).
 bool Nickname(Save& save, int box, int slot, const std::string& name, std::string& error);
 

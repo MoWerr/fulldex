@@ -3620,6 +3620,14 @@ struct MoverState
     bool swapping = false;
     int swapBox = 0, swapSlot = 0;
     std::string swapName;
+    // (BOXES, as PKForge shows them: the left box (from) and the right one (to), six across; a Pokemon picked up and
+    // put down. rbox: the right one's box. Where they were drawn, for taps.)
+    bool grid = true;
+    int rbox = 0;
+    bool held = false, heldEgg = false;
+    int heldSide = 0, heldBox = 0, heldSlot = 0, heldSpecies = 0;
+    std::string heldName;
+    int gX[2] = { 0, 0 }, gY = 0, gW = 0, gCell = 0, hY[2] = { 0, 0 }, hH = 0;
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
     int nickBox = 0, nickSlot = 0; // (the Pokemon a nickname is for)
@@ -3677,6 +3685,11 @@ inline void MoverOpenSaves(bool again = false)
     if (again || !m.b || m.bPath != gs[m.to].path) { m.bPath = gs[m.to].path; m.bErr.clear(); m.b = PokemonHub::Save::Open(m.bPath, m.bErr, gs[m.to].hack); }
     if (m.a && m.box != PokemonHub::PARTY) m.box = std::max(0, std::min(m.box, m.a->Boxes() - 1));
     if (m.b && m.put >= 0) m.put = std::min(m.put, m.b->Boxes() - 1);
+    if (m.grid && m.b)
+    {
+        if (m.rbox != PokemonHub::PARTY || m.b->IsBank()) m.rbox = std::max(0, std::min(m.rbox, m.b->Boxes() - 1));
+        if (!m.swapping) m.put = m.rbox == PokemonHub::PARTY ? PokemonHub::TO_PARTY : m.rbox;
+    }
 }
 #endif
 #ifdef SSR_POKEMON_HUB
@@ -3855,6 +3868,10 @@ inline std::string Shown(const std::string& s, const std::string& otherwise) { r
 // (Mover rows: 0 the game they come from, 1 its box (or party), 2 the game they go to, 3 where they
 // go in it (or, swapping, which of its boxes to choose from), then the Pokémon.)
 const int MOVER_FIRST = 4;
+inline int MoverSideN(int box) { return box == -1 ? 6 : 30; } // (the party: six places; a box: thirty)
+inline int MoverLeftN() { return MoverSideN(Mover().box); }
+inline bool MoverRight(int row) { return Mover().grid && !Mover().swapping && row - MOVER_FIRST >= MoverLeftN(); }
+inline bool MoverGridRow(int row) { return Mover().open && Mover().grid && !Mover().swapping && row >= MOVER_FIRST; }
 #ifdef SSR_POKEMON_HUB
 inline std::vector<PokemonHub::Mon> MonsIn(const PokemonHub::Save* s, int box)
 {
@@ -3872,12 +3889,27 @@ inline int MoverTargetBox()
     return p == PokemonHub::TO_PARTY ? PokemonHub::PARTY : std::max(0, p);
 }
 // The Pokémon listed: those in the chosen box, or (swapping) those in the other game's.
+// (A box's every place, in order: an empty one has species 0.)
+inline std::vector<PokemonHub::Mon> MoverSlots(const PokemonHub::Save* s, int box)
+{
+    std::vector<PokemonHub::Mon> out(MoverSideN(box));
+    for (int k = 0; k < (int)out.size(); k++) { out[k].box = box; out[k].slot = k; }
+    for (const PokemonHub::Mon& mo : MonsIn(s, box)) if (mo.slot >= 0 && mo.slot < (int)out.size()) out[mo.slot] = mo;
+    return out;
+}
 inline std::vector<PokemonHub::Mon> MoverList()
 {
     MoverOpenSaves();
     MoverState& m = Mover();
+    if (m.grid && !m.swapping)
+    {
+        std::vector<PokemonHub::Mon> left = MoverSlots(m.a.get(), m.box), right = MoverSlots(m.b.get(), m.rbox);
+        left.insert(left.end(), right.begin(), right.end());
+        return left;
+    }
     return m.swapping ? MonsIn(m.b.get(), MoverTargetBox()) : MonsIn(m.a.get(), m.box);
 }
+
 inline std::string BoxLabel(const PokemonHub::Save* s, int box)
 {
     if (box == PokemonHub::PARTY) return "Party";
@@ -3928,10 +3960,36 @@ inline std::vector<std::string> MoverActions(int row)
         if (canSort) return { "Next Box", "Previous Box", "Party", "Sort This Box" };
         return { "Next Box", "Previous Box", "Party" };
     }
+    if (row == 3 && m.grid && !m.swapping)
+        return m.b && m.b->IsBank() ? std::vector<std::string>{ "Next Box", "Previous Box" } : std::vector<std::string>{ "Next Box", "Previous Box", "Party" };
     if (row == 3) return m.swapping ? std::vector<std::string>{ "Next Box", "Previous Box", "Party" }
                                     : std::vector<std::string>{ "First Free Place", "Party", "Next Box", "Previous Box" };
     const std::vector<PokemonHub::Mon> mons = MoverList();
     const int i = row - MOVER_FIRST;
+    if (m.grid && !m.swapping && i >= 0 && i < (int)mons.size())
+    {
+        const PokemonHub::Mon& mo = mons[i];
+        if (m.held) return { "Put Here", "Put Back" };
+        if (mo.species == 0) return {};
+        if (MoverRight(row)) return { "Pick Up", "Copy As Showdown Text" };
+        if (m.editMenu)
+        {
+            if (!HubEditing()) return { "Turn On Editing", "Done" };
+            return { "Nickname", "Max IVs", "Clear EVs", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+        }
+        std::vector<std::string> g = { "Pick Up" };
+        const std::string toN = gs.empty() ? std::string() : gs[std::min(m.to, (int)gs.size() - 1)].name;
+        if (m.a && m.b && m.from != m.to)
+        {
+            const PokemonHub::Check ck = PokemonHub::CanMoveTo(*m.a, mo.box, mo.slot, *m.b, m.put, -1);
+            if (ck.verdict == PokemonHub::Verdict::Ok) { g.push_back("Move To " + toN); if (ck.evolvesTo) g.push_back("Move And Evolve"); }
+        }
+        g.push_back(MoverPicked(mo.box, mo.slot) ? "Unselect" : "Select");
+        if (!m.picked.empty()) { g.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toN); g.push_back("Clear Selection"); }
+        g.push_back("Edit");
+        g.push_back("Copy As Showdown Text");
+        return g;
+    }
     if (m.summary && m.editMenu && !m.swapping && i >= 0 && i < (int)mons.size())
     {
         if (!HubEditing()) return { "Turn On Editing", "Done" };
@@ -3973,14 +4031,110 @@ inline std::vector<std::string> MoverActions(int row)
 #endif
     return r;
 }
+// (BOXES: Enter on a place picks its Pokemon up, or puts the one held down there: moved between the two games,
+// swapped with what is there, or moved within one game. Both saves are backed up first.)
+inline bool MoverGridEnter(int row)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    if (!m.grid || m.swapping || row < MOVER_FIRST) return false;
+    MoverOpenSaves();
+    const std::vector<PokemonHub::Mon> mons = MoverList();
+    const int i = row - MOVER_FIRST, ln = MoverLeftN();
+    if (i < 0 || i >= (int)mons.size()) return true;
+    const int side = i >= ln ? 1 : 0, box = side ? m.rbox : m.box, slot = side ? i - ln : i;
+    PokemonHub::Save* s = side ? m.b.get() : m.a.get();
+    const PokemonHub::Mon& mo = mons[i];
+    if (!m.held)
+    {
+        if (!s || mo.species == 0) return true;
+        const std::string n = Shown(mo.nickname, MonName(mo.speciesName));
+        m.held = true; m.heldSide = side; m.heldBox = box; m.heldSlot = slot; m.heldSpecies = mo.species; m.heldEgg = mo.egg;
+        m.heldName = MonName(n) == MonName(mo.speciesName) ? MonName(mo.speciesName) : n;
+        m.msg = "Holding " + m.heldName + ": choose where it goes.";
+        Focus().pact = -1;
+        Hub().version++;
+        return true;
+    }
+    if (side == m.heldSide && box == m.heldBox && slot == m.heldSlot) { m.held = false; m.msg.clear(); Focus().pact = -1; Hub().version++; return true; }
+    PokemonHub::Save* src = m.heldSide ? m.b.get() : m.a.get();
+    if (!src || !s) { m.held = false; return true; }
+    std::string err;
+    std::vector<std::string> backups;
+    bool ok;
+    if (src == s) ok = PokemonHub::MoveInside(*s, m.heldBox, m.heldSlot, box, slot, err) && PokemonHub::Commit(*s, err, &backups);
+    else if (mo.species == 0)
+        ok = PokemonHub::Move(*src, m.heldBox, m.heldSlot, *s, false, err, box == PokemonHub::PARTY ? PokemonHub::TO_PARTY : box, box == PokemonHub::PARTY ? -1 : slot) &&
+             PokemonHub::Commit(*src, *s, err, &backups);
+    else ok = PokemonHub::Swap(*src, m.heldBox, m.heldSlot, *s, box, slot, false, err) && PokemonHub::Commit(*src, *s, err, &backups);
+    m.msg = ok ? (src == s ? m.heldName + " moved." : m.heldName + " moved. The saves were backed up first.") : "Could not move it. " + SettingSentence(err);
+    m.held = false;
+    Focus().pact = -1;
+    MoverOpenSaves(true);
+    Hub().version++;
+    return true;
+#else
+    (void)row;
+    return false;
+#endif
+}
+// (BOXES: the arrows. Above each box its game and its box; right of the right box, the actions.)
+inline bool MoverMove(int dir)
+{
+    GlassFocus& F = Focus();
+    MoverState& m = Mover();
+    if (!m.grid || m.swapping) return false;
+    const int ln = MoverLeftN(), rn = MoverRows() - MOVER_FIRST - ln, r = F.prow;
+    auto go = [&](int to) { F.prow = to; Hub().version++; return true; };
+    if (r < MOVER_FIRST)
+    {
+        if (dir == 3) return (r == 1 || r == 3) ? go(r - 1) : true;
+        if (dir == 4) return (r == 0 || r == 2) ? go(r + 1) : go(r == 1 ? MOVER_FIRST : MOVER_FIRST + ln);
+        if (dir == 2 && r <= 1) return go(r + 2);
+        if (dir == 1 && r >= 2) return go(r - 2);
+        return false;
+    }
+    const int i = r - MOVER_FIRST, side = i >= ln, c = side ? i - ln : i, n = side ? rn : ln, cols = 6;
+    if (dir == 3) return c >= cols ? go(r - cols) : go(side ? 3 : 1);
+    if (dir == 4) return c + cols < n ? go(r + cols) : true;
+    if (dir == 1)
+    {
+        if (c % cols) return go(r - 1);
+        if (side) return go(MOVER_FIRST + std::min(ln - 1, (c / cols) * cols + cols - 1));
+        return false;
+    }
+    if (dir == 2)
+    {
+        if (c % cols < cols - 1 && c + 1 < n) return go(r + 1);
+        if (!side) return go(MOVER_FIRST + ln + std::min(rn - 1, (c / cols) * cols));
+        return false;
+    }
+    return false;
+}
+// (BOXES: the row under a point: the bars above the boxes, then their places.)
+inline int MoverRowAt(int x, int y)
+{
+    const MoverState& m = Mover();
+    if (m.gCell <= 0) return -1;
+    const int ln = MoverLeftN(), rn = MoverRows() - MOVER_FIRST - ln;
+    for (int side = 0; side < 2; side++)
+    {
+        if (x < m.gX[side] || x >= m.gX[side] + m.gW) continue;
+        for (int b = 0; b < 2; b++) if (y >= m.hY[b] && y < m.hY[b] + m.hH) return side * 2 + b;
+        if (y < m.gY) continue;
+        const int col = (x - m.gX[side]) / m.gCell, row = (y - m.gY) / m.gCell, k = row * 6 + col;
+        if (col < 6 && k < (side ? rn : ln)) return MOVER_FIRST + (side ? ln : 0) + k;
+    }
+    return -1;
+}
 inline std::string MoverDo(int row, int act)
 {
     MoverState& m = Mover();
     const std::vector<std::string> acts = MoverActions(row);
     if (act < 0 || act >= (int)acts.size()) return "";
     Hub().version++;
-    if (row == 0) { m.from = act; m.box = 0; m.swapping = false; m.msg.clear(); m.picked.clear(); return ""; }
-    if (row == 2) { m.to = act; m.put = -1; m.swapping = false; m.msg.clear(); return ""; }
+    if (row == 0) { m.from = act; m.box = 0; m.held = false; m.swapping = false; m.msg.clear(); m.picked.clear(); return ""; }
+    if (row == 2) { m.to = act; m.put = -1; m.rbox = 0; m.held = false; m.swapping = false; m.msg.clear(); return ""; }
 #ifdef SSR_POKEMON_HUB
     MoverOpenSaves();
     const std::string a = acts[act];
@@ -4005,6 +4159,14 @@ inline std::string MoverDo(int row, int act)
         }
         if (m.a) m.box = StepBox(m.box, m.a->Boxes(), a == "Next Box" ? 0 : a == "Previous Box" ? 1 : 2);
         m.picked.clear();
+        m.held = m.held && m.heldSide == 1;
+        return "";
+    }
+    if (row == 3 && m.grid && !m.swapping)
+    {
+        if (m.b) m.rbox = StepBox(m.rbox, m.b->Boxes(), a == "Next Box" ? 0 : a == "Previous Box" ? 1 : 2);
+        m.held = m.held && m.heldSide == 0;
+        MoverOpenSaves();
         return "";
     }
     if (row == 3)
@@ -4018,6 +4180,8 @@ inline std::string MoverDo(int row, int act)
     const int i = row - MOVER_FIRST;
     if (a == "Cancel Swap") { m.swapping = false; m.put = -1; m.msg.clear(); Focus().pact = -1; return ""; }
     if (a == "Summary") { m.summary = true; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Pick Up" || a == "Put Here") { MoverGridEnter(row); return ""; }
+    if (a == "Put Back") { m.held = false; m.msg.clear(); Focus().pact = -1; return ""; }
     if (a == "Select" || a == "Unselect")
     {
         if (i < 0 || i >= (int)mons.size()) return "";
@@ -4088,7 +4252,7 @@ inline std::string MoverDo(int row, int act)
     }
     if (a == "Copy As Showdown Text")
     {
-        const PokemonHub::Save* src = m.a.get();
+        const PokemonHub::Save* src = MoverRight(row) ? m.b.get() : m.a.get();
         if (i < 0 || i >= (int)mons.size() || !src) return "";
         const std::string text = PokemonHub::Showdown(*src, mons[i].box, mons[i].slot);
         if (text.empty()) { m.msg = "An egg has no Showdown text."; return ""; }
@@ -4445,6 +4609,7 @@ inline void DexOpen();
 #endif
 inline bool HubEnter(int row)
 {
+    if (MoverGridRow(row)) return MoverGridEnter(row); // (BOXES: pick up, put down)
 #ifdef SSR_POKEMON_HUB
     if (HubMode() == 4 && !Mover().open) return DexEnter(row);
 #endif
@@ -5960,6 +6125,7 @@ inline bool PageMove(int dir)
     {
         // (The list, and right of it the chosen row's actions: a ROM's, or the Hub's.)
         if (F.page == SIDE_HUB && HubMode() == 3 && !Mover().open && SavesMove(dir)) return true; // (Manage Saves: its slots, a grid)
+        if (F.page == SIDE_HUB && Mover().open && F.pact < 0 && F.side < 0 && MoverMove(dir)) return true; // (Move Pokemon: its boxes)
         const int n = F.page == SIDE_HUB ? HubRows() : (int)RomList().size();
         const int na = F.page == SIDE_HUB ? (int)HubActions(F.prow).size() : RomActions();
         if (F.pact >= 0)
@@ -6013,6 +6179,8 @@ inline bool PageBack()
     if (F.page == SIDE_LAUNCHER && F.side < 0 && LauncherMode() == 3) { LauncherMode() = 2; F.prow = 2; F.rScroll = 0; Themes().msg.clear(); Hub().version++; return true; } // (the Library: back to My Themes)
     if (F.page == SIDE_LAUNCHER && F.side < 0 && LauncherMode() != 0) { F.prow = LauncherMode() == 1 ? 1 : 2; LauncherMode() = 0; F.rScroll = 0; Themes().msg.clear(); Hub().version++; return true; } // (back to its menu)
     if (F.page == SIDE_HUB && F.side < 0 && HubMode() == 3 && !Mover().open) return SavesBack(); // (Manage Saves: off a slot, then the games)
+    if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().held) { Mover().held = false; Mover().msg.clear(); Hub().version++; return true; }
+    if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().editMenu) { Mover().editMenu = false; Mover().msg.clear(); Hub().version++; return true; }
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().swapping) { Mover().swapping = false; Mover().put = -1; Mover().msg.clear(); Hub().version++; return true; }
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open) { MoverShow(false); HubMode() = 0; F.prow = 1; F.rScroll = 0; return true; }
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && HubMode() == 2) { HubLink::Leave(); HubMode() = 0; F.prow = 2; F.rScroll = 0; Hub().version++; return true; }
@@ -6064,6 +6232,7 @@ inline int PageRowAt(int x, int y)
 inline int RomRowAt(int x, int y)
 {
     const GlassFocus& f = Focus();
+    if (f.page == SIDE_HUB && Mover().open && Mover().grid && !Mover().swapping) return MoverRowAt(x, y); // (Move Pokemon: its boxes)
     if ((f.page != SIDE_ROMS && f.page != SIDE_HUB) || f.pW <= 0 || f.pRow <= 0 || x < f.pX || x >= f.pX + f.pW || y < f.pY) return -1;
     const int k = (y - f.pY) / f.pRow;
     const int i = f.rScroll + k;
@@ -7582,7 +7751,79 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         if (!F.freeScroll) { if (F.prow < F.rScroll) F.rScroll = F.prow; if (F.prow >= F.rScroll + vis) F.rScroll = F.prow - vis + 1; } // (a finger scrolling: the list stays where it was put)
         F.rScroll = std::max(0, std::min(F.rScroll, std::max(0, n - vis)));
         F.pX = L + pad; F.pY = top + pad; F.pW = lw2 - 2 * pad; F.pRow = rowH + rg; F.rVis = vis;
-        for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)
+        if (m.grid && !m.swapping)
+        {
+#ifdef SSR_POKEMON_HUB
+            // BOXES: above each its game and its box (arrows: the others), then its 30 places, six across.
+            const int ln = MoverLeftN(), rn = n - MOVER_FIRST - ln;
+            const int colW = (lw2 - 3 * pad) / 2, hH = (int)(36 * u), hg = (int)(6 * u);
+            const int gy0 = top + pad + 2 * (hH + hg) + (int)(6 * u);
+            const int cellS = std::max(8, std::min(colW / 6, (top + lhP - pad - (int)(48 * u) - gy0) / 5));
+            m.gW = cellS * 6; m.gCell = cellS; m.gY = gy0; m.hH = hH; m.hY[0] = top + pad; m.hY[1] = top + pad + hH + hg;
+            F.pX = 0; F.pW = 0; F.pRow = 0; F.rVis = n; F.rScroll = 0;
+            for (int side = 0; side < 2; side++)
+            {
+                const int gx = L + pad + side * (colW + pad) + (colW - cellS * 6) / 2;
+                m.gX[side] = gx;
+                const PokemonHub::Save* sv = side ? m.b.get() : m.a.get();
+                const int boxN = side ? m.rbox : m.box;
+                for (int b = 0; b < 2; b++)
+                {
+                    const int row = side * 2 + b, by = m.hY[b], bw = cellS * 6;
+                    if (F.prow == row)
+                    {
+                        if (F.side < 0 && F.pact < 0) Glass::Glow(c, gx, by, bw, hH, 10 * u, u);
+                        Glass::Round(c, gx, by, bw, hH, 10 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
+                    }
+                    else Glass::Round(c, gx, by, bw, hH, 10 * u, b == 0 ? 0x2EFFFFFFu : 0x1CFFFFFFu, 0x30FFFFFFu, 1.0f * u);
+                    std::string label = b == 0 ? (side ? toName : fromName) : (sv ? BoxLabel(sv, boxN) : std::string("-"));
+                    label = label.substr(0, label.find("  \xC2\xB7  "));
+                    const float px = (b == 0 ? 15 : 14) * u;
+                    label = fit(label, px, true, bw - (int)(64 * u));
+                    const int tw = GW(label, px, true);
+                    Glass::DrawIcon(c, Glass::I_CHEVRON_L, gx + 16 * u, by + hH * 0.5f, 6 * u, hint);
+                    Glass::DrawIcon(c, Glass::I_CHEVRON_R, gx + bw - 16 * u, by + hH * 0.5f, 6 * u, hint);
+                    GT(c, gx + (bw - tw) / 2, by + hH / 2, label, px, b == 0 ? text : (side ? swapCol : okCol), true);
+                }
+                const int cnt = side ? rn : ln;
+                for (int k = 0; k < cnt; k++)
+                {
+                    const int row = MOVER_FIRST + (side ? ln : 0) + k;
+                    const PokemonHub::Mon& mo = mons[row - MOVER_FIRST];
+                    const int cx = gx + (k % 6) * cellS, cy = gy0 + (k / 6) * cellS, p2 = std::max(1, (int)(2 * u)), cs = cellS - 2 * p2;
+                    const bool cur = F.prow == row, isHeld = m.held && m.heldSide == side && m.heldBox == boxN && m.heldSlot == k;
+                    const bool pick = !side && mo.species && MoverPicked(mo.box, mo.slot);
+                    Glass::Round(c, cx + p2, cy + p2, cs, cs, 8 * u, pick ? 0x488CC8FFu : ((k / 6 + k % 6) % 2 ? 0x12FFFFFFu : 0x1EFFFFFFu));
+                    if (cur)
+                    {
+                        if (F.side < 0 && F.pact < 0) Glass::Glow(c, cx + p2, cy + p2, cs, cs, 8 * u, u);
+                        Glass::Round(c, cx + p2, cy + p2, cs, cs, 8 * u, 0x22FFFFFFu, Glass::ChosenEdge(), 2.0f * u);
+                    }
+                    std::vector<uint32_t> ic;
+                    const int is = (int)(cellS * 0.92f);
+                    if (mo.species && !isHeld && MonIcon(mo.species, mo.egg, ic)) DrawMonIcon(c, ic, cx + (cellS - is) / 2, cy + (cellS - is) / 2 - (int)(2 * u), is);
+                    if (mo.species && mo.shiny && !isHeld) Glass::DrawIcon(c, Glass::I_SPARKLE, cx + cellS - 11 * u, cy + 11 * u, 5 * u, 0xFFF2C46Bu);
+                    if (pick) Glass::Round(c, cx + (int)(6 * u), cy + (int)(6 * u), (int)(9 * u), (int)(9 * u), 4.5f * u, swapCol);
+                }
+                // (under the box: how full it is)
+                const int full = (int)MonsIn(sv, boxN).size();
+                GT(c, gx, gy0 + ((cnt + 5) / 6) * cellS + (int)(12 * u), std::to_string(full) + " / " + std::to_string(cnt), 12 * u, hint, true);
+            }
+            // (the one held, lifted over the place chosen)
+            if (m.held && F.prow >= MOVER_FIRST)
+            {
+                const int i2 = F.prow - MOVER_FIRST, side = i2 >= ln ? 1 : 0, k = side ? i2 - ln : i2;
+                const int cx = m.gX[side] + (k % 6) * cellS, cy = gy0 + (k / 6) * cellS;
+                std::vector<uint32_t> ic;
+                if (MonIcon(m.heldSpecies, m.heldEgg, ic)) DrawMonIcon(c, ic, cx + cellS / 4, cy - cellS / 2, cellS);
+            }
+            const std::string tip = m.held ? "Enter: put it here   \xC2\xB7   Esc: put it back" : "Enter: pick up   \xC2\xB7   Right: more";
+            GT(c, L + lw2 - pad - GW(tip, 12 * u, false), gy0 + 5 * cellS + (int)(12 * u), tip, 12 * u, hint, false);
+            // (what was last done: under the boxes, where there is always room)
+            if (!m.msg.empty()) GT(c, L + pad, gy0 + 5 * cellS + (int)(36 * u), fit(LauncherText::Tr(m.msg), 13 * u, true, lw2 - 2 * pad), 13 * u, swapCol, true);
+#endif
+        }
+        else for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)
         {
             const int rx = L + pad, ry = top + pad + (i - F.rScroll) * (rowH + rg), rww = lw2 - 2 * pad, mid = ry + rowH / 2;
             if (i == F.prow)
@@ -7647,7 +7888,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 GT(c, sx, mid, spn, 14 * u, hint, true);
             }
         }
-        if (n > vis)
+        if (n > vis && !(m.grid && !m.swapping))
         {
             const int tx = L + lw2 - (int)(7 * u), ty = top + (int)(16 * u), th = lhP - (int)(32 * u);
             Glass::Round(c, tx, ty, (int)(3 * u), th, 1.5f * u, 0x26FFFFFFu);
@@ -7699,15 +7940,17 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 para(F.prow == 0 ? "Choose the game to take Pok\xC3\xA9mon from." : "Choose the game to send them to. They can go to a newer game, never an older one, as in the real games.", hint, 13 * u);
             }
         }
-        else if (F.prow == 1)
+        else if (F.prow == 1 || (F.prow == 3 && m.grid && !m.swapping))
         {
+            const PokemonHub::Save* bs = F.prow == 3 ? m.b.get() : m.a.get();
+            const int bb = F.prow == 3 ? m.rbox : m.box;
             GT(c, ix, y + 14 * u, "Box", 13 * u, hint, true);
-            GT(c, ix, y + 40 * u, fit(BoxLabel(m.a.get(), m.box), 22 * u, true, iw), 22 * u, text, true);
+            GT(c, ix, y + 40 * u, fit(BoxLabel(bs, bb), 22 * u, true, iw), 22 * u, text, true);
             y += (int)(64 * u);
-            if (m.a) cell(ix, y, iw / 2, "Box", m.box == PokemonHub::PARTY ? std::string("Party") : std::to_string(m.box + 1) + " of " + std::to_string(m.a->Boxes()));
-            cell(ix + iw / 2, y, iw / 2, "Pok\xC3\xA9mon", std::to_string(MonsIn(m.a.get(), m.box).size()));
+            if (bs) cell(ix, y, iw / 2, "Box", bb == PokemonHub::PARTY ? std::string("Party") : std::to_string(bb + 1) + " of " + std::to_string(bs->Boxes()));
+            cell(ix + iw / 2, y, iw / 2, "Pok\xC3\xA9mon", std::to_string(MonsIn(bs, bb).size()));
             y += (int)(56 * u);
-            para(m.a && m.a->IsBank() ? "Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end." : "Next Box and Previous Box go through its boxes; Party shows the Pok\xC3\xA9mon with you.", hint, 13 * u);
+            para(bs && bs->IsBank() ? "Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end." : "Next Box and Previous Box go through its boxes; Party shows the Pok\xC3\xA9mon with you.", hint, 13 * u);
         }
         else if (F.prow == 3)
         {
@@ -7720,15 +7963,60 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         else if (F.prow - MOVER_FIRST < (int)mons.size())
         {
             const PokemonHub::Mon& mon = mons[F.prow - MOVER_FIRST];
-            if (m.summary && !m.swapping && m.a)
+            const PokemonHub::Save* monSave = MoverRight(F.prow) ? m.b.get() : m.a.get();
+            if (m.grid && !m.swapping && !mon.species)
             {
-                const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, mon.box, mon.slot, HubLangCode());
+                GT(c, ix, y + 14 * u, MoverRight(F.prow) ? "Right Box" : "Left Box", 13 * u, hint, true);
+                GT(c, ix, y + 40 * u, "An Empty Place", 22 * u, text, true);
+                y += (int)(64 * u);
+                para(m.held ? "Enter puts " + m.heldName + " here." : "Pick a Pok\xC3\xA9mon up with Enter and put it down here, in this game or the other.", hint, 14 * u);
+            }
+            else if ((m.summary || m.grid) && !m.swapping && monSave)
+            {
+                const PokemonHub::MonDetails d = PokemonHub::Details(*monSave, mon.box, mon.slot, HubLangCode());
                 std::vector<uint32_t> big;
+                if (m.grid)
+                {
+                    // (As PKForge's inspector, in FullDex's glass: the Pokemon large in a glass circle, its name, its
+                    // types as coloured chips, and whether anything looks wrong.)
+                    const int bs = (int)(92 * u), by = y - (int)(8 * u);
+                    Glass::Round(c, ix, by, bs, bs, bs * 0.5f, 0x400A111Cu);
+                    Glass::Rim(c, ix, by, bs, bs, bs * 0.5f, std::max(1.0f, 1.3f * u), 0x80, 0x18);
+                    if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + (int)(6 * u), by + (int)(4 * u), bs - (int)(12 * u));
+                    const int tx = ix + bs + (int)(14 * u), tw = iw - bs - (int)(14 * u);
+                    GT(c, tx, y + 10 * u, fit(Shown(d.nickname, d.species), 20 * u, true, tw), 20 * u, text, true);
+                    GT(c, tx, y + 32 * u, fit(d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 13 * u, true, tw), 13 * u, d.shiny ? 0xFFF2C46Bu : hint, true);
+                    const PokemonHub::DexSpecies sp = PokemonHub::DexSpeciesInfo(mon.species);
+                    int chx = tx;
+                    const int chy = y + (int)(46 * u), chh = (int)(22 * u);
+                    for (int k = 0; k < 2 && !mon.egg; k++)
+                    {
+                        const int t = k ? sp.type2 : sp.type1;
+                        if (t < 0 || (k && t == sp.type1)) continue;
+                        std::string tn = LauncherText::Tr(std::string("type:") + DexTypeName(t));
+                        if (!tn.compare(0, 5, "type:")) tn = DexTypeName(t);
+                        const int cw = GW(tn, 12 * u, true) + (int)(20 * u);
+                        Glass::Round(c, chx, chy, cw, chh, 11 * u, DexTypeColour(t));
+                        GT(c, chx + (int)(10 * u), chy + chh / 2, tn, 12 * u, 0xFFFFFFFFu, true);
+                        chx += cw + (int)(6 * u);
+                    }
+                    {
+                        const std::string ck = d.problems.empty() ? "Looks Right" : "Check It";
+                        const int cw = GW(ck, 12 * u, true) + (int)(20 * u);
+                        Glass::Round(c, chx, chy, cw, chh, 11 * u, 0x24FFFFFFu, d.problems.empty() ? okCol : noCol, 1.2f * u);
+                        GT(c, chx + (int)(10 * u), chy + chh / 2, ck, 12 * u, d.problems.empty() ? okCol : noCol, true);
+                    }
+                    GT(c, tx, y + 82 * u, fit(Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 12 * u, true, tw), 12 * u, hint, true);
+                    y += (int)(98 * u);
+                }
+                else
+                {
                 const int bs = (int)(72 * u);
                 if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + iw - bs, y - (int)(14 * u), bs);
                 GT(c, ix, y + 12 * u, fit(Shown(d.nickname, d.species), 20 * u, true, iw - bs), 20 * u, text, true);
                 GT(c, ix, y + 36 * u, fit(d.species + (d.shiny ? "   \xC2\xB7   Shiny" : "") + "   \xC2\xB7   Lv " + std::to_string(d.level) + "   \xC2\xB7   " + Shown(d.trainer, "-") + " " + std::to_string(d.tid), 13 * u, true, iw - bs), 13 * u, d.shiny ? 0xFFF2C46Bu : hint, true);
                 y += (int)(44 * u);
+                }
                 // (Label and value on one line, two to a row; the stats and the check below; the moves last. Editing:
                 // the stats and the check only, for the tools' buttons.)
                 auto line = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {

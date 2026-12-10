@@ -1102,3 +1102,21 @@ Money set to the most. Your save before it is in the backups.	金钱已设为最
 Every item is at 99 already.	所有道具已经是99。
 Not changed: {}	未更改：{}
 The Hub cannot read this save's trainer card.	Hub无法读取此存档的训练家卡片。
+Pick Up	拿起
+Put Here	放在这里
+Put Back	放回去
+Holding {}: choose where it goes.	正拿着{}：请选择放到哪里。
+{} moved.	已移动{}。
+{} moved. The saves were backed up first.	已移动{}。已先备份存档。
+Enter: put it here	Enter：放在这里
+Esc: put it back	Esc：放回去
+Enter: pick up	Enter：拿起
+Right: more	右：更多
+Right Box	右边的盒子
+Left Box	左边的盒子
+An Empty Place	空位
+Enter puts {} here.	按Enter把{}放在这里。
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	按Enter拿起宝可梦，再放到这里，这个游戏或另一个都可以。
+THE PARTY IS ARRANGED IN THE GAME	队伍请在游戏中排列
+Looks Right	看起来正常
+Check It	需检查

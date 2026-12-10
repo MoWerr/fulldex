@@ -1494,6 +1494,24 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "movenick", 8)) { Launcher::MoverOpenSaves(); Launcher::HubEditingSet(true); const auto mons = Launcher::MoverList(); if (!mons.empty()) { Launcher::Mover().nickBox = mons[0].box; Launcher::Mover().nickSlot = mons[0].slot; Launcher::MoverNicknamed("Sparky"); } Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Mover().summary = true; }
             if (!strncmp(hb, "movebankname", 12)) { Launcher::MoverOpenSaves(); Launcher::MoverBoxNamed("Favourites"); Launcher::Focus().prow = 1; }
 #endif
+#ifdef SSR_POKEMON_HUB
+            // (movegrab: the left box's first Pokemon picked up, the right box's first place chosen; movegrabput: and put there.)
+            if (!strncmp(hb, "movegrab", 8))
+            {
+                const auto mons = Launcher::MoverList();
+                const int ln = Launcher::MoverLeftN();
+                for (int k = 0; k < ln; k++) if (mons[k].species) { Launcher::MoverGridEnter(Launcher::MOVER_FIRST + k); break; }
+                int to = Launcher::MOVER_FIRST + ln;
+                for (int k = ln; k < (int)mons.size(); k++) if (!mons[k].species) { to = Launcher::MOVER_FIRST + k; break; }
+                Launcher::Focus().prow = to;
+                if (!strncmp(hb, "movegrabput", 11)) Launcher::MoverGridEnter(to);
+                // (movegrabhere: put down in the left box's first free place instead, within one game.)
+                if (!strncmp(hb, "movegrabhere", 12)) { int k2 = Launcher::MOVER_FIRST; for (int k = 0; k < ln; k++) if (!mons[k].species) { k2 = Launcher::MOVER_FIRST + k; break; } Launcher::Focus().prow = k2; Launcher::MoverGridEnter(k2); }
+                fprintf(stderr, "test: boxes: %s\n", Launcher::Mover().msg.c_str());
+            }
+            // (movecell:n: the place n chosen.)
+            if (!strncmp(hb, "movecell", 8)) { const char* q = strchr(hb + 8, '='); if (q) Launcher::Focus().prow = Launcher::MOVER_FIRST + atoi(q + 1); }
+#endif
             // (movepick: the box's first three chosen; movepickdo: and moved together.)
             if (!strncmp(hb, "movepick", 8))
             {
@@ -3769,7 +3787,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         Launcher::GlassFocus& RF = Launcher::Focus();
                         const int a = Launcher::RomActionAt(mx, my), r = Launcher::RomRowAt(mx, my);
                         if (a >= 0) { RF.side = -1; RF.pact = a; choose(); }
-                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
+                        else if (r >= 0) { const bool again = RF.page == Launcher::SIDE_HUB && (Launcher::HubTop() || Launcher::HubMode() == 3 || Launcher::MoverGridRow(r)) && RF.prow == r && RF.side < 0; RF.side = -1; RF.pact = -1; RF.prow = r; if (again) choose(); }
                         break;
                     }
                     if (Launcher::Focus().page == Launcher::SIDE_LAUNCHER)

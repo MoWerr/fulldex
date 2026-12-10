@@ -1102,3 +1102,21 @@ Money set to the most. Your save before it is in the backups.	Soldi al massimo. 
 Every item is at 99 already.	Tutti gli strumenti sono già a 99.
 Not changed: {}	Non modificato: {}
 The Hub cannot read this save's trainer card.	L'Hub non riesce a leggere la scheda allenatore di questo salvataggio.
+Pick Up	Prendi
+Put Here	Metti qui
+Put Back	Rimetti a posto
+Holding {}: choose where it goes.	Tieni {}: scegli dove va.
+{} moved.	{} spostato.
+{} moved. The saves were backed up first.	{} spostato. Prima è stata fatta una copia dei salvataggi.
+Enter: put it here	Invio: metti qui
+Esc: put it back	Esc: rimetti a posto
+Enter: pick up	Invio: prendi
+Right: more	Destra: altro
+Right Box	Box a destra
+Left Box	Box a sinistra
+An Empty Place	Un posto libero
+Enter puts {} here.	Invio mette {} qui.
+Pick a Pokémon up with Enter and put it down here, in this game or the other.	Prendi un Pokémon con Invio e mettilo qui, in questo gioco o nell'altro.
+THE PARTY IS ARRANGED IN THE GAME	LA SQUADRA SI ORDINA NEL GIOCO
+Looks Right	Sembra a posto
+Check It	Da controllare
