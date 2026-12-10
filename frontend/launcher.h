@@ -611,6 +611,12 @@ inline std::string HackName(const std::string& rom)
 // so a Pokemon moved in or out is one the game knows. A version or hack not here is only read.
 inline bool HubWritableHack(const Game& g)
 {
+    if (g.platform == GBA)
+    {
+        std::string n;
+        for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
+        return n.find("emerald legacy") != std::string::npos || n.find("emerald-legacy") != std::string::npos;
+    }
     if (g.platform != DS) return false;
     std::string n;
     for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
@@ -3678,9 +3684,24 @@ inline std::vector<MoverGame> MoverGames()
     // THE BANK (pokemon_hub.h): first, in the saves folder (beside the games' saves, or above their game folders).
     if (!r.empty())
     {
-        std::string dir = r[0].path;
-        dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
-        if (r[0].path.size() >= 8 && r[0].path.compare(r[0].path.size() - 8, 8, "save.sav") == 0) dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        // (Where the Bank is: wherever it already is beside a game's save; else beside the first DS game's save; else the
+        // first game's. Never moved by the list's order: a GBA game sorted first must not hide it.)
+        const std::vector<HubGame> hg = HubGames();
+        auto dirOf = [](const std::string& path) {
+            std::string dir = path.substr(0, path.find_last_of("/\\") == std::string::npos ? 0 : path.find_last_of("/\\"));
+            if (path.size() >= 8 && path.compare(path.size() - 8, 8, "save.sav") == 0) dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+            return dir;
+        };
+        std::string dir, firstDs;
+        for (const HubGame& g : hg)
+        {
+            if (!g.g || !g.g->hasSave) continue;
+            const std::string d = dirOf(g.path);
+            std::error_code ec;
+            if (dir.empty() && !d.empty() && std::filesystem::is_directory(std::filesystem::u8path(d + "/bank"), ec)) dir = d;
+            if (firstDs.empty() && g.g->platform == DS) firstDs = d;
+        }
+        if (dir.empty()) dir = !firstDs.empty() ? firstDs : dirOf(r[0].path);
         if (!dir.empty()) r.insert(r.begin(), MoverGame{ "Bank", dir + "/bank", false });
     }
 #endif

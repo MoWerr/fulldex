@@ -228,6 +228,9 @@ struct Save::Impl
     bool cfru = false;
     int cfruKind = 0, cfruOff[14] = {}, cfruWin[14] = {};
     bool cfruWritable = false;           // (every section's checksum window proven by the file itself)
+    // (A GBA hack on its base game's layout, Emerald Legacy: each sector's checksum length as the save proves it, put
+    // back after the save is written, where a hack sums more of a section than its base game does.)
+    int g3Win[32] = {};
     std::vector<u8> cfruOrig;            // (the save as read, to tell which sections changed)
     std::vector<u8> cfruImage;           // the save as it will be written (the file's first 128 KB)
     const void* cfruTables = nullptr;    // (its ROM's names: HackNames)
@@ -814,6 +817,37 @@ void CfruWrite(Save::Impl& d)
 }
 }
 
+namespace
+{
+// Each sector's checksum length, as the save itself proves it: the base game's own for that section first (Emerald,
+// FireRed, Ruby), then the longer ones hacks use. Nothing proven: 0, and that sector is left as written.
+void G3ProveWindows(Save::Impl& d, const std::vector<u8>& file)
+{
+    static const u16 E[14] = { 0xF2C, 0xF80, 0xF80, 0xF80, 0x3D0, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0xF80, 0x7D0 };
+    for (int s = 0; s < 32; s++)
+    {
+        d.g3Win[s] = 0;
+        const size_t o = (size_t)s * 0x1000;
+        if (o + 0x1000 > file.size() || Rd32(&file[o + 0xFF8]) != 0x08012025u) continue;
+        const u16 id = Rd16(&file[o + 0xFF4]), stored = Rd16(&file[o + 0xFF6]);
+        if (id >= 14) continue;
+        const int cand[] = { E[id], FRLG_WINDOWS[id], 0xF80, 0xFF0, 0xFF4 };
+        for (int c : cand) if (G3Checksum(&file[o], (size_t)c) == stored) { d.g3Win[s] = c; break; }
+    }
+}
+void G3PutWindows(const Save::Impl& d, std::vector<u8>& out)
+{
+    for (int s = 0; s < 32; s++)
+    {
+        const size_t o = (size_t)s * 0x1000;
+        if (!d.g3Win[s] || o + 0x1000 > out.size() || Rd32(&out[o + 0xFF8]) != 0x08012025u) continue;
+        const u16 c = G3Checksum(&out[o], (size_t)d.g3Win[s]);
+        out[o + 0xFF6] = (u8)c;
+        out[o + 0xFF7] = (u8)(c >> 8);
+    }
+}
+}
+
 void Save::SetHackRom(const std::string& savePath, const std::string& romPath)
 {
     std::lock_guard<std::mutex> l(HackRomLock());
@@ -843,6 +877,12 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
     if (!s->d->sav || GenNumber(s->d->sav->generation()) == 0) { error = "THIS SAVE IS NOT ONE THE HUB KNOWS"; return nullptr; }
     s->d->path = path;
     s->d->readOnly = romHack;
+    bool gbaHack = false;
+    {
+        std::lock_guard<std::mutex> l(HackRomLock());
+        gbaHack = HackRoms().count(path) != 0;
+    }
+    if ((romHack || gbaHack) && GenNumber(s->d->sav->generation()) == 3 && size >= 0x20000) G3ProveWindows(*s->d, s->d->original);
     if (romHack && GenNumber(s->d->sav->generation()) == 3)
     {
         std::string rom;
@@ -1317,6 +1357,7 @@ bool WriteSave(Save& s, std::string& error)
     }
     s.d->sav->finishEditing();
     std::vector<u8> out(s.d->sav->rawData().get(), s.d->sav->rawData().get() + s.d->sav->getLength());
+    if (GenNumber(s.d->sav->generation()) == 3) G3PutWindows(*s.d, out);
     out.insert(out.end(), s.d->tail.begin(), s.d->tail.end());
     const bool ok = WriteAtomic(s.d->path, out.data(), out.size());
     s.d->sav->beginEditing();
