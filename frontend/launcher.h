@@ -3707,6 +3707,28 @@ inline std::vector<MoverGame> MoverGames()
         }
         if (dir.empty()) dir = !firstDs.empty() ? firstDs : dirOf(r[0].path);
         if (!dir.empty()) r.insert(r.begin(), MoverGame{ "Bank", dir + "/bank", false });
+        // (Brilliant Diamond / Shining Pearl and Luminescent Platinum saves the player puts in the bdsp folder beside the
+        // Bank: Switch games FullDex does not play, read in the Hub. Only files of those games' save sizes.)
+        if (!dir.empty())
+        {
+            std::error_code ec;
+            std::vector<std::string> found;
+            for (const auto& e : std::filesystem::directory_iterator(std::filesystem::u8path(dir + "/bdsp"), ec))
+            {
+                std::error_code ec2;
+                if (!e.is_regular_file(ec2)) continue;
+                const auto size = e.file_size(ec2);
+                if (size == 0xE9828 || size == 0xEDC20 || size == 0xEED8C || size == 0xEF0A4)
+                    found.push_back(std::string(reinterpret_cast<const char*>(e.path().u8string().c_str())));
+            }
+            std::sort(found.begin(), found.end());
+            for (const std::string& f : found)
+            {
+                std::string low;
+                for (char c : f.substr(f.find_last_of("/\\") + 1)) low += (char)tolower((unsigned char)c);
+                r.push_back(MoverGame{ low.find("lumin") != std::string::npos ? "Luminescent Platinum" : "Brilliant Diamond / Shining Pearl", f, true });
+            }
+        }
     }
 #endif
     return r;

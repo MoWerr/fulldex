@@ -244,6 +244,9 @@ struct Save::Impl
     // (An expansion hack's storage: the sector id its stream starts at, how many bytes each sector holds, and where each
     // id's newest sector is in the file.)
     int expFirst = 5, expChunk = 0xF80;
+    // (A save PKSM has no game for, Brilliant Diamond / Shining Pearl's: its generation and trainer, kept here.)
+    int cfruGen = 0;
+    std::string cfruTrainer;
     std::vector<int> expOff;
 
     std::unique_ptr<pksm::PKX> At(int box, int slot) const
@@ -1424,6 +1427,72 @@ bool B2HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& r
     }
     return true;
 }
+// --- Brilliant Diamond / Shining Pearl and Luminescent Platinum (read only; docs: LUMINESCENT-PLAN) ---
+// The save (0xE9828 to 0xEF0A4 bytes by the game's version): 40 boxes of 30 from 0x14EF4, each record 0x158 bytes (Gen 8's
+// encryption and block order, as PK8), box names UTF-16 from 0x148AA 0x22 bytes apart, the trainer's name at 0x79BB4.
+bool G8Valid(const u8* r)
+{
+    if (Rd32(r) == 0 && Rd16(r + 6) == 0) return false;
+    u32 seed = Rd32(r);
+    u16 sum = 0;
+    for (int i = 8; i < 0x148; i += 2)
+    {
+        seed = seed * 0x41C64E6Du + 0x6073u;
+        sum = (u16)(sum + (Rd16(r + i) ^ (seed >> 16)));
+    }
+    return sum == Rd16(r + 6);
+}
+std::string Utf16Text(const u8* p, int chars)
+{
+    std::string t;
+    for (int i = 0; i < chars; i++)
+    {
+        const u16 c = Rd16(p + 2 * i);
+        if (c == 0 || c == 0xFFFF) break;
+        t += Utf8(c);
+    }
+    return t;
+}
+bool B8Load(Save::Impl& d, const std::vector<u8>& file, const std::string& path)
+{
+    const size_t n = file.size();
+    if (n != 0xE9828 && n != 0xEDC20 && n != 0xEED8C && n != 0xEF0A4) return false;
+    if (Utf16Text(&file[0x148AA], 16).empty()) return false; // (box names: a new game names its boxes)
+    for (int b = 0; b < 40; b++)
+    {
+        d.cfruBoxes.emplace_back(30);
+        for (int sl = 0; sl < 30; sl++)
+        {
+            const u8* r = &file[0x14EF4 + ((size_t)b * 30 + (size_t)sl) * 0x158];
+            Save::Impl::HackSlot& x = d.cfruBoxes.back()[sl];
+            x.raw.assign(r, r + 0x158);
+            if (!G8Valid(r)) continue;
+            std::vector<u8> copy(r, r + 0x148);
+            auto pk = pksm::PKX::getPKM(pksm::Generation::EIGHT, copy.data(), copy.size());
+            if (!pk || (int)pk->species() == 0) continue;
+            x.any = true;
+            x.shown = MonOf(*pk, b, sl);
+            x.pk = std::move(pk);
+        }
+        const std::string nm = Utf16Text(&file[0x148AA + (size_t)b * 0x22], 16);
+        d.cfruNames.push_back(nm.empty() ? "BOX " + std::to_string(b + 1) : nm);
+    }
+    std::string low;
+    for (char c : S(P(path).filename())) low += (char)tolower((unsigned char)c);
+    d.cfru = true;
+    d.cfruKind = 6;
+    d.cfruGen = 8;
+    d.cfruTrainer = Utf16Text(&file[0x79BB4], 12);
+    d.cfruGame = low.find("lumin") != std::string::npos ? "Luminescent Platinum" : "Brilliant Diamond / Shining Pearl";
+    d.cfruWritable = false;
+    if (getenv("SSR_LIST_HUB"))
+    {
+        int all = 0;
+        for (const auto& b2 : d.cfruBoxes) for (const auto& x : b2) all += x.any;
+        fprintf(stderr, "test: hack %s: 40 boxes, %d pokemon, trainer %s\n", d.cfruGame.c_str(), all, d.cfruTrainer.c_str());
+    }
+    return true;
+}
 // (A hack's own record: CFRU's 58 bytes, an expansion hack's 80, or a Generation 4 or 5 hack's 136.)
 size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 || d.cfruKind == 5 ? 136 : d.cfruKind == 4 ? 80 : 58; }
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
@@ -1662,6 +1731,7 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
+    if (d.cfruKind == 6) return; // (Brilliant Diamond / Shining Pearl: read only)
     if (d.cfruKind == 5)
     {
         x = Save::Impl::HackSlot();
@@ -1873,6 +1943,12 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
             if (it != HackRoms().end()) rom = it->second;
         }
         s->d->sav.reset();
+        if (B8Load(*s->d, s->d->original, path))
+        {
+            s->d->path = path;
+            s->d->readOnly = true;
+            return s;
+        }
         // (An expansion hack's save, which PKSM refuses for its checksums: its trainer's details from a copy summed as
         // Emerald sums it, its boxes from the hack's own layout.)
         if ((romHack || !rom.empty()) && size == 0x20000)
@@ -1965,9 +2041,9 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
 }
 
 const std::string& Save::Path() const { return d->path; }
-int Save::Generation() const { return d->bank ? 0 : GenNumber(d->sav->generation()); }
+int Save::Generation() const { return d->bank ? 0 : !d->sav ? d->cfruGen : GenNumber(d->sav->generation()); }
 std::string Save::GameName() const { return d->bank ? std::string("Bank") : d->cfru ? d->cfruGame : GameNameOf(*d->sav); }
-std::string Save::Trainer() const { return d->bank ? std::string() : d->sav->otName(); }
+std::string Save::Trainer() const { return d->bank ? std::string() : !d->sav ? d->cfruTrainer : d->sav->otName(); }
 bool Save::ReadOnly() const { return d->readOnly; }
 int Save::Boxes() const { return d->bank ? (int)d->boxes.size() : d->cfru ? (int)d->cfruBoxes.size() : d->sav->maxBoxes(); }
 std::string Save::BoxName(int box) const
@@ -1979,7 +2055,7 @@ std::string Save::BoxName(int box) const
 bool Save::Changed() const { return d->changed; }
 bool Save::DexSeen(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexSeenSpecies(pksm::Species{(u16)species}); }
 bool Save::DexCaught(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexCaughtSpecies(pksm::Species{(u16)species}); }
-int Save::MaxSpecies() const { return d->bank ? 0 : (int)u16(d->sav->maxSpecies()); }
+int Save::MaxSpecies() const { return d->bank || !d->sav ? 0 : (int)u16(d->sav->maxSpecies()); }
 bool Save::IsBank() const { return d->bank; }
 
 // --- The Bank's folder ---
@@ -2253,7 +2329,7 @@ std::unique_ptr<pksm::PKX> Arriving(const Save& from, int box, int slot, const S
 // (Taking the party's last Pokémon that is not an egg would leave a game nothing to play with.)
 bool LastInParty(const Save& s, int box, int slot)
 {
-    if (box != PARTY || s.d->bank) return false;
+    if (box != PARTY || s.d->bank || !s.d->sav) return false;
     int others = 0;
     for (int i = 0; i < (int)s.d->sav->partyCount(); i++)
         if (i != slot)
@@ -2492,7 +2568,7 @@ std::vector<Mon> Party(const Save& save)
 }
 
 bool Free(const Save& save, int box, int slot) { return !save.d->At(box, slot); }
-bool PartyFull(const Save& save) { return save.d->bank || (int)save.d->sav->partyCount() >= 6; }
+bool PartyFull(const Save& save) { return save.d->bank || !save.d->sav || (int)save.d->sav->partyCount() >= 6; }
 
 Check CanMoveTo(const Save& from, int box, int slot, const Save& to, int toBox, int toSlot)
 {
