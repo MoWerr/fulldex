@@ -986,3 +986,30 @@ The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon
 THERE IS NO ROOM IN THE BANK	NÃO HÁ ESPAÇO NO BANCO
 POKEMON EVOLVE IN A GAME, NOT IN THE BANK	POKÉMON EVOLUEM EM UM JOGO, NÃO NO BANCO
 THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	O BANCO GUARDA POKÉMON: ELE NÃO OS TROCA
+Summary	Resumo
+Close Summary	Fechar resumo
+Copy As Showdown Text	Copiar como texto do Showdown
+Nature	Natureza
+Ability	Habilidade
+Item	Item
+Met	Encontrado em
+Stats	Atributos
+Moves	Golpes
+IV	IV
+EV	EV
+Lv	Nv
+Shiny	Brilhante
+Sort By Number	Ordenar por número
+Sort By Level	Ordenar por nível
+Sort By IVs	Ordenar por IV
+Sort By Type	Ordenar por tipo
+The box is sorted.	A caixa foi ordenada.
+The box is sorted. The save was backed up first.	A caixa foi ordenada. O save foi copiado antes.
+Could not sort the box. {}	Não foi possível ordenar a caixa. {}
+Copied as Showdown text, and saved in the showdown folder.	Copiado como texto do Showdown e salvo na pasta showdown.
+Saved as Showdown text in the showdown folder.	Salvo como texto do Showdown na pasta showdown.
+Could not save the Showdown text.	Não foi possível salvar o texto do Showdown.
+An egg has no Showdown text.	Um ovo não tem texto do Showdown.
+CHOOSE A BOX TO SORT	ESCOLHA UMA CAIXA PARA ORDENAR
+IVs / EVs	IV / EV
+Sort This Box	Ordenar esta caixa

@@ -156,6 +156,24 @@ bool Pack(const Save& save, int box, int slot, Packed& out, std::string& error);
 // tradedFor: the species going the other way in a trade (0: none), for Karrablast and Shelmet.
 Check CanReceive(const Packed& p, const Save& to, int tradedFor = 0);
 bool Receive(Save& to, const Packed& p, bool evolve, int tradedFor, std::string& error, int toBox = ANY_BOX, int toSlot = -1);
+// SUMMARY (the Hub's inspector, as PKForge's): what a Pokemon is, in a language PKSM-Core has names in ("en", "ja",
+// "fr", "it", "de", "es", "ko", "zh"; others: English). Stats in the order HP, Attack, Defense, Sp. Atk, Sp. Def, Speed.
+struct MonDetails
+{
+    bool ok = false, shiny = false, egg = false, pokerus = false;
+    std::string species, nickname, nature, ability, item, trainer, ball, met, game, hiddenPower;
+    int level = 0, tid = 0, sid = 0, metLevel = 0, friendship = 0, generation = 0;
+    int stats[6] = {}, ivs[6] = {}, evs[6] = {};
+    std::string moves[4];
+    int pp[4] = {};
+};
+MonDetails Details(const Save& save, int box, int slot, const std::string& lang);
+// The Pokemon as Pokemon Showdown's text (English names), for sharing a set.
+std::string Showdown(const Save& save, int box, int slot);
+// SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
+enum class SortBy { Dex, Level, Ivs, Type, Caught };
+bool SortBox(Save& save, int box, SortBy by, std::string& error);
+
 // Takes it out (once the other side has it). Not the last Pokémon of the party.
 Check CanRemove(const Save& save, int box, int slot);
 bool Remove(Save& save, int box, int slot, std::string& error);

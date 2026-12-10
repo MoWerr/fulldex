@@ -1001,3 +1001,30 @@ The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon
 THERE IS NO ROOM IN THE BANK	银行没有空位了
 POKEMON EVOLVE IN A GAME, NOT IN THE BANK	宝可梦在游戏中进化，不在银行中
 THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	银行只保管宝可梦，不进行交换
+Summary	概要
+Close Summary	关闭概要
+Copy As Showdown Text	复制为Showdown文本
+Nature	性格
+Ability	特性
+Item	携带物品
+Met	相遇地点
+Stats	能力值
+Moves	招式
+IV	个体值
+EV	努力值
+Lv	Lv
+Shiny	异色
+Sort By Number	按编号排序
+Sort By Level	按等级排序
+Sort By IVs	按个体值排序
+Sort By Type	按属性排序
+The box is sorted.	盒子已排序。
+The box is sorted. The save was backed up first.	盒子已排序。已先备份存档。
+Could not sort the box. {}	无法排序盒子。{}
+Copied as Showdown text, and saved in the showdown folder.	已复制为Showdown文本，并保存在showdown文件夹中。
+Saved as Showdown text in the showdown folder.	已作为Showdown文本保存在showdown文件夹中。
+Could not save the Showdown text.	无法保存Showdown文本。
+An egg has no Showdown text.	蛋没有Showdown文本。
+CHOOSE A BOX TO SORT	请选择要排序的盒子
+IVs / EVs	个体值 / 努力值
+Sort This Box	排序此盒子

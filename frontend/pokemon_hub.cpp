@@ -857,6 +857,121 @@ bool Remove(Save& save, int box, int slot, std::string& error)
 
 }
 
+namespace PokemonHub
+{
+namespace
+{
+pksm::Language LangOf(const std::string& code)
+{
+    return code == "ja" ? pksm::Language::JPN : code == "fr" ? pksm::Language::FRE : code == "it" ? pksm::Language::ITA
+         : code == "de" ? pksm::Language::GER : code == "es" ? pksm::Language::SPA : code == "ko" ? pksm::Language::KOR
+         : code == "zh" ? pksm::Language::CHS : pksm::Language::ENG;
+}
+// (A name in that language, else in English.)
+template <class F> std::string Named(pksm::Language l, F f)
+{
+    std::string n = f(l);
+    if (n.empty() || n == "???" || n == "-") n = f(pksm::Language::ENG);
+    return n;
+}
+const pksm::Stat kStats[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPATK, pksm::Stat::SPDEF, pksm::Stat::SPD };
+}
+
+MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
+{
+    MonDetails m;
+    auto pk = save.d->At(box, slot);
+    if (!pk) return m;
+    const pksm::Language l = LangOf(lang);
+    m.ok = true;
+    m.egg = pk->egg();
+    m.shiny = pk->shiny();
+    m.level = pk->level();
+    m.generation = GenNumber(pk->generation());
+    m.species = Named(l, [&](pksm::Language x) { return i18n::species(x, pk->species()); });
+    m.nickname = pk->nickname();
+    m.nature = Named(l, [&](pksm::Language x) { return i18n::nature(x, pk->nature()); });
+    m.ability = Named(l, [&](pksm::Language x) { return i18n::ability(x, pk->ability()); });
+    m.item = pk->heldItem() ? Named(l, [&](pksm::Language x) { return i18n::item(x, pk->heldItem()); }) : std::string();
+    m.ball = Named(l, [&](pksm::Language x) { return i18n::ball(x, pk->ball()); });
+    m.trainer = pk->otName();
+    m.tid = pk->TID();
+    m.sid = pk->SID();
+    m.met = Named(l, [&](pksm::Language x) { return i18n::location(x, pk->generation(), pk->metLocation()); });
+    m.metLevel = pk->metLevel();
+    m.game = Named(l, [&](pksm::Language x) { return i18n::game(x, pk->version()); });
+    m.friendship = pk->currentFriendship();
+    m.pokerus = pk->pkrs() != 0;
+    m.hiddenPower = Named(l, [&](pksm::Language x) { return i18n::type(x, pk->hpType()); });
+    for (int i = 0; i < 6; i++)
+    {
+        m.ivs[i] = pk->iv(kStats[i]);
+        m.evs[i] = pk->ev(kStats[i]);
+        m.stats[i] = pk->stat(kStats[i]);
+    }
+    for (int i = 0; i < 4; i++)
+    {
+        const pksm::Move mv = pk->move((u8)i);
+        if ((int)mv == 0) continue;
+        m.moves[i] = Named(l, [&](pksm::Language x) { return i18n::move(x, mv); });
+        m.pp[i] = pk->PP((u8)i);
+    }
+    return m;
+}
+
+std::string Showdown(const Save& save, int box, int slot)
+{
+    const MonDetails d = Details(save, box, slot, "en");
+    if (!d.ok || d.egg) return "";
+    const char* names[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
+    std::string out = d.nickname.empty() || d.nickname == d.species ? d.species : d.nickname + " (" + d.species + ")";
+    if (!d.item.empty()) out += " @ " + d.item;
+    out += "\nAbility: " + d.ability + "\nLevel: " + std::to_string(d.level) + "\n";
+    if (d.shiny) out += "Shiny: Yes\n";
+    std::string evs, ivs;
+    for (int i = 0; i < 6; i++)
+    {
+        if (d.evs[i]) evs += (evs.empty() ? "" : " / ") + std::to_string(d.evs[i]) + " " + names[i];
+        if (d.ivs[i] != 31) ivs += (ivs.empty() ? "" : " / ") + std::to_string(d.ivs[i]) + " " + names[i];
+    }
+    if (!evs.empty()) out += "EVs: " + evs + "\n";
+    out += d.nature + " Nature\n";
+    if (!ivs.empty()) out += "IVs: " + ivs + "\n";
+    for (const std::string& mv : d.moves) if (!mv.empty()) out += "- " + mv + "\n";
+    return out;
+}
+
+bool SortBox(Save& save, int box, SortBy by, std::string& error)
+{
+    if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box < 0 || box >= save.Boxes()) { error = "CHOOSE A BOX TO SORT"; return false; }
+    struct Item { std::unique_ptr<pksm::PKX> pk; int key1, key2, at; };
+    std::vector<Item> items;
+    for (int i = 0; i < 30; i++)
+        if (auto pk = save.d->At(box, i))
+        {
+            int k1 = 0, k2 = (int)pk->species();
+            if (by == SortBy::Dex) { k1 = (int)pk->species(); k2 = pk->alternativeForm(); }
+            else if (by == SortBy::Level) k1 = -(int)pk->level();
+            else if (by == SortBy::Ivs) { for (pksm::Stat st : kStats) k1 -= pk->iv(st); }
+            else if (by == SortBy::Type) k1 = (int)pksm::PersonalSMUSUM::type1((u16)pk->species());
+            else k1 = i;
+            items.push_back({ std::move(pk), k1, k2, i });
+        }
+    std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.key1 != b.key1 ? a.key1 < b.key1 : a.key2 != b.key2 ? a.key2 < b.key2 : a.at < b.at; });
+    bool moved = false;
+    for (int i = 0; i < (int)items.size(); i++) moved = moved || items[i].at != i;
+    if (!moved) return true;
+    for (int i = 0; i < 30; i++) if (save.d->At(box, i)) Take(save, box, i);
+    for (int i = 0; i < (int)items.size(); i++)
+    {
+        if (save.d->bank) Put(save, *items[i].pk, box, i);
+        else { save.d->sav->pkm(*items[i].pk, (u8)box, (u8)i, false); save.d->changed = true; }
+    }
+    return true;
+}
+}
+
 PokemonHub::DexSpecies PokemonHub::DexSpeciesInfo(int n)
 {
     DexSpecies d;

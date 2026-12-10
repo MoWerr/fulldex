@@ -1415,6 +1415,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     Launcher::PhoneUi() = true; // (the Switch: the same bigger text and buttons as a phone, so the menus read in handheld)
 #endif
     const char* testShot = getenv("SSR_LIST_SHOT");
+    Launcher::PlatformCopy() = [](const std::string& t) { return SDL_SetClipboardText(t.c_str()) == 0; };
     const char* testPick = listsShown == 1 ? getenv("SSR_LIST_PICK") : nullptr;
     if (const char* t = getenv("SSR_LIST_TAB")) tab = std::max(0, std::min(Launcher::TabCount() - 1, atoi(t)));
     // (SSR_LIST_SEARCH=words: the list searched, for the test picture.)
@@ -1481,6 +1482,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
+            if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
+            if (!strncmp(hb, "moveshowdown", 12)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
+            if (!strncmp(hb, "movesort", 8)) { Launcher::Mover().sortMenu = true; const auto acts = Launcher::MoverActions(1); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Sort By Level") Launcher::MoverDo(1, (int)k); Launcher::Focus().prow = 1; if (!strncmp(hb, "movesortmenu", 12)) Launcher::Mover().sortMenu = true; }
             if (!strncmp(hb, "movepartymoved", 14)) { Launcher::Mover().box = -1; Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
             if (!strncmp(hb, "moveswapdo", 10)) Launcher::Mover().box = 0;
             if (!strncmp(hb, "moveswap", 8)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Swap With", 0) == 0) Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); if (!strncmp(hb, "moveswapdo", 10)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }

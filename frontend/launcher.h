@@ -3616,10 +3616,18 @@ struct MoverState
     bool swapping = false;
     int swapBox = 0, swapSlot = 0;
     std::string swapName;
+    bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
+    bool summary = false; // (SUMMARY: the chosen Pokemon's stats, moves and more in the panel, in place of the move's check)
 #ifdef SSR_POKEMON_HUB
 #endif
 };
 inline MoverState& Mover() { static MoverState m; return m; }
+// (Copying text, where the device has a clipboard: the PC sets it.)
+inline std::function<bool(const std::string&)>& PlatformCopy() { static std::function<bool(const std::string&)> f; return f; }
+inline std::string HubLangCode()
+{
+    return UiLang::lang >= 0 && UiLang::lang < UiLang::CodeCount ? std::string(UiLang::Codes[UiLang::lang]) : std::string("en");
+}
 inline std::vector<MoverGame> MoverGames()
 {
     std::vector<MoverGame> r;
@@ -3890,12 +3898,25 @@ inline std::vector<std::string> MoverActions(int row)
     }
 #ifdef SSR_POKEMON_HUB
     MoverState& m = Mover();
-    if (row == 1) return { "Next Box", "Previous Box", "Party" };
+    if (row == 1)
+    {
+        MoverOpenSaves();
+        const bool canSort = m.a && !m.a->ReadOnly() && m.box != PokemonHub::PARTY && MonsIn(m.a.get(), m.box).size() > 1;
+        if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
+        if (canSort) return { "Next Box", "Previous Box", "Party", "Sort This Box" };
+        return { "Next Box", "Previous Box", "Party" };
+    }
     if (row == 3) return m.swapping ? std::vector<std::string>{ "Next Box", "Previous Box", "Party" }
                                     : std::vector<std::string>{ "First Free Place", "Party", "Next Box", "Previous Box" };
     const std::vector<PokemonHub::Mon> mons = MoverList();
     const int i = row - MOVER_FIRST;
-    if (i < 0 || i >= (int)mons.size() || !m.a || !m.b || m.from == m.to) return m.swapping ? std::vector<std::string>{ "Cancel Swap" } : r;
+    if (m.summary && !m.swapping && i >= 0 && i < (int)mons.size()) return { "Copy As Showdown Text", "Close Summary" };
+    if (i < 0 || i >= (int)mons.size() || !m.a || !m.b || m.from == m.to)
+    {
+        if (m.swapping) return std::vector<std::string>{ "Cancel Swap" };
+        if (i >= 0 && i < (int)mons.size()) r.push_back("Summary");
+        return r;
+    }
     const std::string toName = gs[std::min(m.to, (int)gs.size() - 1)].name;
     if (m.swapping)
     {
@@ -3915,6 +3936,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (ck.evolvesTo) r.push_back("Move And Evolve");
     }
     if (m.a->Generation() == m.b->Generation()) r.push_back("Swap With One In " + toName);
+    r.push_back("Summary");
 #endif
     return r;
 }
@@ -3931,6 +3953,22 @@ inline std::string MoverDo(int row, int act)
     const std::string a = acts[act];
     if (row == 1)
     {
+        if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
+        if (a == "Cancel") { m.sortMenu = false; Focus().pact = -1; return ""; }
+        if (a.rfind("Sort By", 0) == 0 && m.a)
+        {
+            m.sortMenu = false;
+            Focus().pact = -1;
+            const PokemonHub::SortBy by = a == "Sort By Number" ? PokemonHub::SortBy::Dex : a == "Sort By Level" ? PokemonHub::SortBy::Level
+                                        : a == "Sort By IVs" ? PokemonHub::SortBy::Ivs : PokemonHub::SortBy::Type;
+            std::string err;
+            std::vector<std::string> backups;
+            if (!PokemonHub::SortBox(*m.a, m.box, by, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not sort the box. " + SettingSentence(err);
+            else m.msg = m.a->IsBank() ? "The box is sorted." : "The box is sorted. The save was backed up first.";
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
         if (m.a) m.box = StepBox(m.box, m.a->Boxes(), a == "Next Box" ? 0 : a == "Previous Box" ? 1 : 2);
         return "";
     }
@@ -3944,6 +3982,30 @@ inline std::string MoverDo(int row, int act)
     const std::vector<PokemonHub::Mon> mons = MoverList();
     const int i = row - MOVER_FIRST;
     if (a == "Cancel Swap") { m.swapping = false; m.put = -1; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Summary") { m.summary = true; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Close Summary") { m.summary = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Copy As Showdown Text")
+    {
+        const PokemonHub::Save* src = m.a.get();
+        if (i < 0 || i >= (int)mons.size() || !src) return "";
+        const std::string text = PokemonHub::Showdown(*src, mons[i].box, mons[i].slot);
+        if (text.empty()) { m.msg = "An egg has no Showdown text."; return ""; }
+        // (Kept in the saves folder too: showdown/<species>-<personality>.txt.)
+        std::string dir = src->Path();
+        if (!src->IsBank()) dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        else dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        if (dir.size() >= 5 && dir.compare(dir.size() - 5, 5, "/save") == 0) dir = dir.substr(0, dir.size() - 5);
+        const std::string folder = (dir.empty() ? std::string(".") : dir) + "/showdown";
+        { std::error_code ec; std::filesystem::create_directories(std::filesystem::u8path(folder), ec); }
+        char pid[16];
+        snprintf(pid, sizeof pid, "%08X", mons[i].pid);
+        const std::string file = folder + "/" + MonName(mons[i].speciesName) + "-" + pid + ".txt";
+        bool saved = false;
+        if (FILE* f = fopen(file.c_str(), "wb")) { saved = fwrite(text.data(), 1, text.size(), f) == text.size(); fclose(f); }
+        const bool copied = PlatformCopy() && PlatformCopy()(text);
+        m.msg = copied ? "Copied as Showdown text, and saved in the showdown folder." : saved ? "Saved as Showdown text in the showdown folder." : "Could not save the Showdown text.";
+        return "";
+    }
     if (i < 0 || i >= (int)mons.size() || !m.a || !m.b) return "";
     const std::vector<MoverGame> gs = MoverGames();
     const std::string toName = gs[std::min(m.to, (int)gs.size() - 1)].name;
@@ -7530,6 +7592,48 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         else if (F.prow - MOVER_FIRST < (int)mons.size())
         {
             const PokemonHub::Mon& mon = mons[F.prow - MOVER_FIRST];
+            if (m.summary && !m.swapping && m.a)
+            {
+                const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, mon.box, mon.slot, HubLangCode());
+                std::vector<uint32_t> big;
+                const int bs = (int)(72 * u);
+                if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + iw - bs, y - (int)(14 * u), bs);
+                GT(c, ix, y + 12 * u, fit(Shown(d.nickname, d.species), 20 * u, true, iw - bs), 20 * u, text, true);
+                GT(c, ix, y + 36 * u, fit(d.species + (d.shiny ? "   \xC2\xB7   Shiny" : "") + "   \xC2\xB7   Lv " + std::to_string(d.level) + "   \xC2\xB7   " + Shown(d.trainer, "-") + " " + std::to_string(d.tid), 13 * u, true, iw - bs), 13 * u, d.shiny ? 0xFFF2C46Bu : hint, true);
+                y += (int)(48 * u);
+                auto small = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
+                    GT(c, cx, cy + 6 * u, k, 11 * u, hint, true);
+                    GT(c, cx, cy + 22 * u, fit(v.empty() ? std::string("-") : v, 13 * u, true, cw - (int)(8 * u)), 13 * u, text, true);
+                };
+                small(ix, y, iw / 2, "Nature", d.nature);
+                small(ix + iw / 2, y, iw / 2, "Ability", d.ability);
+                y += (int)(35 * u);
+                small(ix, y, iw / 2, "Item", d.item);
+                small(ix + iw / 2, y, iw / 2, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+                y += (int)(38 * u);
+                // (Stats: the value, then IVs and EVs, in two columns of three.)
+                GT(c, ix, y + 6 * u, "Stats   \xC2\xB7   IVs / EVs", 11 * u, hint, true);
+                y += (int)(16 * u);
+                const char* sn[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
+                for (int k = 0; k < 6; k++)
+                {
+                    const int cx = ix + (k / 3) * (iw / 2), cy = y + (k % 3) * (int)(16 * u);
+                    GT(c, cx, cy + 6 * u, sn[k], 12 * u, hint, true);
+                    GT(c, cx + (int)(34 * u), cy + 6 * u, std::to_string(d.stats[k]), 12 * u, text, true);
+                    GT(c, cx + (int)(70 * u), cy + 6 * u, std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]), 12 * u, d.ivs[k] == 31 ? okCol : hint, true);
+                }
+                y += (int)(52 * u);
+                GT(c, ix, y + 6 * u, "Moves", 11 * u, hint, true);
+                y += (int)(16 * u);
+                for (int k = 0; k < 4; k++)
+                {
+                    const int cx = ix + (k % 2) * (iw / 2), cy = y + (k / 2) * (int)(16 * u);
+                    GT(c, cx, cy + 6 * u, fit(d.moves[k].empty() ? std::string("-") : d.moves[k], 12 * u, true, iw / 2 - (int)(6 * u)), 12 * u, text, true);
+                }
+                y += (int)(40 * u);
+            }
+            else
+            {
             const PokemonHub::Check ck = check(mon);
             std::vector<uint32_t> big;
             const int bs = (int)(96 * u);
@@ -7549,6 +7653,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 if (ck.evolvesTo) para(SettingSentence(ck.evolution) + (m.swapping ? ", if you choose Swap And Evolve." : ", if you choose Move And Evolve."), text, 13 * u);
             }
             else para(ck.reason.empty() ? std::string("It can't go to that game.") : SettingSentence(ck.reason), noCol, 14 * u);
+            }
         }
 #else
         para("Moving Pok\xC3\xA9mon is not in this build of Fulldex.", hint, 14 * u);

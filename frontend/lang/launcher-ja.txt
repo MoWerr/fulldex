@@ -1001,3 +1001,30 @@ The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon
 THERE IS NO ROOM IN THE BANK	バンクに空きがありません
 POKEMON EVOLVE IN A GAME, NOT IN THE BANK	ポケモンはバンクではなくゲームの中で進化します
 THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	バンクはポケモンを預かるだけで、交換はしません
+Summary	ようす
+Close Summary	ようすを閉じる
+Copy As Showdown Text	Showdown形式でコピー
+Nature	せいかく
+Ability	とくせい
+Item	もちもの
+Met	であった場所
+Stats	ステータス
+Moves	わざ
+IV	個体値
+EV	努力値
+Lv	Lv
+Shiny	色違い
+Sort By Number	番号順に並べる
+Sort By Level	レベル順に並べる
+Sort By IVs	個体値順に並べる
+Sort By Type	タイプ順に並べる
+The box is sorted.	ボックスを並べ替えました。
+The box is sorted. The save was backed up first.	ボックスを並べ替えました。先にセーブをバックアップしました。
+Could not sort the box. {}	ボックスを並べ替えられませんでした。{}
+Copied as Showdown text, and saved in the showdown folder.	Showdown形式でコピーし、showdownフォルダに保存しました。
+Saved as Showdown text in the showdown folder.	Showdown形式でshowdownフォルダに保存しました。
+Could not save the Showdown text.	Showdown形式で保存できませんでした。
+An egg has no Showdown text.	タマゴはShowdown形式にできません。
+CHOOSE A BOX TO SORT	並べ替えるボックスを選んでください
+IVs / EVs	個体値 / 努力値
+Sort This Box	このボックスを並べ替える

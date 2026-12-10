@@ -1001,3 +1001,30 @@ The Bank keeps your Pokémon outside your games, in the saves folder. A Pokémon
 THERE IS NO ROOM IN THE BANK	뱅크에 빈 자리가 없습니다
 POKEMON EVOLVE IN A GAME, NOT IN THE BANK	포켓몬은 뱅크가 아닌 게임 안에서 진화합니다
 THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM	뱅크는 포켓몬을 맡아 둘 뿐 교환하지 않습니다
+Summary	요약
+Close Summary	요약 닫기
+Copy As Showdown Text	Showdown 텍스트로 복사
+Nature	성격
+Ability	특성
+Item	지닌 물건
+Met	만난 곳
+Stats	능력치
+Moves	기술
+IV	개체값
+EV	노력치
+Lv	Lv
+Shiny	색이 다름
+Sort By Number	번호순 정렬
+Sort By Level	레벨순 정렬
+Sort By IVs	개체값순 정렬
+Sort By Type	타입순 정렬
+The box is sorted.	박스를 정렬했습니다.
+The box is sorted. The save was backed up first.	박스를 정렬했습니다. 먼저 세이브를 백업했습니다.
+Could not sort the box. {}	박스를 정렬하지 못했습니다. {}
+Copied as Showdown text, and saved in the showdown folder.	Showdown 텍스트로 복사하고 showdown 폴더에 저장했습니다.
+Saved as Showdown text in the showdown folder.	Showdown 텍스트로 showdown 폴더에 저장했습니다.
+Could not save the Showdown text.	Showdown 텍스트를 저장하지 못했습니다.
+An egg has no Showdown text.	알은 Showdown 텍스트가 없습니다.
+CHOOSE A BOX TO SORT	정렬할 박스를 고르세요
+IVs / EVs	개체값 / 노력치
+Sort This Box	이 박스 정렬
