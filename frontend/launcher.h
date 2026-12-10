@@ -622,7 +622,9 @@ inline bool HubWritableHack(const Game& g)
     for (char ch : g.name + " " + g.rom) n += (char)tolower((unsigned char)ch);
     if (n.find("following") != std::string::npos) return false; // (its follower is kept in the save: not checked)
     for (const char* k : { "renegade platinum", "renegade-platinum", "sacred gold", "sacred-gold", "storm silver", "storm-silver",
-                           "blaze black", "blaze-black", "volt white", "volt-white" })
+                           "blaze black", "blaze-black", "volt white", "volt-white",
+                           // (HeartGold's layout in bigger blocks, read and written by the Hub's own reader.)
+                           "heartfelt gold", "heartfelt-gold", "origin heartgold", "origin-heartgold", "origin heart gold" })
         if (n.find(k) != std::string::npos) return true;
     return false;
 }

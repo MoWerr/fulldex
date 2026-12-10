@@ -928,7 +928,12 @@ bool G4HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& r
     d.cfruKind = 3;
     d.cfruGame = romPath.empty() ? std::string("HeartGold hack") : S(P(romPath).stem());
     d.cfruTables = &h;
-    d.cfruWritable = false;
+    // (Written back into the block it was read from, with that block's checksum made again.)
+    d.cfruOff[0] = (int)box->start;
+    d.cfruOff[1] = (int)box->size;
+    d.cfruImage = file;
+    d.cfruOrig = file;
+    d.cfruWritable = h.ok;
     if (getenv("SSR_LIST_HUB"))
     {
         int all = 0, named = 0;
@@ -938,6 +943,8 @@ bool G4HackLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& r
     }
     return true;
 }
+// (A hack's own record: CFRU's 58 bytes, or a Generation 4 hack's 136.)
+size_t HackRecLen(const Save::Impl& d) { return d.cfruKind == 3 ? 136 : 58; }
 // The boxes of a CFRU save: Radical Red's 19 in the stream and 3 in the raw sectors; Unbound's first 18.
 bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romPath)
 {
@@ -1040,8 +1047,25 @@ std::vector<u8> G3Encode(const std::string& s, size_t n, bool& ok)
 }
 // A Pokemon as a CFRU game stores it, every number in the hack's own: false with the reason when its species, form
 // or a move has none there. Its held item stays behind (the hack numbers items its own way).
+bool G4RecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
+{
+    if (GenNumber(pk.generation()) > 4) { error = "POKEMON ONLY MOVE TO NEWER GAMES, AS IN THE ORIGINAL GAMES"; return false; }
+    auto a = to.sav->transfer(pk);
+    if (!a) { error = "IT CANNOT GO TO " + Upper(to.cfruGame); return false; }
+    const auto why = to.sav->invalidTransferReason(*a);
+    if (why != pksm::Sav::BadTransferReason::OKAY) { error = Why(why, to.cfruGame); return false; }
+    if (losses && pk.heldItem() != 0 && a->heldItem() != pk.heldItem()) losses->push_back("LEAVES ITS " + ItemName(pk.heldItem()) + " BEHIND");
+    auto bx = BoxForm(*a);
+    if (!bx) { error = "IT CANNOT GO TO " + Upper(to.cfruGame); return false; }
+    bx->refreshChecksum();
+    bx->encrypt();
+    r.assign(bx->rawData().begin(), bx->rawData().end());
+    r.resize(136, 0);
+    return true;
+}
 bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
 {
+    if (to.cfruKind == 3) return G4RecordOf(pk, to, r, error, losses);
     const HackNames& h = *(const HackNames*)to.cfruTables;
     const std::string game = Upper(to.cfruGame);
     const int nat = (int)pk.species();
@@ -1096,8 +1120,17 @@ bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r,
 // A slot's bytes set (or emptied), and what the box shows of it made again.
 void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 {
-    if (d.cfruKind == 3) return; // (a Generation 4 hack's save: read only)
     Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
+    if (d.cfruKind == 3)
+    {
+        x = Save::Impl::HackSlot();
+        std::vector<u8> r = raw;
+        r.resize(136, 0);
+        G4HackMon(r.data(), *(const HackNames*)d.cfruTables, box, slot, x);
+        x.raw = r;
+        d.changed = true;
+        return;
+    }
     x = Save::Impl::HackSlot();
     std::vector<u8> r = raw;
     r.resize(58, 0);
@@ -1109,6 +1142,24 @@ void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
 // else of the save is touched: the bytes past each section's own checksum window stay as they were.
 void CfruWrite(Save::Impl& d)
 {
+    if (d.cfruKind == 3)
+    {
+        const size_t st = (size_t)d.cfruOff[0], sz = (size_t)d.cfruOff[1];
+        for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
+            for (int s = 0; s < 30; s++)
+            {
+                const std::vector<u8>& raw = d.cfruBoxes[b][s].raw;
+                const size_t o = st + (size_t)b * 0x1000 + (size_t)s * 136;
+                if (raw.size() == 136 && o + 136 <= st + sz - 0x10) std::copy(raw.begin(), raw.end(), d.cfruImage.begin() + o);
+            }
+        if (!std::equal(d.cfruImage.begin() + st, d.cfruImage.begin() + st + sz, d.cfruOrig.begin() + st))
+        {
+            const u16 c = Ccitt16(&d.cfruImage[st], sz - 0x10);
+            d.cfruImage[st + sz - 2] = (u8)c;
+            d.cfruImage[st + sz - 1] = (u8)(c >> 8);
+        }
+        return;
+    }
     for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
         for (int s = 0; s < 30; s++)
         {
@@ -1197,10 +1248,10 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
             if (it != HackRoms().end()) rom = it->second;
         }
         s->d->sav.reset();
-        if (romHack && G4HackLoad(*s->d, s->d->original, rom))
+        if ((romHack || !rom.empty()) && G4HackLoad(*s->d, s->d->original, rom))
         {
             s->d->path = path;
-            s->d->readOnly = true; // (reading first; writing these saves comes after)
+            s->d->readOnly = !s->d->cfruWritable;
             return s;
         }
         error = "THIS SAVE IS NOT ONE THE HUB KNOWS";
@@ -1293,7 +1344,7 @@ bool WriteBank(Save::Impl& d, std::string& error)
             if (y && *y == x) continue;
             if (!x.data.empty() && !WriteAtomic(BankSlotFile(d.path, b, i, x.gen), x.data.data(), x.data.size())) { error = "CANNOT WRITE THE BANK"; return false; }
             const std::string hf = BankSlotFile(d.path, b, i, 0).substr(0, BankSlotFile(d.path, b, i, 0).size() - 4) + ".cfru";
-            if (!x.data.empty() && x.hack.size() == 58)
+            if (!x.data.empty() && (x.hack.size() == 58 || x.hack.size() == 136))
             {
                 std::vector<u8> h(x.hackGame.begin(), x.hackGame.end());
                 h.push_back('\n');
@@ -1336,7 +1387,7 @@ std::unique_ptr<Save> Save::OpenBank(const std::string& folder, std::string& err
             const std::string hf = BankSlotFile(folder, b, i, 0).substr(0, BankSlotFile(folder, b, i, 0).size() - 4) + ".cfru";
             if (box.slots[i].data.empty() || !ReadFile(hf, h)) continue;
             const auto nl = std::find(h.begin(), h.end(), (u8)'\n');
-            if (nl == h.end() || h.end() - nl - 1 != 58) continue;
+            if (nl == h.end() || (h.end() - nl - 1 != 58 && h.end() - nl - 1 != 136)) continue;
             box.slots[i].hackGame.assign(h.begin(), nl);
             box.slots[i].hack.assign(nl + 1, h.end());
         }
@@ -1508,7 +1559,7 @@ std::unique_ptr<pksm::PKX> Arriving(const Save& from, int box, int slot, const S
     }
     // (Back to the hack it came from: as it was there.)
     if (from.d->bank && to.d->cfru && box >= 0 && box < (int)from.d->boxes.size() && from.d->boxes[box].slots[slot].hackGame == to.d->cfruGame &&
-        from.d->boxes[box].slots[slot].hack.size() == 58)
+        from.d->boxes[box].slots[slot].hack.size() == HackRecLen(*to.d))
     {
         if (to.ReadOnly() || from.ReadOnly()) { c.verdict = Verdict::ReadOnly; c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return nullptr; }
         int fb, fs;
@@ -1563,6 +1614,15 @@ void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 }
 void Take(Save& s, int box, int slot)
 {
+    if (s.d->cfru && s.d->cfruKind == 3)
+    {
+        // (An empty place as HeartGold keeps it: an empty Pokemon, encrypted.)
+        auto e = BoxForm(*s.d->sav->emptyPkm());
+        e->encrypt();
+        std::vector<u8> r(e->rawData().begin(), e->rawData().end());
+        CfruSet(*s.d, box, slot, r);
+        return;
+    }
     if (s.d->cfru) { CfruSet(*s.d, box, slot, std::vector<u8>(58, 0)); return; }
     if (s.d->bank)
     {
@@ -1594,11 +1654,11 @@ bool Place(const Save& to, int& box, int& slot)
     {
         // (A box chosen, not a slot: its first free one.)
         for (slot = 0; slot < 30; slot++)
-            if (to.d->cfru ? to.d->cfruBoxes[box][slot].raw.size() == 58 && !to.d->cfruBoxes[box][slot].any : !to.d->At(box, slot)) return true;
+            if (to.d->cfru ? to.d->cfruBoxes[box][slot].raw.size() == HackRecLen(*to.d) && !to.d->cfruBoxes[box][slot].any : !to.d->At(box, slot)) return true;
         return false;
     }
     if (box < 0 || box >= to.Boxes() || slot < 0 || slot >= 30) return false;
-    if (to.d->cfru) return to.d->cfruBoxes[box][slot].raw.size() == 58 && !to.d->cfruBoxes[box][slot].any;
+    if (to.d->cfru) return to.d->cfruBoxes[box][slot].raw.size() == HackRecLen(*to.d) && !to.d->cfruBoxes[box][slot].any;
     return !to.d->At(box, slot);
 }
 }
@@ -1627,7 +1687,7 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
     if (from.d->cfru) { hackRaw = from.d->cfruBoxes[box][slot].raw; hackGame = from.d->cfruGame; }
     if (from.d->bank) { hackRaw = from.d->boxes[box].slots[slot].hack; hackGame = from.d->boxes[box].slots[slot].hackGame; }
     Take(from, box, slot);
-    if (to.d->cfru && hackGame == to.d->cfruGame && hackRaw.size() == 58) CfruSet(*to.d, toBox, toSlot, hackRaw);
+    if (to.d->cfru && hackGame == to.d->cfruGame && hackRaw.size() == HackRecLen(*to.d)) CfruSet(*to.d, toBox, toSlot, hackRaw);
     else Put(to, *pk, toBox, toSlot);
     if (to.d->bank && !hackRaw.empty() && from.d->cfru) { to.d->boxes[toBox].slots[toSlot].hack = hackRaw; to.d->boxes[toBox].slots[toSlot].hackGame = hackGame; }
     return true;
@@ -2142,7 +2202,7 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
     if (save.d->cfru)
     {
         if (!save.d->cfruBoxes[box][slot].any) { error = "THERE IS NO POKEMON THERE"; return false; }
-        if (save.d->cfruBoxes[toBox][toSlot].raw.size() != 58) { error = "THERE IS NO ROOM THERE"; return false; }
+        if (save.d->cfruBoxes[toBox][toSlot].raw.size() != HackRecLen(*save.d)) { error = "THERE IS NO ROOM THERE"; return false; }
         const std::vector<u8> a = save.d->cfruBoxes[box][slot].raw, b = save.d->cfruBoxes[toBox][toSlot].raw;
         CfruSet(*save.d, toBox, toSlot, a);
         CfruSet(*save.d, box, slot, b);
