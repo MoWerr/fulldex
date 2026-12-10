@@ -211,14 +211,24 @@ struct Save::Impl
     std::unique_ptr<pksm::Sav> sav;
     bool readOnly = false, changed = false;
     // (The Bank: each box's name and its 30 places, a Pokemon's generation and its box-form bytes; as read, for putting back.)
-    struct Slot { int gen = 0; std::vector<u8> data; bool operator==(const Slot& o) const { return gen == o.gen && data == o.data; } };
+    struct Slot
+    {
+        int gen = 0;
+        std::vector<u8> data;
+        std::string hackGame;            // (a Pokemon from a CFRU hack: that game, and its own 58 bytes there)
+        std::vector<u8> hack;
+        bool operator==(const Slot& o) const { return gen == o.gen && data == o.data && hackGame == o.hackGame && hack == o.hack; }
+    };
     struct BankBox { std::string name; std::vector<Slot> slots = std::vector<Slot>(30); };
     bool bank = false;
     std::vector<BankBox> boxes, boxesRead;
     // (A CFRU hack's save: its boxes as read, each Pokemon as a Generation 9 one with national numbers where its
     // species has one, and what the box shows of it either way.)
-    struct HackSlot { std::unique_ptr<pksm::PKX> pk; Mon shown; bool any = false; };
+    struct HackSlot { std::unique_ptr<pksm::PKX> pk; Mon shown; bool any = false; std::vector<u8> raw; };
     bool cfru = false;
+    int cfruKind = 0, cfruOff[14] = {};
+    std::vector<u8> cfruImage;           // the save as it will be written (the file's first 128 KB)
+    const void* cfruTables = nullptr;    // (its ROM's names: HackNames)
     std::string cfruGame;
     std::vector<std::string> cfruNames;
     std::vector<std::vector<HackSlot>> cfruBoxes;
@@ -483,9 +493,24 @@ int CfruKind(const u8* d, size_t n)
     if (erased) return 0; // another hack with these windows (Fire Red Extended): not claimed
     return Rd32(d + off[1] + 0x34) <= 6 ? 1 : 0;
 }
-// One 58-byte Pokemon, as a Generation 9 one with national numbers, and what its box shows.
+// CFRU's balls (the engine's item order, from Master Ball) and the Ball numbers of the newer games.
+int CfruBallToPksm(int b)
+{
+    if (b >= 0 && b < 16) return b + 1;
+    if (b >= 17 && b <= 24) return b;
+    if (b == 25) return 26;
+    if (b == 26) return 25;
+    return 4; // (a Poke Ball)
+}
+int PksmBallToCfru(int b)
+{
+    for (int c = 0; c <= 26; c++) if (c != 16 && CfruBallToPksm(c) == b) return c;
+    return 3; // (one the hack lacks: a Poke Ball)
+}
+// One 58-byte Pokemon, as a Generation 7 (or 9) one with national numbers, and what its box shows.
 void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::HackSlot& out)
 {
+    out.raw.assign(r, r + 58);
     const u16 sp = Rd16(r + 0x1C);
     if (sp == 0) return;
     out.any = true;
@@ -501,7 +526,7 @@ void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::Hac
     m.trainer = ot;
     m.egg = (iv & 0x80000000u) != 0;
     m.speciesName = Upper(romName.empty() ? std::string("?") : romName);
-    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16);
     if (nat <= 0 || nat > 1025) return; // (one the national list has no name for: shown, but nothing more)
     // (Generation 7 knows every species to Melmetal and their stats; Generation 9 the ones after.)
     std::unique_ptr<pksm::PKX> pk;
@@ -532,11 +557,16 @@ void CfruMon(const u8* r, const HackNames& h, int box, int slot, Save::Impl::Hac
         const int nm = mv < h.natMove.size() ? h.natMove[mv] : 0;
         pk->move((u8)i, pksm::Move{(u16)nm});
     }
+    pk->ball(pksm::Ball{(u8)CfruBallToPksm(r[0x26])});
+    const u16 metInfo = Rd16(r + 0x34);
+    pk->metLevel((u8)(metInfo & 0x7F));
+    pk->otGender((metInfo & 0x8000) ? pksm::Gender::Female : pksm::Gender::Male);
+    if (iv & 0x40000000u) pk->setAbility(2);
     pk->refreshChecksum();
     m = MonOf(*pk, box, slot);
     m.speciesName = Upper(romName);
     m.egg = (iv & 0x80000000u) != 0;
-    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 8);
+    m.shiny = (((ids & 0xFFFF) ^ (ids >> 16) ^ (pid & 0xFFFF) ^ (pid >> 16)) < 16);
     m.heldItem = 0;
     out.pk = std::move(pk);
 }
@@ -567,6 +597,7 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
         {
             const size_t a = 4 + b * BOX + s * 58;
             if (a + 58 <= stream.size()) CfruMon(&stream[a], h, b, s, d.cfruBoxes.back()[s]);
+            else d.cfruBoxes.back()[s].raw.assign(58, 0);
         }
     }
     if (kind == 1)
@@ -583,11 +614,11 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
                 if (a + 58 <= raw.size()) CfruMon(&raw[a], h, streamBoxes + b, s, d.cfruBoxes.back()[s]);
             }
         }
-        const size_t names = 4 + 19 * BOX;
+        // (Box names: boxes 1-14 forwards from 0x8344 of the stream, the others backwards below it.)
         for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
         {
-            const size_t a = names + b * 9;
-            d.cfruNames.push_back(b < 19 && a + 9 <= stream.size() ? G3Text(&stream[a], 9) : std::string());
+            const size_t a = b < 14 ? 0x8344 + 9 * b : 0x8344 - 9 * (b - 13);
+            d.cfruNames.push_back(a + 9 <= stream.size() ? G3Text(&stream[a], 9) : std::string());
         }
     }
     for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
@@ -597,6 +628,10 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
     }
     d.cfru = true;
     d.cfruGame = kind == 1 ? "Radical Red" : "Unbound";
+    d.cfruKind = kind;
+    for (int i = 0; i < 14; i++) d.cfruOff[i] = off[i];
+    d.cfruImage.assign(file.begin(), file.begin() + 0x20000);
+    d.cfruTables = &h;
     if (getenv("SSR_LIST_HUB"))
     {
         int all = 0, named = 0;
@@ -606,6 +641,134 @@ bool CfruLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& rom
         fflush(stdout);
     }
     return true;
+}
+}
+
+namespace
+{
+// (Gen 3's letters for a name; any other letter as "?". ok: all of them could be written.)
+std::vector<u8> G3Encode(const std::string& s, size_t n, bool& ok)
+{
+    std::vector<u8> b(n, 0xFF);
+    ok = s.size() <= n;
+    for (size_t i = 0; i < s.size() && i < n; i++)
+    {
+        const char c = s[i];
+        u8 x = 0xAC;
+        if (c >= 'A' && c <= 'Z') x = (u8)(0xBB + c - 'A');
+        else if (c >= 'a' && c <= 'z') x = (u8)(0xD5 + c - 'a');
+        else if (c >= '0' && c <= '9') x = (u8)(0xA1 + c - '0');
+        else if (c == ' ') x = 0x00;
+        else if (c == '.') x = 0xAD;
+        else if (c == '-') x = 0xAE;
+        else if (c == '\'') x = 0xB4;
+        else ok = false;
+        b[i] = x;
+    }
+    return b;
+}
+// A Pokemon as a CFRU game stores it, every number in the hack's own: false with the reason when its species, form
+// or a move has none there. Its held item stays behind (the hack numbers items its own way).
+bool CfruRecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
+{
+    const HackNames& h = *(const HackNames*)to.cfruTables;
+    const std::string game = Upper(to.cfruGame);
+    const int nat = (int)pk.species();
+    if (pk.egg()) { error = "EGGS STAY IN THEIR OWN GAME"; return false; }
+    if (pk.alternativeForm() != 0 && nat != 201) { error = SpeciesName(nat) + " IS IN A FORM " + game + " CANNOT STORE"; return false; }
+    int sp = 0;
+    for (size_t k = 1; k < h.nat.size() && !sp; k++) if (h.nat[k] == nat && !h.form[k]) sp = (int)k;
+    if (!sp) { error = SpeciesName(nat) + " IS NOT IN " + game; return false; }
+    int mv[4] = {};
+    for (int i = 0; i < 4; i++)
+    {
+        const int m = (int)pk.move((u8)i);
+        if (!m) continue;
+        for (size_t k = 1; k < h.natMove.size() && !mv[i]; k++) if (h.natMove[k] == m) mv[i] = (int)k;
+        if (!mv[i]) { error = "IT KNOWS " + MoveName(m) + ", A MOVE " + game + " DOES NOT HAVE"; return false; }
+    }
+    if (pk.heldItem() != 0 && losses) losses->push_back("LEAVES ITS " + ItemName(pk.heldItem()) + " BEHIND");
+    r.assign(58, 0);
+    auto w16 = [&](size_t o, u32 v) { r[o] = (u8)v; r[o + 1] = (u8)(v >> 8); };
+    auto w32 = [&](size_t o, u32 v) { w16(o, v & 0xFFFF); w16(o + 2, v >> 16); };
+    w32(0, pk.PID());
+    w32(4, (u32)pk.TID() | (u32)pk.SID() << 16);
+    bool ok = true;
+    const std::string romName = (size_t)sp < h.species.size() ? h.species[sp] : std::string();
+    std::vector<u8> nick = G3Encode(pk.nicknamed() ? pk.nickname() : romName, 10, ok);
+    if (!ok) nick = G3Encode(romName, 10, ok);
+    std::copy(nick.begin(), nick.end(), r.begin() + 8);
+    r[0x12] = 2;    // (English)
+    r[0x13] = 0x02; // (it has a species)
+    const std::vector<u8> ot = G3Encode(pk.otName(), 7, ok);
+    std::copy(ot.begin(), ot.end(), r.begin() + 0x14);
+    w16(0x1C, (u32)sp);
+    w32(0x20, pk.experience());
+    r[0x25] = pk.currentFriendship();
+    r[0x26] = (u8)PksmBallToCfru((int)pk.ball());
+    u64 packed = 0;
+    for (int i = 0; i < 4; i++) packed |= (u64)(mv[i] & 0x3FF) << (10 * i);
+    for (int i = 0; i < 5; i++) r[0x27 + i] = (u8)(packed >> (8 * i));
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    u32 iv = 0;
+    for (int i = 0; i < 6; i++)
+    {
+        r[0x2C + i] = (u8)std::min<int>(pk.ev(order[i]), 255);
+        iv |= (u32)(pk.iv(order[i]) & 0x1F) << (5 * i);
+    }
+    if (pk.abilityNumber() == 4) iv |= 0x40000000u;
+    w32(0x36, iv);
+    r[0x33] = 0xFE; // (met: in a trade)
+    w16(0x34, (u32)std::min<int>(pk.metLevel(), 100) | 4u << 7 | (pk.otGender() == pksm::Gender::Female ? 0x8000u : 0u));
+    return true;
+}
+// A slot's bytes set (or emptied), and what the box shows of it made again.
+void CfruSet(Save::Impl& d, int box, int slot, const std::vector<u8>& raw)
+{
+    Save::Impl::HackSlot& x = d.cfruBoxes[box][slot];
+    x = Save::Impl::HackSlot();
+    std::vector<u8> r = raw;
+    r.resize(58, 0);
+    CfruMon(r.data(), *(const HackNames*)d.cfruTables, box, slot, x);
+    x.raw = r;
+    d.changed = true;
+}
+// The boxes put back where they came from, and the checksums of the sections that hold them made again. Nothing
+// else of the save is touched: the bytes past each section's own checksum window stay as they were.
+void CfruWrite(Save::Impl& d)
+{
+    const size_t BOX = 30 * 58;
+    for (int b = 0; b < (int)d.cfruBoxes.size(); b++)
+        for (int s = 0; s < 30; s++)
+        {
+            const std::vector<u8>& raw = d.cfruBoxes[b][s].raw;
+            if (raw.size() != 58) continue;
+            for (size_t i = 0; i < 58; i++)
+            {
+                size_t file = std::string::npos;
+                if (b < 19)
+                {
+                    size_t a = 4 + b * BOX + s * 58 + i;
+                    for (int id = 5; id <= 13 && file == std::string::npos; id++)
+                    {
+                        if (a < CFRU_WINDOWS[id]) file = d.cfruOff[id] + a;
+                        else a -= CFRU_WINDOWS[id];
+                    }
+                }
+                else
+                {
+                    const size_t ro = 0xB0C + (b - 19) * BOX + s * 58 + i;
+                    file = ro < 0xFF0 ? 0x1E000 + ro : 0x1F000 + (ro - 0xFF0);
+                }
+                if (file < d.cfruImage.size()) d.cfruImage[file] = raw[i];
+            }
+        }
+    for (int id = 5; id <= 13; id++)
+    {
+        const u16 c = G3Checksum(&d.cfruImage[d.cfruOff[id]], CFRU_WINDOWS[id]);
+        d.cfruImage[d.cfruOff[id] + 0xFF6] = (u8)c;
+        d.cfruImage[d.cfruOff[id] + 0xFF7] = (u8)(c >> 8);
+    }
 }
 }
 
@@ -647,7 +810,11 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
             if (it != HackRoms().end()) rom = it->second;
         }
         std::vector<u8> whole(s->d->original.begin(), s->d->original.begin() + size);
-        CfruLoad(*s->d, whole, rom);
+        if (CfruLoad(*s->d, whole, rom))
+        {
+            const HackNames& h = *(const HackNames*)s->d->cfruTables;
+            s->d->readOnly = !(s->d->cfruKind == 1 && h.ok && h.species.size() > 1000 && h.moves.size() > 300);
+        }
     }
     return s;
 }
@@ -712,6 +879,15 @@ bool WriteBank(Save::Impl& d, std::string& error)
             const Save::Impl::Slot* y = was ? &was->slots[i] : nullptr;
             if (y && *y == x) continue;
             if (!x.data.empty() && !WriteAtomic(BankSlotFile(d.path, b, i, x.gen), x.data.data(), x.data.size())) { error = "CANNOT WRITE THE BANK"; return false; }
+            const std::string hf = BankSlotFile(d.path, b, i, 0).substr(0, BankSlotFile(d.path, b, i, 0).size() - 4) + ".cfru";
+            if (!x.data.empty() && x.hack.size() == 58)
+            {
+                std::vector<u8> h(x.hackGame.begin(), x.hackGame.end());
+                h.push_back('\n');
+                h.insert(h.end(), x.hack.begin(), x.hack.end());
+                if (!WriteAtomic(hf, h.data(), h.size())) { error = "CANNOT WRITE THE BANK"; return false; }
+            }
+            else fs::remove(P(hf), ec);
             for (int g = 3; g <= 7; g++)
                 if (g != x.gen || x.data.empty()) fs::remove(P(BankSlotFile(d.path, b, i, g)), ec);
         }
@@ -741,6 +917,16 @@ std::unique_ptr<Save> Save::OpenBank(const std::string& folder, std::string& err
                 std::vector<u8> raw;
                 if (ReadFile(BankSlotFile(folder, b, i, g), raw) && !raw.empty() && raw.size() <= 512) { box.slots[i].gen = g; box.slots[i].data = raw; break; }
             }
+        for (int i = 0; i < 30; i++)
+        {
+            std::vector<u8> h;
+            const std::string hf = BankSlotFile(folder, b, i, 0).substr(0, BankSlotFile(folder, b, i, 0).size() - 4) + ".cfru";
+            if (box.slots[i].data.empty() || !ReadFile(hf, h)) continue;
+            const auto nl = std::find(h.begin(), h.end(), (u8)'\n');
+            if (nl == h.end() || h.end() - nl - 1 != 58) continue;
+            box.slots[i].hackGame.assign(h.begin(), nl);
+            box.slots[i].hack.assign(nl + 1, h.end());
+        }
         s->d->boxes.push_back(box);
     }
     s->d->boxesRead = s->d->boxes;
@@ -836,6 +1022,17 @@ std::unique_ptr<pksm::PKX> ArrivingPk(const pksm::PKX& source, int a, bool readO
         c.verdict = Verdict::Ok;
         return pk;
     }
+    if (to.d->cfru)
+    {
+        // (Into a CFRU hack: any generation, as the hack has them all, if it has its species and moves.)
+        std::vector<u8> rec;
+        std::string why;
+        if (!CfruRecordOf(*pk, *to.d, rec, why, &c.losses)) { c.verdict = Verdict::NotInGame; c.reason = why; return nullptr; }
+        int fb, fs;
+        if (needRoom && !to.FirstEmpty(fb, fs)) { c.verdict = Verdict::Full; c.reason = "THERE IS NO ROOM IN " + Upper(to.GameName()) + "'S BOXES"; return nullptr; }
+        c.verdict = Verdict::Ok;
+        return pk;
+    }
     const int b = to.Generation();
     if (b < a)
     {
@@ -884,6 +1081,28 @@ std::unique_ptr<pksm::PKX> Arriving(const Save& from, int box, int slot, const S
 {
     auto pk = from.d->At(box, slot);
     if (!pk) { c.verdict = Verdict::Empty; c.reason = "THERE IS NO POKEMON THERE"; return nullptr; }
+    if (from.d->cfru && !to.d->bank)
+    {
+        c.verdict = Verdict::NotInGame;
+        c.reason = "POKEMON FROM " + Upper(from.GameName()) + " GO TO THE BANK";
+        return nullptr;
+    }
+    if (from.d->cfru && GenNumber(pk->generation()) > 7)
+    {
+        c.verdict = Verdict::NotInGame;
+        c.reason = "THE BANK CANNOT KEEP " + SpeciesName((int)pk->species()) + " YET";
+        return nullptr;
+    }
+    // (Back to the hack it came from: as it was there.)
+    if (from.d->bank && to.d->cfru && box >= 0 && box < (int)from.d->boxes.size() && from.d->boxes[box].slots[slot].hackGame == to.d->cfruGame &&
+        from.d->boxes[box].slots[slot].hack.size() == 58)
+    {
+        if (to.ReadOnly() || from.ReadOnly()) { c.verdict = Verdict::ReadOnly; c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return nullptr; }
+        int fb, fs;
+        if (needRoom && !to.FirstEmpty(fb, fs)) { c.verdict = Verdict::Full; c.reason = "THERE IS NO ROOM IN " + Upper(to.GameName()) + "'S BOXES"; return nullptr; }
+        c.verdict = Verdict::Ok;
+        return pk;
+    }
     return ArrivingPk(*pk, from.d->bank ? GenNumber(pk->generation()) : from.Generation(), from.ReadOnly(), to, c, needRoom, tradedFor);
 }
 // (Taking the party's last Pokémon that is not an egg would leave a game nothing to play with.)
@@ -899,6 +1118,13 @@ bool LastInParty(const Save& s, int box, int slot)
 // Puts a Pokémon at a place (the party, or a box), and takes one away.
 void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 {
+    if (s.d->cfru)
+    {
+        std::vector<u8> rec;
+        std::string why;
+        if (CfruRecordOf(pk, *s.d, rec, why, nullptr)) CfruSet(*s.d, box, slot, rec);
+        return;
+    }
     if (s.d->bank)
     {
         auto bx = BoxForm(pk);
@@ -906,6 +1132,8 @@ void Put(Save& s, const pksm::PKX& pk, int box, int slot)
         Save::Impl::Slot& x = s.d->boxes[box].slots[slot];
         x.gen = GenNumber(bx->generation());
         x.data.assign(bx->rawData().begin(), bx->rawData().end());
+        x.hack.clear();
+        x.hackGame.clear();
         BankKeepSpare(s.d->boxes);
         s.d->changed = true;
         return;
@@ -922,6 +1150,7 @@ void Put(Save& s, const pksm::PKX& pk, int box, int slot)
 }
 void Take(Save& s, int box, int slot)
 {
+    if (s.d->cfru) { CfruSet(*s.d, box, slot, std::vector<u8>(58, 0)); return; }
     if (s.d->bank)
     {
         s.d->boxes[box].slots[slot] = Save::Impl::Slot();
@@ -941,7 +1170,7 @@ bool Place(const Save& to, int& box, int& slot)
 {
     if (box == TO_PARTY)
     {
-        if (to.d->bank || (int)to.d->sav->partyCount() >= 6) return false;
+        if (to.d->bank || to.d->cfru || (int)to.d->sav->partyCount() >= 6) return false;
         box = PARTY;
         slot = (int)to.d->sav->partyCount();
         return true;
@@ -974,17 +1203,25 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
     Check again;
     auto pk = Arriving(from, box, slot, to, again, false);
     if (!pk || !Place(to, toBox, toSlot)) { error = "THERE IS NO ROOM THERE"; return false; }
-    if (evolve && !to.d->bank)
+    if (evolve && !to.d->bank && !to.d->cfru)
         if (const TradeEvo* e = EvolutionFor(*pk, *to.d->sav)) Evolve(*pk, *e, to.Generation());
     pk->refreshChecksum();
+    // (A hack's Pokemon keeps its own bytes from there in the Bank, and goes back with them.)
+    std::vector<u8> hackRaw;
+    std::string hackGame;
+    if (from.d->cfru) { hackRaw = from.d->cfruBoxes[box][slot].raw; hackGame = from.d->cfruGame; }
+    if (from.d->bank) { hackRaw = from.d->boxes[box].slots[slot].hack; hackGame = from.d->boxes[box].slots[slot].hackGame; }
     Take(from, box, slot);
-    Put(to, *pk, toBox, toSlot);
+    if (to.d->cfru && hackGame == to.d->cfruGame && hackRaw.size() == 58) CfruSet(*to.d, toBox, toSlot, hackRaw);
+    else Put(to, *pk, toBox, toSlot);
+    if (to.d->bank && !hackRaw.empty() && from.d->cfru) { to.d->boxes[toBox].slots[toSlot].hack = hackRaw; to.d->boxes[toBox].slots[toSlot].hackGame = hackGame; }
     return true;
 }
 
 Check CanEvolve(const Save& save, int box, int slot)
 {
     Check c;
+    if (save.d->cfru) { c.verdict = Verdict::NoEvolution; c.reason = "NOT IN ROM HACKS YET"; return c; }
     auto pk = save.d->At(box, slot);
     if (!pk) { c.verdict = Verdict::Empty; c.reason = "THERE IS NO POKEMON THERE"; return c; }
     if (save.ReadOnly()) { c.verdict = Verdict::ReadOnly; c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return c; }
@@ -1023,6 +1260,15 @@ bool WriteSave(Save& s, std::string& error)
         if (!WriteBank(*s.d, error)) return false;
         s.d->boxesRead = s.d->boxes;
         return true;
+    }
+    if (s.d->cfru)
+    {
+        CfruWrite(*s.d);
+        std::vector<u8> out = s.d->cfruImage;
+        out.insert(out.end(), s.d->tail.begin(), s.d->tail.end());
+        const bool ok = WriteAtomic(s.d->path, out.data(), out.size());
+        if (!ok) error = "CANNOT WRITE " + Upper(s.GameName()) + "'S SAVE";
+        return ok;
     }
     s.d->sav->finishEditing();
     std::vector<u8> out(s.d->sav->rawData().get(), s.d->sav->rawData().get() + s.d->sav->getLength());
@@ -1214,6 +1460,7 @@ Check CanRemove(const Save& save, int box, int slot)
 
 bool Remove(Save& save, int box, int slot, std::string& error)
 {
+    if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     const Check c = CanRemove(save, box, slot);
     if (c.verdict != Verdict::Ok) { error = c.reason; return false; }
     Take(save, box, slot);
@@ -1475,6 +1722,22 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY || toBox == PARTY) { error = "THE PARTY IS ARRANGED IN THE GAME"; return false; }
     if (box < 0 || toBox < 0 || box >= save.Boxes() || toBox >= save.Boxes() || slot < 0 || slot >= 30 || toSlot < 0 || toSlot >= 30) { error = "THERE IS NO ROOM THERE"; return false; }
+    if (save.d->cfru)
+    {
+        if (!save.d->cfruBoxes[box][slot].any) { error = "THERE IS NO POKEMON THERE"; return false; }
+        const std::vector<u8> a = save.d->cfruBoxes[box][slot].raw, b = save.d->cfruBoxes[toBox][toSlot].raw;
+        CfruSet(*save.d, toBox, toSlot, a);
+        CfruSet(*save.d, box, slot, b);
+        return true;
+    }
+    if (save.d->bank)
+    {
+        if (save.d->boxes[box].slots[slot].data.empty()) { error = "THERE IS NO POKEMON THERE"; return false; }
+        std::swap(save.d->boxes[box].slots[slot], save.d->boxes[toBox].slots[toSlot]);
+        BankKeepSpare(save.d->boxes);
+        save.d->changed = true;
+        return true;
+    }
     auto a = save.d->At(box, slot);
     if (!a) { error = "THERE IS NO POKEMON THERE"; return false; }
     auto b = save.d->At(toBox, toSlot);
@@ -1490,6 +1753,7 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
 
 bool Nickname(Save& save, int box, int slot, const std::string& name, std::string& error)
 {
+    if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
     auto pk = save.d->At(box, slot);
@@ -1506,6 +1770,7 @@ bool Nickname(Save& save, int box, int slot, const std::string& name, std::strin
 
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
 {
+    if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
     auto pk = save.d->At(box, slot);
@@ -1560,6 +1825,7 @@ std::string Showdown(const Save& save, int box, int slot)
 
 bool SortBox(Save& save, int box, SortBy by, std::string& error)
 {
+    if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box < 0 || box >= save.Boxes()) { error = "CHOOSE A BOX TO SORT"; return false; }
     struct Item { std::unique_ptr<pksm::PKX> pk; int key1, key2, at; };
