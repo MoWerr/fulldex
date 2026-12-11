@@ -1262,3 +1262,12 @@ IVs: {}	個体値: {}
 EVs: {}	努力値: {}
 No way found to learn {}	{}を覚える方法が見つかりません
 HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP・攻撃・防御・特攻・特防・素早さ、または全部に1つ
+An ability this Pokémon cannot have	このポケモンが持てない特性
+A gender this Pokémon cannot have	このポケモンにありえない性別
+A gender its personality value does not give	性格値と合わない性別
+A ball its game does not have	元のゲームにないボール
+A met place its game does not have	元のゲームにない出会った場所
+Fix It	直す
+Fixed 1 thing.	1つ直しました。
+Fixed {} things.	{}つ直しました。
+Nothing here can be fixed for you	ここには自動で直せるものがありません

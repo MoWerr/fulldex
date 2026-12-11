@@ -217,6 +217,11 @@ bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::str
 std::string MetDateText(const Save& save, int box, int slot);
 // The numbers behind a Pokemon, for the checks the launcher makes on the game's own data: national species, form,
 // level, moves (0: none), generation (3 to 7) and whether it is an egg. False if no Pokemon is there.
+// FIX IT (the legality check's safe fixes): an ability it cannot have becomes its first, a gender its personality
+// value does not give gets a personality value that gives it (same nature, ability, shininess), a ball its game
+// does not have becomes a Poke Ball. Moves, met places and the rest are left for the player. Box Pokemon only.
+// fixed: how many things changed (0: nothing to fix).
+bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error);
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);

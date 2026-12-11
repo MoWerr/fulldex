@@ -3277,6 +3277,7 @@ template <class F> std::string Named(pksm::Language l, F f)
 const pksm::Stat kStats[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPATK, pksm::Stat::SPDEF, pksm::Stat::SPD };
 }
 
+std::vector<std::string> LegalTableProblems(const pksm::PKX& pk);
 MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
 {
     MonDetails m;
@@ -3332,6 +3333,10 @@ MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
             if (!m.moves[i].empty() && m.moves[i] == m.moves[j]) m.problems.push_back("The same move twice");
     if ((int)pk->move(0) == 0 && !m.egg) m.problems.push_back("No first move");
     if (!save.d->bank && save.MaxSpecies() > 0 && (int)pk->species() > save.MaxSpecies()) m.problems.push_back("A Pokémon this game does not have");
+    // (Part 2, as PKHeX's: what its species and its own game allow, from PKSM-Core's tables.)
+    // (Not in a ROM hack's own save: it may change abilities, balls and places, so the base game's tables do not hold.)
+    if (save.d->bank || !HackRoms().count(save.d->path))
+        for (const std::string& p : LegalTableProblems(*pk)) m.problems.push_back(p);
     // (A ROM hack's Pokemon: its own game decides what it may be, so there is nothing to check it against.)
     if (save.d->cfru) m.problems.clear();
     std::sort(m.problems.begin(), m.problems.end());
@@ -3824,6 +3829,61 @@ bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& v
         if (evs) pk->ev(kStats[k], (u16)v[k]);
         else pk->iv(kStats[k], (u8)v[k]);
     }
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+namespace
+{
+// (Its gender as its species and personality value give it: fixed for one-gender species; from the PID to Gen 5.)
+int LegalGender(const pksm::PKX& pk)
+{
+    const u8 gt = pk.genderType();
+    if (gt == 255) return 2;
+    if (gt == 254) return 1;
+    if (gt == 0) return 0;
+    if (GenNumber(pk.generation()) <= 5) return (int)pksm::PKX::genderFromRatio(pk.PID(), gt);
+    return -1; // (Gen 6 on: kept apart from the personality value; either is fine)
+}
+bool LegalBall(const pksm::PKX& pk)
+{
+    const std::set<pksm::Ball>& balls = pksm::VersionTables::availableBalls(pk.version());
+    return balls.empty() || balls.count(pk.ball());
+}
+}
+
+std::vector<std::string> LegalTableProblems(const pksm::PKX& pk)
+{
+    std::vector<std::string> out;
+    if (pk.egg() || !(int)(u16)pk.species()) return out;
+    bool ability = false;
+    for (u8 n = 0; n < 3; n++) if (pk.abilities(n) == pk.ability() && (int)pk.ability()) ability = true;
+    if (!ability) out.push_back("An ability this Pokémon cannot have");
+    const int g = LegalGender(pk);
+    if (g >= 0 && (int)pk.gender() != g) out.push_back(pk.genderType() == 0 || pk.genderType() >= 254 ? "A gender this Pokémon cannot have" : "A gender its personality value does not give");
+    if (!LegalBall(pk)) out.push_back("A ball its game does not have");
+    const auto& places = i18n::rawLocations(pksm::Language::ENG, pk.generation());
+    if (!places.empty() && !places.count(pk.metLocation())) out.push_back("A met place its game does not have");
+    return out;
+}
+
+bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error)
+{
+    fixed = 0;
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    bool ability = false;
+    for (u8 n = 0; n < 3; n++) if (pk->abilities(n) == pk->ability() && (int)pk->ability()) ability = true;
+    if (!ability) { pk->setAbility(0); fixed++; }
+    const int g = LegalGender(*pk);
+    if (g >= 0 && (int)pk->gender() != g)
+    {
+        const u8 gt = pk->genderType();
+        pk->gender((gt == 0 || gt >= 254) ? (pksm::Gender)g : pk->gender()); // (one-gender species: theirs; else a PID that gives the one it shows)
+        fixed++;
+    }
+    if (!LegalBall(*pk)) { pk->ball(pksm::Ball::Poke); fixed++; }
+    if (!fixed) { error = "NOTHING HERE CAN BE FIXED FOR YOU"; return false; }
     EditPut(save, *pk, box, slot);
     return true;
 }

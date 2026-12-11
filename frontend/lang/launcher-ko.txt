@@ -1262,3 +1262,12 @@ IVs: {}	개체값: {}
 EVs: {}	노력치: {}
 No way found to learn {}	{}을(를) 배우는 방법을 찾지 못했습니다
 HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP, 공격, 방어, 특공, 특방, 스피드, 또는 모두에 하나
+An ability this Pokémon cannot have	이 포켓몬이 가질 수 없는 특성
+A gender this Pokémon cannot have	이 포켓몬이 가질 수 없는 성별
+A gender its personality value does not give	성격값과 맞지 않는 성별
+A ball its game does not have	원래 게임에 없는 볼
+A met place its game does not have	원래 게임에 없는 만난 장소
+Fix It	고치기
+Fixed 1 thing.	1개를 고쳤습니다.
+Fixed {} things.	{}개를 고쳤습니다.
+Nothing here can be fixed for you	여기에는 대신 고칠 수 있는 것이 없습니다

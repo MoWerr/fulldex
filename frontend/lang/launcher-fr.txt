@@ -1262,3 +1262,12 @@ IVs: {}	IV : {}
 EVs: {}	EV : {}
 No way found to learn {}	Aucun moyen trouvé d'apprendre {}
 HP, Atk, Def, SpA, SpD, Spe, Or One For All	PV, Atq, Déf, AtS, DéS, Vit, ou un pour toutes
+An ability this Pokémon cannot have	Un talent que ce Pokémon ne peut pas avoir
+A gender this Pokémon cannot have	Un sexe que ce Pokémon ne peut pas avoir
+A gender its personality value does not give	Un sexe que sa valeur de personnalité ne donne pas
+A ball its game does not have	Une Ball que son jeu n'a pas
+A met place its game does not have	Un lieu de rencontre que son jeu n'a pas
+Fix It	Corriger
+Fixed 1 thing.	1 chose corrigée.
+Fixed {} things.	{} choses corrigées.
+Nothing here can be fixed for you	Rien ici ne peut être corrigé pour vous

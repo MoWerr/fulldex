@@ -1262,3 +1262,12 @@ IVs: {}	个体值：{}
 EVs: {}	努力值：{}
 No way found to learn {}	没有找到学会{}的方法
 HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP、攻击、防御、特攻、特防、速度，或一个用于全部
+An ability this Pokémon cannot have	这只宝可梦不能拥有的特性
+A gender this Pokémon cannot have	这只宝可梦不可能有的性别
+A gender its personality value does not give	与性格值不符的性别
+A ball its game does not have	原游戏中没有的球
+A met place its game does not have	原游戏中没有的相遇地点
+Fix It	修正
+Fixed 1 thing.	修正了1处。
+Fixed {} things.	修正了{}处。
+Nothing here can be fixed for you	这里没有可以替你修正的内容

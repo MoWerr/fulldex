@@ -1507,6 +1507,24 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movelegal", 9))
+            {
+                // (Every Pokemon of one game: how many the table check flags, by problem, for false alarms.)
+                Launcher::MoverOpenSaves();
+                std::map<std::string, int> count;
+                std::map<std::string, std::string> example;
+                int all = 0;
+                if (Launcher::Mover().a)
+                    for (int b = 0; b < Launcher::Mover().a->Boxes(); b++)
+                        for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(b))
+                        {
+                            all++;
+                            const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                            for (const std::string& p : d.problems) { count[p]++; if (!example.count(p)) example[p] = d.species + " (box " + std::to_string(b + 1) + ", " + d.ball + ", " + d.met + ", " + d.ability + ", OT " + d.trainer + ")"; }
+                        }
+                fprintf(stderr, "[hub] legal sweep: %d Pokemon\n", all);
+                for (const auto& c : count) fprintf(stderr, "[hub] legal sweep: %d x %s, e.g. %s\n", c.second, c.first.c_str(), example[c.first].c_str());
+            }
             // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
             // (movepk*:from,to (move, item, level): editing on, the first Pokemon's editor; then a move (SSR_EDIT_QUERY, the first found, into

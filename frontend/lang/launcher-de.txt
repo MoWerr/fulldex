@@ -1262,3 +1262,12 @@ IVs: {}	DV: {}
 EVs: {}	FP: {}
 No way found to learn {}	Kein Weg gefunden, {} zu erlernen
 HP, Atk, Def, SpA, SpD, Spe, Or One For All	KP, Ang, Ver, SpA, SpV, Ini, oder eine für alle
+An ability this Pokémon cannot have	Eine Fähigkeit, die dieses Pokémon nicht haben kann
+A gender this Pokémon cannot have	Ein Geschlecht, das dieses Pokémon nicht haben kann
+A gender its personality value does not give	Ein Geschlecht, das sein Persönlichkeitswert nicht ergibt
+A ball its game does not have	Ein Ball, den sein Spiel nicht hat
+A met place its game does not have	Ein Fangort, den sein Spiel nicht hat
+Fix It	Beheben
+Fixed 1 thing.	1 Sache behoben.
+Fixed {} things.	{} Sachen behoben.
+Nothing here can be fixed for you	Hier kann nichts für Sie behoben werden

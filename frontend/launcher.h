@@ -4697,6 +4697,12 @@ inline std::vector<std::string> MoverActions(int row)
             g.push_back("Clear Selection");
         }
         g.push_back("Check Its Moves");
+        if (HubEditing() && m.a && !MoverRight(row) && !m.a->ReadOnly())
+        {
+            const PokemonHub::MonDetails dd = PokemonHub::Details(*m.a, mo.box, mo.slot, "en");
+            for (const std::string& p : dd.problems)
+                if (p == "An ability this Pok\xC3\xA9mon cannot have" || p.rfind("A gender", 0) == 0 || p == "A ball its game does not have") { g.push_back("Fix It"); break; }
+        }
         g.push_back("Edit");
         g.push_back("Copy As Showdown Text");
         return g;
@@ -5170,6 +5176,20 @@ inline std::string MoverDo(int row, int act)
         else m.msg = "None of them could move there.";
         m.picked.clear();
         Focus().pact = -1;
+        MoverOpenSaves(true);
+        Hub().version++;
+        return "";
+    }
+    if (a == "Fix It" && m.a)
+    {
+        const std::vector<PokemonHub::Mon> ms = MoverList();
+        const int k = row - MOVER_FIRST;
+        if (k < 0 || k >= (int)ms.size()) return "";
+        std::string err;
+        std::vector<std::string> backups;
+        int fixed = 0;
+        if (!PokemonHub::FixLegal(*m.a, ms[k].box, ms[k].slot, fixed, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
+        else m.msg = std::string(fixed == 1 ? "Fixed 1 thing." : "Fixed " + std::to_string(fixed) + " things.") + (m.a->IsBank() ? "" : " The save was backed up first.");
         MoverOpenSaves(true);
         Hub().version++;
         return "";
