@@ -9747,7 +9747,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 PokemonHub::MonDetails d = PokemonHub::Details(*monSave, mon.box, mon.slot, HubLangCode());
                 AddMoveProblems(*monSave, mon.box, mon.slot, d);
                 std::vector<uint32_t> big;
-                if (m.grid)
+                if (m.grid && !SheetMode()) // (the editor sheet: the short header, for room for bigger fields)
                 {
                     // (As PKForge's inspector, in FullDex's glass: the Pokemon large in a glass circle, its name, its
                     // types as coloured chips, and whether anything looks wrong.)
@@ -9902,15 +9902,15 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 for (const std::string& line : WrapLines(m.msg, 12 * u, iw)) { GT(c, ix, sy + 8 * u, line, 12 * u, swapCol, true); sy += (int)(17 * u); }
                 sy += (int)(4 * u);
             }
-            const int hh = (int)(17 * u), room = bottom - (int)(12 * u) - sy;
-            const int th = std::max((int)(22 * u), std::min((int)(34 * u), (room - headsN * hh) / std::max(1, rows) - sg));
+            const int hh = (int)(19 * u), room = bottom - (int)(12 * u) - sy;
+            const int th = std::max((int)(22 * u), std::min((int)(42 * u), (room - headsN * hh) / std::max(1, rows) - sg));
             for (int k = 0, col = 0; k < ns; k++)
             {
                 const int g = SheetGroup(acts[k]);
                 if (k == 0 || g != SheetGroup(acts[k - 1]))
                 {
                     if (col) { sy += th + sg; col = 0; }
-                    if (heads[g][0]) { GT(c, ix + (int)(4 * u), sy + hh * 0.5f, heads[g], 11 * u, hint, true); sy += hh; }
+                    if (heads[g][0]) { GT(c, ix + (int)(4 * u), sy + hh * 0.5f, heads[g], 12.5f * u, hint, true); sy += hh; }
                 }
                 const int x = col ? ix + cw + sg : ix;
                 const bool chosen = k == F.pact, bad = flagged(acts[k]);
@@ -9921,15 +9921,15 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                 }
                 else Glass::Round(c, x, sy, cw, th, 10 * u, SettingsArt::Row, bad ? noCol : 0x3DFFFFFFu, (bad ? 1.4f : 1.0f) * u);
                 const size_t cpos = acts[k].find(": ");
-                const float tp = std::min(13.0f * u, th * 0.42f);
+                const float tp = std::min(15.0f * u, th * 0.42f), kp = std::max(std::min(11.0f * u, tp), tp * 0.8f); // (the value, its name a little smaller)
                 if (cpos == std::string::npos) GT(c, x + (int)(10 * u), sy + th * 0.5f, fit(acts[k], tp, true, cw - (int)(16 * u)), tp, text, true);
                 else
                 {
                     std::string key = acts[k].substr(0, cpos);
                     if (key.rfind("Move ", 0) == 0) key = "Move " + key.substr(5);
                     const std::string kt = LauncherText::Tr(key);
-                    const int kw = std::min(GW(kt, tp * 0.85f, true) + (int)(8 * u), cw / 2);
-                    GT(c, x + (int)(10 * u), sy + th * 0.5f, fit(kt, tp * 0.85f, true, kw - (int)(6 * u)), tp * 0.85f, hint, true);
+                    const int kw = std::min(GW(kt, kp, true) + (int)(8 * u), cw / 2);
+                    GT(c, x + (int)(10 * u), sy + th * 0.5f, fit(kt, kp, true, kw - (int)(6 * u)), kp, hint, true);
                     GT(c, x + (int)(10 * u) + kw, sy + th * 0.5f, fit(acts[k].substr(cpos + 2), tp, true, cw - kw - (int)(18 * u)), tp, bad ? noCol : text, true);
                 }
                 m.sheet.push_back({ x, sy, cw, th });
