@@ -1379,3 +1379,7 @@ A: add one to its pocket.	A: 주머니에 하나 넣기.
 Choose a pocket, or the Items Bank.	주머니나 도구 뱅크를 고르세요.
 A: change how many, or put it in the Items Bank. B: back to the pockets.	A: 개수 바꾸기 또는 도구 뱅크에 넣기. B: 주머니로 돌아가기.
 Turn on editing to change the bag. B: back to the pockets.	가방을 바꾸려면 편집을 켜세요. B: 주머니로 돌아가기.
+Saves found in other emulators are listed first, the newest at the top.	다른 에뮬레이터에서 찾은 세이브가 먼저, 최신 것이 위에 나옵니다.
+A file you choose, the import folder, or another emulator's save	고른 파일, 가져오기 폴더 또는 다른 에뮬레이터의 세이브
+From the import folder, or another emulator's save	가져오기 폴더 또는 다른 에뮬레이터의 세이브에서
+Import {}?	{}을(를) 가져올까요?

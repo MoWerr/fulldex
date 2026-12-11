@@ -1839,6 +1839,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             Launcher::ConfirmHack(games, (size_t)gi, fo.settings,
                                   [&fo](const Launcher::Game&, const std::string& name) { return fo.saves + "/" + name; });
             Launcher::OpenSaves(games[gi], fo.saves + "/" + games[gi].saveName);
+            fprintf(stderr, "test: saves page for %s\n", Launcher::Saves().name.c_str());
             if (const char* k = strchr(sv, ',')) Launcher::Focus().pact = atoi(k + 1);
             if (const char* all = getenv("SSR_LIST_SAVESDO"))
             {

@@ -337,6 +337,133 @@ inline std::vector<std::string> SavesImports()
     return r;
 }
 inline std::string SvFile(const std::string& p) { const size_t k = p.find_last_of("/\\"); return k == std::string::npos ? p : p.substr(k + 1); }
+// IMPORT FROM OTHER EMULATORS (asked for on Discord): the saves melonDS, mGBA, DraStic, DeSmuME and RetroArch keep for
+// this game, found where they keep them: beside the ROMs their settings name (melonDS.toml, mGBA's config.ini, their
+// own save folders), DraStic's backup folder, RetroArch's saves. Only a file whose name is this game's (Black is not
+// Black 2) and whose size could be a DS or GBA save; Import Save's own check still reads it before anything is
+// replaced. Nothing is changed in another emulator's folders. (SSR_EMU_HOME, for tests: the folder in place of
+// AppData / .config / the phone's storage.)
+struct SvEmuSave { std::string path, from; long long when = 0; };
+inline std::string SvNorm(const std::string& s)
+{
+    std::string n;
+    for (unsigned char ch : s) if (isalnum(ch)) n += (char)tolower(ch);
+    for (const char* drop : { "pokemon", "version" })
+        for (size_t k; (k = n.find(drop)) != std::string::npos;) n.erase(k, strlen(drop));
+    return n;
+}
+inline bool SvNameMatch(const std::string& cand, const std::string& want)
+{
+    if (want.size() < 3) return false;
+    for (size_t k = cand.find(want); k != std::string::npos; k = cand.find(want, k + 1))
+        if (k + want.size() >= cand.size() || !isdigit((unsigned char)cand[k + want.size()])) return true; // (Black, not Black 2)
+    return false;
+}
+inline std::vector<SvEmuSave> SavesFromEmulators()
+{
+    namespace fs = std::filesystem;
+    const SavesState& s = Saves();
+    std::vector<SvEmuSave> out;
+    if (!s.gameSave.empty() || (!s.ds && s.want)) return out; // (DS and GBA games; 3DS ones keep theirs in a title folder)
+    std::vector<std::string> roots;
+    if (const char* t = getenv("SSR_EMU_HOME")) roots.push_back(t);
+    else
+    {
+#ifdef _WIN32
+        if (const char* a = getenv("APPDATA")) roots.push_back(a);
+        roots.push_back("C:/RetroArch-Win64");
+#elif defined(__ANDROID__)
+        roots.push_back("/storage/emulated/0");
+#else
+        if (const char* h = getenv("HOME")) { roots.push_back(std::string(h) + "/.config"); roots.push_back(std::string(h) + "/.local/share"); }
+#endif
+    }
+    std::vector<std::pair<std::string, std::string>> dirs; // (folder, emulator)
+    // (The same folder said two ways, RetroArch and retroarch on Windows, or with \\ and /: once.)
+    auto key = [](const std::string& d) {
+        std::string k = fs::u8path(d).lexically_normal().generic_u8string();
+#ifdef _WIN32
+        for (char& ch : k) ch = (char)tolower((unsigned char)ch);
+#endif
+        while (k.size() > 1 && k.back() == '/') k.pop_back();
+        return k;
+    };
+    std::vector<std::string> dirKeys;
+    auto addDir = [&](const std::string& d, const std::string& from) {
+        if (d.empty()) return;
+        const std::string k = key(d);
+        if (std::find(dirKeys.begin(), dirKeys.end(), k) != dirKeys.end()) return;
+        dirKeys.push_back(k);
+        dirs.push_back({ d, from });
+    };
+    auto parentOf = [](std::string f) { for (size_t k; (k = f.find("\\\\")) != std::string::npos;) f.erase(k, 1); return fs::u8path(f).parent_path().u8string(); }; // (a TOML path's \\\\ said once)
+    auto lower = [](std::string v) { for (char& ch : v) ch = (char)tolower((unsigned char)ch); return v; };
+    auto ends = [&](const std::string& v, const char* e) { const std::string l = lower(v); const size_t n = strlen(e); return l.size() > n && l.compare(l.size() - n, n, e) == 0; };
+    // (A settings file's paths: a ROM's folder, where the save is kept beside it, and a save folder by its name.)
+    auto readConfig = [&](const std::string& file, const std::string& from) {
+        FILE* f = fopen(file.c_str(), "rb");
+        if (!f) return;
+        char line[2048];
+        while (fgets(line, sizeof line, f))
+        {
+            std::string l = line;
+            const size_t eq = l.find('=');
+            if (eq == std::string::npos) continue;
+            const std::string key = lower(l.substr(0, eq));
+            std::string v = l.substr(eq + 1);
+            while (!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' ' || v.back() == '"' || v.back() == '\'' || v.back() == ',' || v.back() == ']')) v.pop_back();
+            while (!v.empty() && (v[0] == ' ' || v[0] == '"' || v[0] == '\'' || v[0] == '[')) v.erase(0, 1);
+            if (v.empty()) continue;
+            if (ends(v, ".nds") || ends(v, ".gba") || ends(v, ".zip") || ends(v, ".7z")) addDir(parentOf(v), from);
+            else if (key.find("savegamepath") != std::string::npos || key.find("savefilepath") != std::string::npos || key.find("savepath") != std::string::npos) addDir(v, from);
+        }
+        fclose(f);
+    };
+    for (const std::string& r : roots)
+    {
+        for (const char* m : { "/melonDS/melonDS.toml", "/melonDS/melonDS.ini", "/melonds/melonDS.toml" }) readConfig(r + m, "melonDS");
+        for (const char* m : { "/mGBA/config.ini", "/mgba/config.ini" }) readConfig(r + m, "mGBA");
+        addDir(r + "/DraStic/backup", "DraStic");
+        addDir(r + "/DeSmuME/Battery", "DeSmuME");
+        for (const char* ra : { "/RetroArch/saves", "/retroarch/saves", "/saves" })
+        {
+            const std::string d = r + ra;
+            if (strcmp(ra, "/saves") == 0 && r.find("RetroArch") == std::string::npos) continue;
+            addDir(d, "RetroArch");
+            std::error_code ec;
+            for (fs::directory_iterator it(fs::u8path(d), ec), end; !ec && it != end; it.increment(ec)) // (a folder for each core)
+                if (it->is_directory(ec)) addDir(it->path().u8string(), "RetroArch");
+        }
+    }
+    const std::string want = SvNorm(s.name), romN = SvNorm(fs::u8path(s.rom).stem().u8string());
+    const std::string own = key(SvDir(s.save));
+    for (const auto& d : dirs)
+    {
+        std::error_code ec;
+        if (key(d.first) == own) continue;
+        for (fs::directory_iterator it(fs::u8path(d.first), ec), end; !ec && it != end; it.increment(ec))
+        {
+            if (!it->is_regular_file(ec)) continue;
+            const std::string path = it->path().u8string(), e = lower(it->path().extension().u8string());
+            if (e != ".sav" && e != ".dsv" && e != ".srm" && e != ".sa1") continue;
+            const long long size = (long long)it->file_size(ec);
+            if (ec || size < 32768 || size > (long long)(s.ds ? s.dsBytes + 200 : 131072 + 64)) continue;
+            if (s.ds && size < 262144) continue;
+            const std::string stem = SvNorm(it->path().stem().u8string());
+            if (!SvNameMatch(stem, want) && stem != romN) continue;
+            bool seen = false;
+            for (const auto& o : out) if (key(o.path) == key(path)) seen = true;
+            if (seen) continue;
+            SvEmuSave f;
+            f.path = path; f.from = d.second;
+            const auto t = fs::last_write_time(it->path(), ec);
+            if (!ec) f.when = (long long)std::chrono::duration_cast<std::chrono::seconds>(t.time_since_epoch()).count();
+            out.push_back(f);
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const SvEmuSave& a, const SvEmuSave& b) { return a.when > b.when; });
+    return out;
+}
 // MEMORY LINK: the Black and White saves the row can read (the games' own, any in the saves folder
 // whose ROM is not listed, and any in the import folder), each said as who played it.
 struct SvLinkFrom { std::string label, path; };
@@ -516,12 +643,16 @@ inline bool SavesEnter(int row)
     else if (id == SV_IMPORT)
     {
         const std::vector<std::string> files = SavesImports();
+        const std::vector<SvEmuSave> emu = SavesFromEmulators();
         std::vector<std::string> items, paths;
         if (SavesCanPick()) { items.push_back("Choose A File..."); paths.push_back("#pick"); }
-        for (size_t k = 0; k < files.size() && k < 6; k++) { items.push_back(SvFile(files[k])); paths.push_back("#import:" + files[k]); }
+        for (size_t k = 0; k < emu.size() && k < 4; k++) { items.push_back(SvFile(emu[k].path) + "   (" + emu[k].from + ")"); paths.push_back("#import:" + emu[k].path); }
+        for (size_t k = 0; k < files.size() && items.size() < 8; k++) { items.push_back(SvFile(files[k])); paths.push_back("#import:" + files[k]); }
         items.push_back("Close"); paths.push_back("#close");
-        SavesDialog(17, "Import Save", std::string(files.empty() ? "Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here."
+        fprintf(stderr, "[launcher] import: %zu in the import folder, %zu in other emulators\n", files.size(), emu.size());
+        SavesDialog(17, "Import Save", std::string(files.empty() && emu.empty() ? "Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here."
                                                                 : "Choose the save to bring in.")
+                                       + (emu.empty() ? std::string() : std::string(" Saves found in other emulators are listed first, the newest at the top."))
                                        + " Your save as it is now is backed up first" + (cloud ? ", and the new one goes up to the cloud." : "."), items, paths, 0);
     }
 #ifdef SSR_POKEMON_HUB
@@ -1062,7 +1193,7 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
             break;
         }
         case SV_EXPORT: name = "Export Save"; icon = Glass::I_CHEVRON_U; sub = "A copy in the exports folder"; break;
-        case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, or from the import folder" : "From the import folder beside your saves"; break;
+        case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, the import folder, or another emulator's save" : "From the import folder, or another emulator's save"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
         case SV_TRAINER: name = "Trainer Card"; icon = Glass::I_PEOPLE; sub = "Name, ID, money, badges and time played; money and items with editing on"; break;
         case SV_NUZLOCKE: name = "Nuzlocke Report"; icon = Glass::I_INFO; sub = "Where each Pok\xC3\xA9mon was met: the first in each place, and the rest"; break;

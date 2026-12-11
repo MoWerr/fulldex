@@ -1379,3 +1379,7 @@ A: add one to its pocket.	A：ポケットに1つ入れる。
 Choose a pocket, or the Items Bank.	ポケットか道具バンクを選んでください。
 A: change how many, or put it in the Items Bank. B: back to the pockets.	A：個数を変えるか道具バンクに入れる。B：ポケットにもどる。
 Turn on editing to change the bag. B: back to the pockets.	バッグを変えるには編集をオンにしてください。B：ポケットにもどる。
+Saves found in other emulators are listed first, the newest at the top.	ほかのエミュレーターで見つかったセーブが先に、新しい順に並びます。
+A file you choose, the import folder, or another emulator's save	選んだファイル、インポートフォルダー、ほかのエミュレーターのセーブ
+From the import folder, or another emulator's save	インポートフォルダー、またはほかのエミュレーターのセーブから
+Import {}?	{}をインポートしますか？

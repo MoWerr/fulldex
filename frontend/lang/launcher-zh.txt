@@ -1379,3 +1379,7 @@ A: add one to its pocket.	A：向其口袋加入一个。
 Choose a pocket, or the Items Bank.	选择一个口袋或道具银行。
 A: change how many, or put it in the Items Bank. B: back to the pockets.	A：更改数量或放入道具银行。B：返回口袋。
 Turn on editing to change the bag. B: back to the pockets.	要更改背包请先开启编辑。B：返回口袋。
+Saves found in other emulators are listed first, the newest at the top.	在其他模拟器中找到的存档排在前面，最新的在最上面。
+A file you choose, the import folder, or another emulator's save	选择的文件、导入文件夹或其他模拟器的存档
+From the import folder, or another emulator's save	来自导入文件夹或其他模拟器的存档
+Import {}?	导入{}？

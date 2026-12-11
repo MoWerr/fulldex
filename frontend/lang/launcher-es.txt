@@ -1379,3 +1379,7 @@ A: add one to its pocket.	A: añadir uno a su bolsillo.
 Choose a pocket, or the Items Bank.	Elige un bolsillo o el Banco de Objetos.
 A: change how many, or put it in the Items Bank. B: back to the pockets.	A: cambiar la cantidad o guardarlo en el Banco de Objetos. B: volver a los bolsillos.
 Turn on editing to change the bag. B: back to the pockets.	Activa la edición para cambiar la mochila. B: volver a los bolsillos.
+Saves found in other emulators are listed first, the newest at the top.	Las partidas encontradas en otros emuladores aparecen primero, la más reciente arriba.
+A file you choose, the import folder, or another emulator's save	Un archivo que elijas, la carpeta de importación u otro emulador
+From the import folder, or another emulator's save	De la carpeta de importación u otro emulador
+Import {}?	¿Importar {}?
