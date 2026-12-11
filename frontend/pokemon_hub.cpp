@@ -2689,6 +2689,24 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
     return true;
 }
 
+bool Release(Save& s, int box, int slot, std::string& error)
+{
+    if (s.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    const std::vector<Mon> here = box == PARTY ? Party(s) : s.Box(box);
+    bool there = false;
+    int others = 0;
+    for (const Mon& m : here)
+    {
+        if (m.slot == slot && m.species) there = true;
+        else if (m.species && !m.egg) others++;
+    }
+    if (!there) { error = "THERE IS NO POKEMON THERE"; return false; }
+    if (box == PARTY && others == 0) { error = "THE LAST POKEMON IN THE PARTY CANNOT BE RELEASED"; return false; }
+    Take(s, box, slot);
+    s.d->changed = true;
+    return true;
+}
+
 Check CanEvolve(const Save& save, int box, int slot)
 {
     Check c;

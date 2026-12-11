@@ -1160,3 +1160,13 @@ Copy {} Selected To {}	将选中的 {} 只复制到 {}
 Could not copy them. {}	无法复制。{}
 None of them could be copied there.	没有一只能复制到那里。
 {} could not be copied.	{} 只无法复制。
+Release {} Selected	放生选中的 {} 只
+Yes, Release {}	是，放生 {} 只
+Keep Them	保留它们
+Released Pokémon are gone from the save for good. It is backed up first.	放生的宝可梦会从存档中永久消失。会先进行备份。
+{} Pokémon released.	已放生 {} 只宝可梦。
+{} Pokémon released. The save was backed up first.	已放生 {} 只宝可梦。存档已先备份。
+{} could not be released.	{} 只无法放生。
+Could not release them. {}	无法放生。{}
+None of them could be released. {}	没有一只能放生。{}
+The last Pokémon in the party cannot be released	队伍中的最后一只宝可梦无法放生

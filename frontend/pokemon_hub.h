@@ -112,6 +112,9 @@ Check CanMove(const Save& from, int box, int slot, const Save& to);
 // Moves it (in memory only, until Commit). evolve: take the trade evolution if there is one.
 // toBox/toSlot -1: the first free place.
 bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& error, int toBox = -1, int toSlot = -1);
+// RELEASE (PKForge's batch tools): the Pokemon gone from the save (its place left empty, as the game leaves it).
+// Not in a save only read, not an empty place, not the party's last Pokemon that is not an egg. Written at Commit.
+bool Release(Save& save, int box, int slot, std::string& error);
 
 // EVOLVE AS IF TRADED, without moving it: a shortcut the real games never had, so the launcher
 // offers it only when the player has turned it on. Same rules as a trade: the right held item

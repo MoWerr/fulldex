@@ -1160,3 +1160,13 @@ Copy {} Selected To {}	Copia {} selezionati in {}
 Could not copy them. {}	Impossibile copiarli. {}
 None of them could be copied there.	Nessuno poteva essere copiato lì.
 {} could not be copied.	{} non sono stati copiati.
+Release {} Selected	Libera {} selezionati
+Yes, Release {}	Sì, libera {}
+Keep Them	Tienili
+Released Pokémon are gone from the save for good. It is backed up first.	I Pokémon liberati spariscono dal salvataggio per sempre. Prima viene fatto un backup.
+{} Pokémon released.	{} Pokémon liberati.
+{} Pokémon released. The save was backed up first.	{} Pokémon liberati. Prima è stato fatto il backup del salvataggio.
+{} could not be released.	{} non sono stati liberati.
+Could not release them. {}	Impossibile liberarli. {}
+None of them could be released. {}	Non è stato possibile liberarne nessuno. {}
+The last Pokémon in the party cannot be released	L'ultimo Pokémon della squadra non può essere liberato

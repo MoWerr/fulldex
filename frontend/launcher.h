@@ -3651,6 +3651,7 @@ struct MoverState
     int heldSide = 0, heldBox = 0, heldSlot = 0, heldSpecies = 0;
     std::string heldName;
     int gX[2] = { 0, 0 }, gY = 0, gW = 0, gCell = 0, hY[2] = { 0, 0 }, hH = 0;
+    bool releaseAsk = false; // (RELEASE: chosen once, the menu asks Yes or Keep Them)
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
     int nickBox = 0, nickSlot = 0; // (the Pokemon a nickname is for)
@@ -4038,6 +4039,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (mo.species == 0) return {};
         if ((MoverRight(row) ? m.b : m.a) && (MoverRight(row) ? m.b : m.a)->ReadOnly()) return { "Copy As Showdown Text" };
         if (MoverRight(row)) return { "Pick Up", "Copy As Showdown Text" };
+        if (m.releaseAsk && !m.picked.empty()) return { "Yes, Release " + std::to_string(m.picked.size()), "Keep Them" };
         if (m.editMenu)
         {
             if (!HubEditing()) return { "Turn On Editing", "Done" };
@@ -4055,6 +4057,7 @@ inline std::vector<std::string> MoverActions(int row)
         {
             g.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toN);
             if (HubEditing() && m.from != m.to && m.b && !m.b->ReadOnly()) g.push_back("Copy " + std::to_string(m.picked.size()) + " Selected To " + toN);
+            if (m.a && !m.a->ReadOnly()) g.push_back("Release " + std::to_string(m.picked.size()) + " Selected");
             g.push_back("Clear Selection");
         }
         g.push_back("Edit");
@@ -4091,12 +4094,14 @@ inline std::vector<std::string> MoverActions(int row)
         r.push_back("Move To " + toName);
         if (ck.evolvesTo) r.push_back("Move And Evolve");
     }
+    if (m.releaseAsk && !m.picked.empty()) return { "Yes, Release " + std::to_string(m.picked.size()), "Keep Them" };
     if (m.a->Generation() == m.b->Generation()) r.push_back("Swap With One In " + toName);
     r.push_back(MoverPicked(mons[i].box, mons[i].slot) ? "Unselect" : "Select");
     if (!m.picked.empty())
     {
         r.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toName);
         if (HubEditing() && !m.b->ReadOnly()) r.push_back("Copy " + std::to_string(m.picked.size()) + " Selected To " + toName);
+        if (!m.a->ReadOnly()) r.push_back("Release " + std::to_string(m.picked.size()) + " Selected");
         r.push_back("Clear Selection");
     }
     r.push_back("Summary");
@@ -4265,7 +4270,47 @@ inline std::string MoverDo(int row, int act)
         Focus().pact = -1;
         return "";
     }
-    if (a == "Clear Selection") { m.picked.clear(); m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a == "Clear Selection") { m.picked.clear(); m.releaseAsk = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a.rfind("Release ", 0) == 0 && a.size() > 9 && a.compare(a.size() - 9, 9, " Selected") == 0)
+    {
+        m.releaseAsk = true;
+        m.msg = "Released Pok\xC3\xA9mon are gone from the save for good. It is backed up first.";
+        Focus().pact = 0;
+        return "";
+    }
+    if (a == "Keep Them") { m.releaseAsk = false; m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a.rfind("Yes, Release ", 0) == 0)
+    {
+        m.releaseAsk = false;
+        if (!m.a) return "";
+        // (The party's from the last, as the party closes up behind each one taken.)
+        std::vector<std::pair<int, int>> order = m.picked;
+        std::stable_sort(order.begin(), order.end(), [](const std::pair<int, int>& x, const std::pair<int, int>& y) {
+            if ((x.first == PokemonHub::PARTY) != (y.first == PokemonHub::PARTY)) return x.first != PokemonHub::PARTY;
+            return x.first == PokemonHub::PARTY ? x.second > y.second : false; });
+        int released = 0, failed = 0;
+        std::string err, why;
+        for (const auto& p : order)
+        {
+            std::string e1;
+            if (PokemonHub::Release(*m.a, p.first, p.second, e1)) released++;
+            else { failed++; if (why.empty()) why = e1; }
+        }
+        std::vector<std::string> backups;
+        if (released && !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not release them. " + SettingSentence(err);
+        else if (released)
+        {
+            m.msg = std::to_string(released) + " Pok\xC3\xA9mon released." + (m.a->IsBank() ? std::string() : std::string(" The save was backed up first."));
+            if (failed) m.msg += "   \xC2\xB7   " + std::to_string(failed) + " could not be released.";
+        }
+        else m.msg = "None of them could be released. " + SettingSentence(why);
+        fprintf(stderr, "[hub] release %d (%d could not): %s\n", released, failed, m.msg.c_str());
+        m.picked.clear();
+        Focus().pact = -1;
+        MoverOpenSaves(true);
+        Hub().version++;
+        return "";
+    }
     if (a.rfind("Copy ", 0) == 0 && a.find(" Selected To ") != std::string::npos)
     {
         if (!m.a || !m.b || !HubEditing()) return "";

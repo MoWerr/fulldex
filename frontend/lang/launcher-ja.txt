@@ -1160,3 +1160,13 @@ Copy {} Selected To {}	選んだ {} 匹を {} にコピー
 Could not copy them. {}	コピーできませんでした。{}
 None of them could be copied there.	どれもそこにはコピーできませんでした。
 {} could not be copied.	{} 匹はコピーできませんでした。
+Release {} Selected	選んだ {} 匹を逃がす
+Yes, Release {}	はい、{} 匹を逃がす
+Keep Them	逃がさない
+Released Pokémon are gone from the save for good. It is backed up first.	逃がしたポケモンはセーブデータから完全にいなくなります。先にバックアップします。
+{} Pokémon released.	{} 匹のポケモンを逃がしました。
+{} Pokémon released. The save was backed up first.	{} 匹のポケモンを逃がしました。セーブデータは先にバックアップしました。
+{} could not be released.	{} 匹は逃がせませんでした。
+Could not release them. {}	逃がせませんでした。{}
+None of them could be released. {}	どれも逃がせませんでした。{}
+The last Pokémon in the party cannot be released	手持ちの最後のポケモンは逃がせません

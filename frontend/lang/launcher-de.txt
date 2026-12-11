@@ -1160,3 +1160,13 @@ Copy {} Selected To {}	{} ausgewählte nach {} kopieren
 Could not copy them. {}	Sie konnten nicht kopiert werden. {}
 None of them could be copied there.	Keines konnte dorthin kopiert werden.
 {} could not be copied.	{} konnten nicht kopiert werden.
+Release {} Selected	{} ausgewählte freilassen
+Yes, Release {}	Ja, {} freilassen
+Keep Them	Behalten
+Released Pokémon are gone from the save for good. It is backed up first.	Freigelassene Pokémon sind endgültig aus dem Spielstand verschwunden. Er wird vorher gesichert.
+{} Pokémon released.	{} Pokémon freigelassen.
+{} Pokémon released. The save was backed up first.	{} Pokémon freigelassen. Der Spielstand wurde vorher gesichert.
+{} could not be released.	{} konnten nicht freigelassen werden.
+Could not release them. {}	Sie konnten nicht freigelassen werden. {}
+None of them could be released. {}	Keines konnte freigelassen werden. {}
+The last Pokémon in the party cannot be released	Das letzte Pokémon im Team kann nicht freigelassen werden
