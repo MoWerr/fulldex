@@ -76,6 +76,13 @@ inline Table& For(int lang)
     }
     return t;
 }
+// (A dot after a short word, "Mr. Mime", "Lv. 5", "No. 25", does not end a sentence.)
+inline bool ShortWordBefore(const std::string& s, size_t dot)
+{
+    size_t b = dot;
+    while (b > 0 && isalnum((unsigned char)s[b - 1])) b--;
+    return dot - b <= 3 && dot > b && isupper((unsigned char)s[b]);
+}
 inline std::string Look(Table& t, const std::string& s, int depth);
 inline bool Match(const Pattern& p, const std::string& low, const std::string& s, std::vector<std::string>& caps)
 {
@@ -131,7 +138,7 @@ inline std::string Look(Table& t, const std::string& s, int depth)
         std::vector<std::string> parts;
         size_t st = 0;
         for (size_t i = 0; i + 1 < s.size(); i++)
-            if ((s[i] == '.' || s[i] == '!' || s[i] == '?') && s[i + 1] == ' ' && i > st)
+            if ((s[i] == '.' || s[i] == '!' || s[i] == '?') && s[i + 1] == ' ' && i > st && !(s[i] == '.' && ShortWordBefore(s, i)))
             {
                 parts.push_back(s.substr(st, i + 1 - st));
                 st = i + 1;

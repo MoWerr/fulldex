@@ -1548,6 +1548,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     const int kb = Launcher::Focus().kbFor;
                     if ((kb == 22 || kb == 23) && getenv("SSR_EDIT_QUERY")) { Launcher::MoverBagTyped(getenv("SSR_EDIT_QUERY"), kb); Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0; }
                 }
+                if (getenv("SSR_BAG_PACT")) Launcher::Focus().pact = atoi(getenv("SSR_BAG_PACT"));
                 fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
                 for (const auto& a : Launcher::MoverActions(1)) fprintf(stderr, "[hub] test: row %s\n", a.c_str());
             }

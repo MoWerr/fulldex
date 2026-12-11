@@ -1366,3 +1366,16 @@ The save was backed up first.	먼저 세이브를 백업했습니다.
 Both saves were backed up first.	먼저 두 세이브를 모두 백업했습니다.
 The saves were backed up first.	먼저 세이브들을 백업했습니다.
 The game's save was backed up first.	먼저 게임 세이브를 백업했습니다.
+Placed {} Pokémon in Pokédex order.	{}마리를 도감 순서로 배치했습니다.
+{} did not fit and are still in the Items Bank.	{}개는 들어가지 않아 도구 뱅크에 남아 있습니다.
+THE POCKET HOLDS NO MORE OF IT	주머니에 더 넣을 수 없습니다
+Most In A Stack	최대 개수
+This pocket is empty.	이 주머니는 비어 있습니다.
+Nothing is in the Items Bank yet.	도구 뱅크에 아직 아무것도 없습니다.
+Nothing matches.	일치하는 것이 없습니다.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	개수 바꾸기로 개수를 정합니다(0이면 뺍니다). 도구 뱅크에 넣으면 다른 게임에서 쓸 수 있습니다.
+Items kept here can go into any of your games that has them. A: take it into this game.	여기 있는 도구는 그 도구가 있는 어떤 게임에도 넣을 수 있습니다. A: 이 게임으로 가져오기.
+A: add one to its pocket.	A: 주머니에 하나 넣기.
+Choose a pocket, or the Items Bank.	주머니나 도구 뱅크를 고르세요.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: 개수 바꾸기 또는 도구 뱅크에 넣기. B: 주머니로 돌아가기.
+Turn on editing to change the bag. B: back to the pockets.	가방을 바꾸려면 편집을 켜세요. B: 주머니로 돌아가기.

@@ -3448,6 +3448,12 @@ std::string ItemName(int id, const std::string& lang)
     return Named(l, [&](pksm::Language x) { return i18n::item(x, (u16)id); });
 }
 
+std::string SpeciesIn(int species, const std::string& lang)
+{
+    const pksm::Language l = LangOf(lang);
+    return Named(l, [&](pksm::Language x) { return i18n::species(x, pksm::Species{(u16)species}); });
+}
+
 std::vector<BagPouch> Bag(const Save& save, const std::string& lang)
 {
     std::vector<BagPouch> out;
@@ -3502,8 +3508,10 @@ bool SetBagCount(Save& save, int pouch, int slot, int count, std::string& error)
     return true;
 }
 
-bool AddBagItem(Save& save, int id, int count, std::string& error)
+// (added: how many went in; a pocket full of it already takes none, and the rest stays where it came from.)
+bool AddBagItem(Save& save, int id, int count, std::string& error, int* added)
 {
+    if (added) *added = 0;
     pksm::Sav* sv = BagSav(save);
     if (!sv || save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     const int pouch = BagPouchOf(save, id);
@@ -3519,9 +3527,12 @@ bool AddBagItem(Save& save, int id, int count, std::string& error)
         if (!it) continue;
         if ((int)it->id() == id)
         {
-            it->count((u16)std::min(most, (int)it->count() + count));
+            const int before = (int)it->count(), after = std::min(most, before + std::max(1, count));
+            if (after <= before) { error = "THE POCKET HOLDS NO MORE OF IT"; return false; }
+            it->count((u16)after);
             sv->item(*it, p, (u16)i);
             save.d->changed = true;
+            if (added) *added = after - before;
             return true;
         }
         if (!it->id() && empty < 0) empty = i;
@@ -3532,6 +3543,7 @@ bool AddBagItem(Save& save, int id, int count, std::string& error)
     it->count((u16)std::min(most, std::max(1, count)));
     sv->item(*it, p, (u16)empty);
     save.d->changed = true;
+    if (added) *added = (int)it->count();
     return true;
 }
 

@@ -1366,3 +1366,16 @@ The save was backed up first.	Prima è stato fatto un backup del salvataggio.
 Both saves were backed up first.	Prima è stato fatto un backup di entrambi i salvataggi.
 The saves were backed up first.	Prima è stato fatto un backup dei salvataggi.
 The game's save was backed up first.	Prima è stato fatto un backup del salvataggio del gioco.
+Placed {} Pokémon in Pokédex order.	{} Pokémon messi in ordine di Pokédex.
+{} did not fit and are still in the Items Bank.	{} non entravano e restano nella Banca Strumenti.
+THE POCKET HOLDS NO MORE OF IT	LA TASCA NON NE CONTIENE ALTRI
+Most In A Stack	Massimo per casella
+This pocket is empty.	Questa tasca è vuota.
+Nothing is in the Items Bank yet.	Nella Banca Strumenti non c'è ancora nulla.
+Nothing matches.	Nessun risultato.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Cambia il numero imposta quanti (0 lo toglie). Metti nella Banca Strumenti lo tiene per gli altri giochi.
+Items kept here can go into any of your games that has them. A: take it into this game.	Gli strumenti qui possono andare in ogni tuo gioco che li ha. A: portalo in questo gioco.
+A: add one to its pocket.	A: aggiungine uno alla sua tasca.
+Choose a pocket, or the Items Bank.	Scegli una tasca o la Banca Strumenti.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: cambia quanti o mettilo nella Banca Strumenti. B: torna alle tasche.
+Turn on editing to change the bag. B: back to the pockets.	Attiva la modifica per cambiare la borsa. B: torna alle tasche.

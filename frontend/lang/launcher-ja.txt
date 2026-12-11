@@ -1366,3 +1366,16 @@ The save was backed up first.	先にセーブをバックアップしました�
 Both saves were backed up first.	先に両方のセーブをバックアップしました。
 The saves were backed up first.	先にセーブをバックアップしました。
 The game's save was backed up first.	先にゲームのセーブをバックアップしました。
+Placed {} Pokémon in Pokédex order.	{}匹を図鑑の順に並べました。
+{} did not fit and are still in the Items Bank.	{}個は入りきらず、道具バンクに残っています。
+THE POCKET HOLDS NO MORE OF IT	ポケットにこれ以上入りません
+Most In A Stack	最大数
+This pocket is empty.	このポケットは空です。
+Nothing is in the Items Bank yet.	道具バンクにはまだ何もありません。
+Nothing matches.	見つかりません。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	個数を変えるで数を決めます（0で取り出し）。道具バンクに入れるとほかのゲームで使えます。
+Items kept here can go into any of your games that has them. A: take it into this game.	ここの道具は、その道具があるゲームならどれにでも入れられます。A：このゲームに入れる。
+A: add one to its pocket.	A：ポケットに1つ入れる。
+Choose a pocket, or the Items Bank.	ポケットか道具バンクを選んでください。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：個数を変えるか道具バンクに入れる。B：ポケットにもどる。
+Turn on editing to change the bag. B: back to the pockets.	バッグを変えるには編集をオンにしてください。B：ポケットにもどる。

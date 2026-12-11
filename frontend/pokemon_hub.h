@@ -254,9 +254,10 @@ std::vector<BagPouch> Bag(const Save& save, const std::string& lang);
 // How many in a pocket's place (0: takes it away, the rest closing up); an item into its own pocket (to its stack, or
 // the first free place); the items the game has whose names hold `query`; an item's name; its pocket (-1: none).
 bool SetBagCount(Save& save, int pouch, int slot, int count, std::string& error);
-bool AddBagItem(Save& save, int id, int count, std::string& error);
+bool AddBagItem(Save& save, int id, int count, std::string& error, int* added = nullptr);
 std::vector<std::pair<int, std::string>> BagChoices(const Save& save, const std::string& query, const std::string& lang, size_t max);
 std::string ItemName(int id, const std::string& lang);
+std::string SpeciesIn(int species, const std::string& lang); // (a species' name in the player's language)
 int BagPouchOf(const Save& save, int id);
 // LIVING DEX AUTOPILOT (PKForge's): the whole Bank in Pokedex order, one of each kind in its own place (box 1 holds
 // numbers 1 to 30, and so on), every other one after, as they are (a ROM hack's Pokemon too). Up to the end of the

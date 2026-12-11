@@ -1728,6 +1728,7 @@ inline void DrawSnowFlakes(Canvas& c)
     const int w = c.w, h = c.h;
     const float u = std::max(1.0f, std::min(w, h) / 720.0f), t = SnowSeconds(), pile = SnowPile();
     const int n = std::max(30, (int)((float)w * h / (6000.0f * u * u)));
+    const int keep = Focus().page >= 0 ? 3 : 28;
     uint32_t seed = 0x5EA50D1Du;
     auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (float)(seed >> 8) / 16777216.0f; };
     for (int i = 0; i < n; i++)
@@ -1746,10 +1747,11 @@ inline void DrawSnowFlakes(Canvas& c)
             const size_t k = (size_t)y * w + x;
             // (Something is drawn there, a card, a button, text: the snow stays behind it. A faint tint over the
             // background, as the phone's list area has, still lets it show.)
+            // (On a page beside the list, the Hub's or Settings', its glass panels count as drawn: no snow on them.)
             const uint32_t p0 = c.px[k], b0 = c.backdrop[k];
             if (p0 != b0)
                 for (int sh = 0; sh <= 16; sh += 8)
-                    if (std::abs((int)(p0 >> sh & 255) - (int)(b0 >> sh & 255)) > 28) return;
+                    if (std::abs((int)(p0 >> sh & 255) - (int)(b0 >> sh & 255)) > keep) return;
             uint32_t p = c.px[k]; SnowBlend(p, al); drawn.push_back({ k, c.px[k], p }); c.px[k] = p;
         };
         for (int y = ya; y <= yb; y++)
@@ -3682,6 +3684,11 @@ struct MoverState
     // (THE BAG and THE ITEMS BANK: bagLevel 1 the pockets, 2 a pocket's items (bagPage of them), 3 items found to
     // add, 4 an item's actions, 5 the Items Bank.)
     int bagLevel = 0, bagPouch = 0, bagSlot = -1, bagPage = 0;
+    // (THE BAG on the big panel: the item last chosen (to come back to), its columns and first row shown, and where
+    // each was drawn, for a tap.)
+    int bagItem = 0, bagCols = 2, bagScroll = 0;
+    struct BagHit { int x = 0, y = 0, w = 0, h = 0, act = 0; };
+    std::vector<BagHit> bagHit;
     bool dexAsk = false; // (LIVING DEX AUTOPILOT: asked to go ahead)
     std::vector<std::pair<int, std::string>> bagFound;
     std::vector<FoundMon> found;
@@ -5478,8 +5485,8 @@ inline std::string MoverDo(int row, int act)
             else
             {
                 std::string names;
-                for (size_t k = 0; k < missing.size() && k < 5; k++) names += (k ? ", " : "") + MonName(PokemonHub::DexSpeciesInfo(missing[k]).name);
-                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? " and more." : "."))
+                for (size_t k = 0; k < missing.size() && k < 5; k++) names += (k ? ", " : "") + PokemonHub::SpeciesIn(missing[k], HubLangCode());
+                m.msg = "Placed " + std::to_string(placed) + " Pok\xC3\xA9mon in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? " and more." : "."))
                       + (extra ? " " + std::to_string(extra) + " more after them." : std::string());
             }
             m.box = 0;
@@ -5488,7 +5495,7 @@ inline std::string MoverDo(int row, int act)
             Hub().version++;
             return "";
         }
-        if (a == "Open The Bag") { m.bagLevel = 1; m.bagPage = 0; Focus().pact = 0; m.msg.clear(); return ""; }
+        if (a == "Open The Bag") { m.bagLevel = 1; m.bagPage = 0; m.bagScroll = 0; m.bagItem = 0; Focus().pact = 0; m.msg.clear(); return ""; }
         if (a == "Find A Pok\xC3\xA9mon" || (m.findMenu && a == "Search Again")) { GlassFocus& K = Focus(); K.kbFor = 21; K.text = m.findQuery; K.dialog = 3; K.drow = 0; return ""; }
         if (m.findMenu && a != "Cancel" && act >= 0 && act < (int)m.found.size())
         {
@@ -5913,6 +5920,116 @@ inline bool ItemsBankSave(const std::map<int, int>& b)
     std::filesystem::rename(std::filesystem::u8path(path + ".tmp"), std::filesystem::u8path(path), ec);
     return !ec;
 }
+// ITEM ICONS, from the player's own HeartGold / SoulSilver ROM (or a hack of it), as the box icons come from their
+// DS ROM: its item_icon NARC (a/0/1/8) and the ARM9's table of each item's icon and palette, found by its look
+// (entries of four numbers: data, icon, palette, Gen 3 number; the data number is the item's own for the first 99).
+// Read once; an item with none (newer than HeartGold, or no such ROM): no icon.
+#ifdef SSR_POKEMON_HUB
+struct ItemIconSet { bool tried = false; std::vector<std::vector<uint8_t>> narc; std::vector<uint8_t> arm; size_t table = 0; int count = 0; std::map<int, std::vector<uint32_t>> done; };
+inline ItemIconSet& ItemIcons() { static ItemIconSet s; return s; }
+inline bool ItemIcon(int id, std::vector<uint32_t>& out)
+{
+    ItemIconSet& I = ItemIcons();
+    if (!I.tried)
+    {
+        I.tried = true;
+        for (int hacks = 0; hacks < 2 && !I.count; hacks++)
+            for (const Game& g : RomList())
+            {
+                if (!g.known || g.platform != DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+                if (g.code.rfind("IPK", 0) != 0 && g.code.rfind("IPG", 0) != 0) continue;
+                FILE* f = fopen(g.rom.c_str(), "rb");
+                if (!f) continue;
+                std::vector<std::vector<uint8_t>> narc = Companion::Narc(RomFileFrom(f, "a/0/1/8"));
+                std::vector<uint8_t> h, head, arm;
+                if (!narc.empty() && RomPart(f, 0, 0x200, h))
+                {
+                    const uint32_t off = h[0x20] | h[0x21] << 8 | h[0x22] << 16 | (uint32_t)h[0x23] << 24;
+                    const uint32_t size = h[0x2C] | h[0x2D] << 8 | h[0x2E] << 16 | (uint32_t)h[0x2F] << 24;
+                    if (size <= 0x400000 && off <= 0x100000 && RomPart(f, 0, off + size, head)) arm = Companion::RomArm9(head);
+                }
+                fclose(f);
+                const int nc = (int)narc.size();
+                auto at = [&](size_t o) { return (int)(arm[o] | arm[o + 1] << 8); };
+                for (size_t o = 0; nc > 0 && o + 8 * 120 <= arm.size() && !I.count; o += 2)
+                {
+                    bool ok = true;
+                    for (int i = 1; i < 100 && ok; i++) { const size_t e = o + 8 * (size_t)i; ok = at(e) == i && at(e + 2) < nc && at(e + 4) < nc; }
+                    if (!ok) continue;
+                    int n = 0;
+                    while (n < 1000 && o + 8 * (size_t)(n + 1) <= arm.size() && at(o + 8 * n + 2) < nc && at(o + 8 * n + 4) < nc) n++;
+                    I.table = o; I.count = n;
+                }
+                if (I.count)
+                {
+                    I.narc = std::move(narc); I.arm = std::move(arm);
+                    fprintf(stderr, "[hub] item icons from %s: %d\n", g.rom.c_str(), I.count);
+                    break;
+                }
+            }
+    }
+    if (id <= 0 || id >= I.count) return false;
+    const auto it = I.done.find(id);
+    if (it != I.done.end()) { out = it->second; return !out.empty(); }
+    std::vector<uint32_t> px;
+    const size_t e = I.table + 8 * (size_t)id;
+    const int icon = I.arm[e + 2] | I.arm[e + 3] << 8, pal = I.arm[e + 4] | I.arm[e + 5] << 8;
+    const std::vector<std::vector<uint32_t>> pals = CompanionIcons::Palettes(I.narc[pal]);
+    if (!pals.empty()) CompanionIcons::Icon(I.narc[icon], pals[0], px);
+    I.done[id] = px;
+    out = px;
+    return !px.empty();
+}
+#else
+inline bool ItemIcon(int, std::vector<uint32_t>&) { return false; }
+#endif
+// THE BAG on the big panel (PKHeX's item grid, for a controller): while it is open, the left panel is the pocket
+// (or the pockets, the items found, the Items Bank) as a grid, the right panel what can be done.
+inline bool BagSheet()
+{
+    MoverState& m = Mover();
+    return m.open && m.bagLevel > 0 && m.a && m.grid && !m.swapping && Focus().prow == 1;
+}
+// (How many of the actions, from the first, are the grid's: the rest are the right panel's buttons.)
+inline int BagTableN()
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    if (!m.a) return 0;
+    if (m.bagLevel == 1) return (int)PokemonHub::Bag(*m.a, HubLangCode()).size() + 1;
+    if (m.bagLevel == 2) { for (const auto& p : PokemonHub::Bag(*m.a, HubLangCode())) if (p.pouch == m.bagPouch) return (int)p.items.size(); return 0; }
+    if (m.bagLevel == 3) return (int)m.bagFound.size();
+    if (m.bagLevel == 5) return (int)ItemsBankLoad().size();
+#endif
+    return 0;
+}
+// (What the bag's cursor is on: an item (its number, how many, its pocket) or a pocket; for the right panel and the
+// second screen.)
+inline void BagChosen(int& id, int& count, std::string& title, std::string& pocket)
+{
+    id = 0; count = -1; title.clear(); pocket.clear();
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    if (!m.a) return;
+    const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+    const int ni = m.bagLevel == 4 ? 0 : BagTableN(), at = m.bagLevel == 4 ? m.bagItem : Focus().pact;
+    const PokemonHub::BagPouch* pouch = nullptr;
+    for (const auto& p : bag) if (p.pouch == m.bagPouch) pouch = &p;
+    if (m.bagLevel == 1)
+    {
+        if (at >= 0 && at < (int)bag.size()) { title = LauncherText::Tr(bag[at].name); count = (int)bag[at].items.size(); }
+        else if (at == (int)bag.size()) { title = LauncherText::Tr("Items Bank"); count = (int)ItemsBankLoad().size(); }
+        else title = LauncherText::Tr("Pockets");
+    }
+    else if ((m.bagLevel == 2 || m.bagLevel == 4) && pouch && at >= 0 && at < (int)pouch->items.size() && (m.bagLevel == 4 || at < ni))
+    { id = pouch->items[at].id; count = pouch->items[at].count; title = pouch->items[at].name; pocket = LauncherText::Tr(pouch->name); }
+    else if (m.bagLevel == 3 && at >= 0 && at < (int)m.bagFound.size())
+    { id = m.bagFound[at].first; title = m.bagFound[at].second; const int pp = PokemonHub::BagPouchOf(*m.a, id); for (const auto& p : bag) if (p.pouch == pp) pocket = LauncherText::Tr(p.name); }
+    else if (m.bagLevel == 5 && at >= 0 && at < ni)
+    { int k = 0; for (const auto& x : ItemsBankLoad()) if (k++ == at) { id = x.first; count = x.second; title = PokemonHub::ItemName(id, HubLangCode()); } }
+    else title = LauncherText::Tr(m.bagLevel == 5 ? "Items Bank" : m.bagLevel == 3 ? "Add An Item" : pouch ? pouch->name : "Bag");
+#endif
+}
 inline std::vector<std::string> BagActions()
 {
     std::vector<std::string> v;
@@ -5930,12 +6047,10 @@ inline std::vector<std::string> BagActions()
     }
     else if (m.bagLevel == 2)
     {
-        const PokemonHub::BagPouch* p = pouchAt();
-        const int n = p ? (int)p->items.size() : 0, first = m.bagPage * 8;
-        for (int i = first; i < n && i < first + 8; i++) v.push_back(p->items[i].name + "   \xC3\x97 " + std::to_string(p->items[i].count));
-        if (first + 8 < n) v.push_back("Next Page");
-        if (m.bagPage > 0) v.push_back("Previous Page");
+        if (const PokemonHub::BagPouch* p = pouchAt())
+            for (const auto& it : p->items) v.push_back(it.name + "   \xC3\x97 " + std::to_string(it.count));
         if (HubEditing()) v.push_back("Add An Item");
+        else v.push_back("Turn On Editing");
         v.push_back("Back");
     }
     else if (m.bagLevel == 3)
@@ -5947,9 +6062,8 @@ inline std::vector<std::string> BagActions()
     else if (m.bagLevel == 4) v = { "Change The Number", "Put In The Items Bank", "Back" };
     else if (m.bagLevel == 5)
     {
-        const std::map<int, int> ib = ItemsBankLoad();
-        int k = 0;
-        for (const auto& x : ib) { if (k++ >= 8) break; v.push_back(PokemonHub::ItemName(x.first, HubLangCode()) + "   \xC3\x97 " + std::to_string(x.second)); }
+        for (const auto& x : ItemsBankLoad()) v.push_back(PokemonHub::ItemName(x.first, HubLangCode()) + "   \xC3\x97 " + std::to_string(x.second));
+        if (!HubEditing()) v.push_back("Turn On Editing");
         v.push_back("Back");
     }
 #endif
@@ -5967,6 +6081,51 @@ inline void BagCommit(const std::string& done)
     Hub().version++;
 #endif
 }
+// (B in the bag: up a level, back on what was chosen there; from the pockets, the bag closes.)
+inline void BagBack()
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    GlassFocus& F = Focus();
+    m.msg.clear();
+    if (m.bagLevel == 1) { m.bagLevel = 0; F.pact = -1; Hub().version++; return; }
+    if (m.bagLevel == 3 || m.bagLevel == 4) { m.bagLevel = 2; F.pact = std::max(0, std::min(m.bagItem, BagTableN() - 1)); }
+    else
+    {
+        int at = 0;
+        if (m.bagLevel == 5) at = BagTableN();
+        else if (m.a) { const auto bag = PokemonHub::Bag(*m.a, HubLangCode()); for (int k = 0; k < (int)bag.size(); k++) if (bag[k].pouch == m.bagPouch) at = k; }
+        m.bagLevel = 1;
+        F.pact = at;
+    }
+    m.bagScroll = 0;
+    Hub().version++;
+#endif
+}
+// (The D-pad in the bag: the grid by rows and columns; right off its last column to the buttons, left back.)
+inline void BagMove(int dir)
+{
+    MoverState& m = Mover();
+    GlassFocus& F = Focus();
+    const int na = (int)BagActions().size(), ni = m.bagLevel == 4 ? 0 : BagTableN(), C = std::max(1, m.bagCols);
+    int p = F.pact;
+    if (p < 0 || p >= na) { F.pact = 0; return; }
+    if (p < ni)
+    {
+        const int col = p % C;
+        if (dir == 1) { if (col > 0) p--; }
+        else if (dir == 2) { if (col < C - 1 && p + 1 < ni) p++; else if (ni < na) { m.bagItem = p; p = ni; } }
+        else if (dir == 3) { if (p - C >= 0) p -= C; }
+        else if (dir == 4) { if (p + C < ni) p += C; else if (p / C < (ni - 1) / C) p = ni - 1; else if (ni < na) { m.bagItem = p; p = ni; } }
+    }
+    else
+    {
+        if (dir == 3) { if (p > ni) p--; else if (ni > 0) p = std::max(0, std::min(m.bagItem, ni - 1)); }
+        else if (dir == 4) { if (p + 1 < na) p++; }
+        else if (dir == 1 && ni > 0) p = std::max(0, std::min(m.bagItem, ni - 1));
+    }
+    F.pact = p;
+}
 inline void BagDo(int act)
 {
 #ifdef SSR_POKEMON_HUB
@@ -5976,29 +6135,30 @@ inline void BagDo(int act)
     const std::string a = acts[act];
     auto keyboard = [&](int kb, const std::string& text) { GlassFocus& K = Focus(); K.kbFor = kb; K.text = text; K.dialog = 3; K.drow = 0; };
     const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+    const int ni = m.bagLevel == 4 ? 0 : BagTableN();
     m.msg.clear();
-    if (a == "Cancel") { m.bagLevel = 0; Focus().pact = -1; return; }
-    if (a == "Turn On Editing") { HubEditingSet(true); m.msg = "Editing is on. The save is backed up before each change."; return; }
-    if (a == "Back") { m.bagLevel = m.bagLevel == 4 ? 2 : m.bagLevel == 3 ? 2 : 1; Focus().pact = 0; return; }
+    if (act >= ni)
+    {
+        if (a == "Cancel") { m.bagLevel = 0; Focus().pact = -1; return; }
+        if (a == "Turn On Editing") { HubEditingSet(true); m.msg = "Editing is on. The save is backed up before each change."; Focus().pact = std::max(0, std::min(m.bagItem, BagTableN() - 1)); return; }
+        if (a == "Back") { BagBack(); return; }
+        if (a == "Add An Item" || a == "Search Again") { keyboard(23, ""); return; }
+    }
     if (m.bagLevel == 1)
     {
-        if (act < (int)bag.size()) { m.bagPouch = bag[act].pouch; m.bagLevel = 2; m.bagPage = 0; Focus().pact = 0; }
-        else if (act == (int)bag.size()) { m.bagLevel = 5; Focus().pact = 0; }
+        if (act < (int)bag.size()) { m.bagPouch = bag[act].pouch; m.bagLevel = 2; m.bagScroll = 0; m.bagItem = 0; Focus().pact = 0; }
+        else if (act == (int)bag.size()) { m.bagLevel = 5; m.bagScroll = 0; m.bagItem = 0; Focus().pact = 0; }
         return;
     }
     if (m.bagLevel == 2)
     {
-        if (a == "Next Page") { m.bagPage++; Focus().pact = 0; return; }
-        if (a == "Previous Page") { m.bagPage = std::max(0, m.bagPage - 1); Focus().pact = 0; return; }
-        if (a == "Add An Item") { keyboard(23, ""); return; }
         if (!HubEditing()) { m.msg = "Turn on editing to change the bag."; return; }
         for (const auto& p : bag)
-            if (p.pouch == m.bagPouch && m.bagPage * 8 + act < (int)p.items.size()) { m.bagSlot = p.items[m.bagPage * 8 + act].slot; m.bagLevel = 4; Focus().pact = 0; }
+            if (p.pouch == m.bagPouch && act < (int)p.items.size()) { m.bagSlot = p.items[act].slot; m.bagItem = act; m.bagLevel = 4; Focus().pact = 0; }
         return;
     }
     if (m.bagLevel == 3)
     {
-        if (a == "Search Again") { keyboard(23, ""); return; }
         if (act < (int)m.bagFound.size())
         {
             std::string err;
@@ -6006,7 +6166,10 @@ inline void BagDo(int act)
             if (!PokemonHub::AddBagItem(*m.a, id, 1, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
             m.bagPouch = PokemonHub::BagPouchOf(*m.a, id);
             m.bagLevel = 2;
-            Focus().pact = 0;
+            m.bagItem = 0;
+            for (const auto& p : PokemonHub::Bag(*m.a, HubLangCode()))
+                if (p.pouch == m.bagPouch) for (int k = 0; k < (int)p.items.size(); k++) if (p.items[k].id == id) m.bagItem = k;
+            Focus().pact = m.bagItem;
             BagCommit("Added.");
         }
         return;
@@ -6023,7 +6186,8 @@ inline void BagDo(int act)
             if (!PokemonHub::SetBagCount(*m.a, m.bagPouch, m.bagSlot, 0, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
             ib[id] += count;
             if (!ItemsBankSave(ib)) { m.msg = "Could not write the Items Bank."; MoverOpenSaves(true); return; }
-            m.bagLevel = 2; Focus().pact = 0;
+            m.bagLevel = 2;
+            Focus().pact = std::max(0, std::min(m.bagItem, BagTableN() - 2));
             BagCommit("Put in the Items Bank.");
         }
         return;
@@ -6036,11 +6200,16 @@ inline void BagDo(int act)
         for (auto& x : ib)
             if (k++ == act)
             {
+                // (Only what the pocket takes leaves the Items Bank; the rest stays for later.)
                 std::string err;
-                if (!PokemonHub::AddBagItem(*m.a, x.first, x.second, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
-                ib.erase(x.first);
+                int added = 0;
+                if (!PokemonHub::AddBagItem(*m.a, x.first, x.second, err, &added)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
+                const int left = x.second - added;
+                if (left > 0) x.second = left; else ib.erase(x.first);
                 if (!ItemsBankSave(ib)) { m.msg = "Could not write the Items Bank."; MoverOpenSaves(true); return; }
-                BagCommit("Taken into this game.");
+                m.bagItem = act;
+                Focus().pact = std::max(0, std::min(act, (int)ib.size() - 1));
+                BagCommit(left > 0 ? "Taken into this game. " + std::to_string(left) + " did not fit and are still in the Items Bank." : std::string("Taken into this game."));
                 return;
             }
     }
@@ -6054,8 +6223,9 @@ inline void MoverBagTyped(const std::string& text, int kb)
     if (!m.a) return;
     if (kb == 23)
     {
-        m.bagFound = PokemonHub::BagChoices(*m.a, text, HubLangCode(), 9);
+        m.bagFound = PokemonHub::BagChoices(*m.a, text, HubLangCode(), 12);
         m.bagLevel = 3;
+        m.bagScroll = 0;
         Focus().pact = 0;
         m.msg = m.bagFound.empty() ? "Nothing matches " + text + "." : "";
         Hub().version++;
@@ -6064,7 +6234,7 @@ inline void MoverBagTyped(const std::string& text, int kb)
     std::string err;
     if (text.empty() || !PokemonHub::SetBagCount(*m.a, m.bagPouch, m.bagSlot, atoi(text.c_str()), err)) { m.msg = "Could not change it. " + SettingSentence(err.empty() ? std::string("TYPE A NUMBER") : err); return; }
     m.bagLevel = 2;
-    Focus().pact = 0;
+    Focus().pact = std::max(0, std::min(m.bagItem, BagTableN() - 1));
     BagCommit("Changed.");
 #endif
 }
@@ -8083,6 +8253,7 @@ inline bool PageMove(int dir)
         const int n = F.page == SIDE_HUB ? HubRows() : (int)RomList().size();
         const int na = F.page == SIDE_HUB ? (int)HubActions(F.prow).size() : RomActions();
         if (F.page == SIDE_HUB && F.pact >= 0 && SheetMode() && !Mover().sheet.empty()) { SheetMove(dir); return true; } // (the editor sheet: a grid)
+        if (F.page == SIDE_HUB && F.side < 0 && BagSheet()) { BagMove(dir); return true; } // (the bag: a grid)
         if (F.pact >= 0)
         {
             if (dir == 3) F.pact = std::max(0, F.pact - 1);
@@ -8134,6 +8305,7 @@ inline bool PageBack()
     if (F.page == SIDE_LAUNCHER && F.side < 0 && LauncherMode() == 3) { LauncherMode() = 2; F.prow = 2; F.rScroll = 0; Themes().msg.clear(); Hub().version++; return true; } // (the Library: back to My Themes)
     if (F.page == SIDE_LAUNCHER && F.side < 0 && LauncherMode() != 0) { F.prow = LauncherMode() == 1 ? 1 : 2; LauncherMode() = 0; F.rScroll = 0; Themes().msg.clear(); Hub().version++; return true; } // (back to its menu)
     if (F.page == SIDE_HUB && F.side < 0 && HubMode() == 3 && !Mover().open) return SavesBack(); // (Manage Saves: off a slot, then the games)
+    if (F.page == SIDE_HUB && F.side < 0 && BagSheet()) { BagBack(); return true; } // (the bag: up a level)
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().held) { Mover().held = false; Mover().msg.clear(); Hub().version++; return true; }
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().editMenu) { Mover().editMenu = false; Mover().msg.clear(); Hub().version++; return true; }
     if (F.page == SIDE_HUB && F.side < 0 && F.pact < 0 && Mover().open && Mover().swapping) { Mover().swapping = false; Mover().put = -1; Mover().msg.clear(); Hub().version++; return true; }
@@ -8198,6 +8370,11 @@ inline int RomActionAt(int x, int y)
 {
     const GlassFocus& f = Focus();
     if (f.page == SIDE_HUB && HubMode() == 3 && !Mover().open) return SavesSlotAt(x, y); // (Manage Saves' slots)
+    if (f.page == SIDE_HUB && BagSheet())
+    {
+        for (const auto& h : Mover().bagHit) if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h.act;
+        return -1;
+    }
     if (f.page == SIDE_HUB && SheetMode() && !Mover().sheet.empty())
     {
         for (int k = 0; k < (int)Mover().sheet.size(); k++)
@@ -8721,6 +8898,47 @@ inline const char* SheetHelp(const std::string& a)
     if (k == "Turn Off Editing") return "Stops changes until you turn editing on again.";
     return "Back to the Summary.";
 }
+// THE BAG on the second screen: the item chosen, large, and the Items Bank, so a game's bag and the bank are seen
+// together.
+inline void DrawSecondBag(Canvas& c, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint;
+    SecondBackdrop(c, main);
+    const int ix = (int)(12 * u), iw = W - 2 * ix, p = (int)(10 * u);
+    int id = 0, count = -1;
+    std::string title, pocket;
+    BagChosen(id, count, title, pocket);
+    int y = (int)(12 * u);
+    const int bs = (int)(56 * u);
+    Menu::FrostBox(c, false, ix, y, iw, bs + 2 * p, 12 * u);
+    std::vector<uint32_t> ic;
+    int tx = ix + p;
+    if (id > 0 && ItemIcon(id, ic)) { DrawMonIcon(c, ic, ix + p, y + p, bs); tx = ix + p + bs + p; }
+    GTFit(c, tx, y + p + 18 * u, title, 18 * u, ix + iw - p - tx, text, true);
+    GTFit(c, tx, y + p + 40 * u, (count >= 0 ? (id ? std::string("\xC3\x97 ") : std::string()) + std::to_string(count) + (pocket.empty() ? "" : "   \xC2\xB7   ") : std::string()) + pocket, 13 * u, ix + iw - p - tx, hint, true);
+    y += bs + 2 * p + (int)(10 * u);
+    const std::map<int, int> ib = ItemsBankLoad();
+    GT(c, ix, y + 8 * u, "Items Bank", 13 * u, hint, true);
+    y += (int)(20 * u);
+    if (ib.empty()) { GT(c, ix, y + 8 * u, "Nothing is in the Items Bank yet.", 12 * u, hint, true); return; }
+    const int cw = (iw - p) / 2, rh = (int)(26 * u);
+    int k = 0;
+    for (const auto& x : ib)
+    {
+        const int cx = ix + (k % 2) * (cw + p), cy = y + (k / 2) * rh;
+        if (cy + rh > H - (int)(6 * u)) break;
+        std::vector<uint32_t> bi;
+        int nx = cx;
+        if (ItemIcon(x.first, bi)) { DrawMonIcon(c, bi, cx, cy, rh); nx = cx + rh + (int)(4 * u); }
+        const std::string n = "\xC3\x97 " + std::to_string(x.second);
+        const int nw = GW(n, 11 * u, true);
+        GTFit(c, nx, cy + rh * 0.5f, PokemonHub::ItemName(x.first, HubLangCode()), 12 * u, cx + cw - nx - nw - (int)(6 * u), text, true);
+        GT(c, cx + cw - nw, cy + rh * 0.5f, n, 11 * u, hint, true);
+        k++;
+    }
+}
 inline void DrawSecondSheet(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon, const Canvas* main)
 {
     const int W = c.w, H = c.h;
@@ -8831,6 +9049,7 @@ inline std::string SecondScreenKey(const Game* g, bool idle, unsigned now)
     int sp = 0;
     if (DexInspected(sp)) return "dex|" + std::to_string(sp);
     const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+    if (BagSheet()) return "bag|" + std::to_string(Mover().bagLevel) + "|" + std::to_string(Mover().bagPouch) + "|" + std::to_string(Focus().pact) + "|" + std::to_string(Hub().version);
     if (MoverInspected(s, mo) && SheetMode())
         return "sheet|" + std::to_string((uintptr_t)s) + "|" + std::to_string(mo.box) + "|" + std::to_string(mo.slot) + "|" + std::to_string(Focus().pact) + "|" + std::to_string(Hub().version);
     if (MoverInspected(s, mo))
@@ -8847,6 +9066,7 @@ inline void DrawSecondScreen(Canvas& c, const Game* g, const Canvas* main, bool 
     int sp = 0;
     if (DexInspected(sp)) { DrawSecondDex(c, sp, main); return; }
     const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+    if (BagSheet()) { DrawSecondBag(c, main); return; }
     if (MoverInspected(s, mo)) { if (SheetMode()) DrawSecondSheet(c, *s, mo, main); else if (Mover().summary) DrawSecondBox(c, *s, mo, main); else DrawMonInspector(c, *s, mo, main); return; }
 #endif
     DrawSecondGameCard(c, g, main);
@@ -10207,7 +10427,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         if (!F.freeScroll) { if (F.prow < F.rScroll) F.rScroll = F.prow; if (F.prow >= F.rScroll + vis) F.rScroll = F.prow - vis + 1; } // (a finger scrolling: the list stays where it was put)
         F.rScroll = std::max(0, std::min(F.rScroll, std::max(0, n - vis)));
         F.pX = L + pad; F.pY = top + pad; F.pW = lw2 - 2 * pad; F.pRow = rowH + rg; F.rVis = vis;
-        if (m.grid && !m.swapping)
+        if (m.grid && !m.swapping && !BagSheet())
         {
 #ifdef SSR_POKEMON_HUB
             // BOXES: above each its game and its box (arrows: the others), then its 30 places, six across.
@@ -10294,7 +10514,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             }
 #endif
         }
-        else for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)
+        else if (!BagSheet()) for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)
         {
             const int rx = L + pad, ry = top + pad + (i - F.rScroll) * (rowH + rg), rww = lw2 - 2 * pad, mid = ry + rowH / 2;
             if (i == F.prow)
@@ -10366,6 +10586,107 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             const int thumbH = std::max((int)(24 * u), th * vis / n), thumbY = ty + (th - thumbH) * F.rScroll / std::max(1, n - vis);
             Glass::Round(c, tx, thumbY, (int)(3 * u), thumbH, 1.5f * u, 0xCCFFFFFFu);
         }
+
+#ifdef SSR_POKEMON_HUB
+        m.bagHit.clear();
+        if (BagSheet())
+        {
+            // THE BAG, as PKHeX lays out its items: the pocket on the big panel, a grid of every item with its icon and
+            // how many, the one chosen lit; the pockets above it, the one open marked. What can be done is on the right.
+            m.gCell = 0; m.gW = 0; F.pW = 0;
+            const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+            struct Cell { std::string name, right; int id = 0; };
+            std::vector<Cell> cells;
+            if (m.bagLevel == 1)
+            {
+                for (const auto& p : bag) cells.push_back({ LauncherText::Tr(p.name), std::to_string(p.items.size()), p.items.empty() ? 0 : p.items[0].id });
+                const std::map<int, int> ib = ItemsBankLoad();
+                cells.push_back({ LauncherText::Tr("Items Bank"), std::to_string(ib.size()), ib.empty() ? 0 : ib.begin()->first });
+            }
+            else if (m.bagLevel == 2 || m.bagLevel == 4)
+            {
+                for (const auto& p : bag) if (p.pouch == m.bagPouch) for (const auto& it : p.items) cells.push_back({ it.name, "\xC3\x97 " + std::to_string(it.count), it.id });
+            }
+            else if (m.bagLevel == 3) for (const auto& f : m.bagFound) cells.push_back({ f.second, "", f.first });
+            else if (m.bagLevel == 5) for (const auto& x : ItemsBankLoad()) cells.push_back({ PokemonHub::ItemName(x.first, HubLangCode()), "\xC3\x97 " + std::to_string(x.second), x.first });
+            const bool live = m.bagLevel != 4;
+            const int lit = live ? F.pact : m.bagItem;
+            const int tx = L + pad, tw = lw2 - 2 * pad;
+            int y0 = top + pad;
+            // (the pockets, as tabs; the one open marked)
+            if (m.bagLevel != 1 && m.bagLevel != 5 && m.bagLevel != 3)
+            {
+                int cx = tx;
+                const int chh = (int)(30 * u);
+                for (const auto& p : bag)
+                {
+                    const std::string pn = LauncherText::Tr(p.name);
+                    const int cw = GW(pn, 12 * u, true) + (int)(22 * u);
+                    if (cx + cw > tx + tw) break;
+                    const bool on = p.pouch == m.bagPouch;
+                    Glass::Round(c, cx, y0, cw, chh, 15 * u, on ? Menu::FrostChosen : 0x14FFFFFFu, on ? Glass::ChosenEdge() : 0x26FFFFFFu, 1.0f * u);
+                    GT(c, cx + (int)(11 * u), y0 + chh / 2, pn, 12 * u, on ? text : hint, true);
+                    cx += cw + (int)(6 * u);
+                }
+                y0 += chh + (int)(14 * u);
+            }
+            else
+            {
+                const std::string head = m.bagLevel == 1 ? "Pockets" : m.bagLevel == 5 ? "Items Bank" : "Add An Item";
+                GT(c, tx, y0 + 12 * u, fit(fromName, 13 * u, true, tw), 13 * u, hint, true);
+                GT(c, tx, y0 + 36 * u, LauncherText::Tr(head), 20 * u, text, true);
+                y0 += (int)(58 * u);
+            }
+            const int C = std::max(2, std::min(4, tw / std::max(1, (int)(250 * u))));
+            const int cellH = (int)(48 * u), cg = (int)(6 * u), cw = (tw - (C - 1) * cg) / C;
+            const int msgRoom = m.msg.empty() ? 0 : (int)(52 * u);
+            const int rowsVis = std::max(1, (top + lhP - pad - msgRoom - y0 + cg) / (cellH + cg));
+            const int ni = (int)cells.size(), rowsAll = (ni + C - 1) / C;
+            m.bagCols = C;
+            if (lit >= 0 && lit < ni)
+            {
+                const int r = lit / C;
+                if (r < m.bagScroll) m.bagScroll = r;
+                if (r >= m.bagScroll + rowsVis) m.bagScroll = r - rowsVis + 1;
+            }
+            m.bagScroll = std::max(0, std::min(m.bagScroll, std::max(0, rowsAll - rowsVis)));
+            if (cells.empty())
+                GT(c, tx, y0 + 16 * u, m.bagLevel == 5 ? "Nothing is in the Items Bank yet." : m.bagLevel == 3 ? "Nothing matches." : "This pocket is empty.", 14 * u, hint, true);
+            for (int k = m.bagScroll * C; k < ni && k < (m.bagScroll + rowsVis) * C; k++)
+            {
+                const int cx = tx + (k % C) * (cw + cg), cy = y0 + (k / C - m.bagScroll) * (cellH + cg);
+                const bool chosen = k == lit;
+                if (chosen)
+                {
+                    if (F.side < 0 && live) Glass::Glow(c, cx, cy, cw, cellH, 12 * u, u);
+                    Glass::Round(c, cx, cy, cw, cellH, 12 * u, Menu::FrostChosen, live ? Glass::ChosenEdge() : okCol, 1.5f * u);
+                }
+                else Glass::Round(c, cx, cy, cw, cellH, 12 * u, 0x14FFFFFFu, 0x26FFFFFFu, 1.0f * u);
+                std::vector<uint32_t> ic;
+                const int is = cellH - (int)(6 * u);
+                int nx = cx + (int)(12 * u);
+                if (cells[k].id > 0 && ItemIcon(cells[k].id, ic)) { DrawMonIcon(c, ic, cx + (int)(4 * u), cy + (cellH - is) / 2, is); nx = cx + is + (int)(8 * u); }
+                const int rwid = cells[k].right.empty() ? 0 : GW(cells[k].right, 13 * u, true) + (int)(12 * u);
+                GT(c, nx, cy + cellH / 2, fit(cells[k].name, 14 * u, true, cx + cw - nx - rwid - (int)(6 * u)), 14 * u, text, true);
+                if (rwid) GT(c, cx + cw - rwid, cy + cellH / 2, cells[k].right, 13 * u, hint, true);
+                if (live) m.bagHit.push_back({ cx, cy, cw, cellH, k });
+            }
+            if (rowsAll > rowsVis)
+            {
+                const int sx = L + lw2 - (int)(7 * u), sy = y0, sh = rowsVis * (cellH + cg) - cg;
+                Glass::Round(c, sx, sy, (int)(3 * u), sh, 1.5f * u, 0x26FFFFFFu);
+                const int thumbH = std::max((int)(24 * u), sh * rowsVis / rowsAll), thumbY = sy + (sh - thumbH) * m.bagScroll / std::max(1, rowsAll - rowsVis);
+                Glass::Round(c, sx, thumbY, (int)(3 * u), thumbH, 1.5f * u, 0xCCFFFFFFu);
+            }
+            if (!m.msg.empty())
+            {
+                std::vector<std::string> ml = WrapLines(m.msg, 13 * u, tw);
+                if (ml.size() > 2) { ml.resize(2); ml[1] = fit(ml[1] + " ...", 13 * u, true, tw); }
+                int my = top + lhP - pad - (int)ml.size() * (int)(19 * u) + (int)(8 * u);
+                for (const std::string& line : ml) { GT(c, tx, my, line, 13 * u, swapCol, true); my += (int)(19 * u); }
+            }
+        }
+#endif
         // The chosen row.
         const int dx = stkP ? L : R - rw, ix = dx + (int)(20 * u), iw = rw - (int)(40 * u);
         Menu::FrostBox(c, solid, dx, dTopP, rw, dHP, 18 * u);
@@ -10418,15 +10739,33 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 #ifdef SSR_POKEMON_HUB
             if (F.prow == 1 && m.bagLevel && m.a)
             {
-                // (THE BAG: its own heading, the pocket open, and what to do.)
-                std::string title = "Pockets";
-                if (m.bagLevel == 5) title = "Items Bank";
-                else if (m.bagLevel == 3) title = "Add An Item";
-                else if (m.bagLevel >= 2) for (const auto& pc : PokemonHub::Bag(*m.a, HubLangCode())) if (pc.pouch == m.bagPouch) title = pc.name;
-                GT(c, ix, y + 14 * u, "Bag", 13 * u, hint, true);
-                GT(c, ix, y + 40 * u, fit(LauncherText::Tr(title), 22 * u, true, iw), 22 * u, text, true);
-                y += (int)(64 * u);
-                para(m.bagLevel == 5 ? "Items kept here can go into any of your games that has them." : "Choose a pocket, then an item to change how many or to put it in the Items Bank.", hint, 13 * u);
+                // (THE BAG: the item chosen, large, with how many and its pocket; or the pocket chosen.)
+                int id = 0, count = -1;
+                std::string title, pocket;
+                const PokemonHub::BagPouch* pouch = nullptr;
+                const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+                for (const auto& p : bag) if (p.pouch == m.bagPouch) pouch = &p;
+                BagChosen(id, count, title, pocket);
+                GT(c, ix, y + 14 * u, m.bagLevel == 5 ? "Items Bank" : "Bag", 13 * u, hint, true);
+                std::vector<uint32_t> ic;
+                const int bs = (int)(56 * u);
+                int tx = ix;
+                if (id > 0 && ItemIcon(id, ic)) { Glass::Round(c, ix, y + (int)(26 * u), bs, bs, bs * 0.5f, 0x400A111Cu); DrawMonIcon(c, ic, ix + (int)(4 * u), y + (int)(30 * u), bs - (int)(8 * u)); tx = ix + bs + (int)(12 * u); }
+                GT(c, tx, y + 46 * u, fit(title, 20 * u, true, ix + iw - tx), 20 * u, text, true);
+                if (!pocket.empty()) GT(c, tx, y + 68 * u, fit(pocket, 13 * u, true, ix + iw - tx), 13 * u, hint, true);
+                y += (int)(94 * u);
+                if (count >= 0)
+                {
+                    cell(ix, y, iw / 2, m.bagLevel == 1 ? "Items" : "How Many", std::to_string(count));
+                    if (pouch && m.bagLevel != 1 && m.bagLevel != 5) cell(ix + iw / 2, y, iw / 2, "Most In A Stack", std::to_string(pouch->most));
+                    y += (int)(56 * u);
+                }
+                para(m.bagLevel == 4 ? "Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games."
+                   : m.bagLevel == 5 ? "Items kept here can go into any of your games that has them. A: take it into this game."
+                   : m.bagLevel == 3 ? "A: add one to its pocket."
+                   : m.bagLevel == 1 ? "Choose a pocket, or the Items Bank."
+                   : HubEditing() ? "A: change how many, or put it in the Items Bank. B: back to the pockets."
+                                  : "Turn on editing to change the bag. B: back to the pockets.", hint, 13 * u);
             }
             else
             {
@@ -10659,7 +10998,12 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             return;
         }
 #endif
-        const int na = (int)acts.size();
+#ifdef SSR_POKEMON_HUB
+        const int skipA = BagSheet() ? (m.bagLevel == 4 ? 0 : std::min((int)acts.size(), BagTableN())) : 0; // (the bag's grid: on the left)
+#else
+        const int skipA = 0;
+#endif
+        const int na = (int)acts.size() - skipA;
         int ah = (int)(44 * u), ag = (int)(6 * u);
         if (na > 0)
         {
@@ -10668,17 +11012,18 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             if (na * ah + (na - 1) * ag > room) { ag = (int)(4 * u); ah = std::max((int)(30 * u), (room - (na - 1) * ag) / na); }
         }
         const int ay = std::max(bottom - (int)(18 * u) - na * ah - std::max(0, na - 1) * ag, PhoneLook() && c.h > c.w ? y + (int)(10 * u) : 0); // (upright: under the writing, the panel scrolling to them)
-        if (!m.msg.empty())
+        if (!m.msg.empty() && !(m.grid && !m.swapping)) // (with the boxes, it is under them: said once)
         {
             const std::vector<std::string> ml = WrapLines(m.msg, 13 * u, iw);
             int my = ay - (int)(14 * u) - (int)ml.size() * (int)(19 * u);
             if (my > y) for (const std::string& line : ml) { GT(c, ix, my + 8 * u, line, 13 * u, swapCol, true); my += (int)(19 * u); }
         }
-        F.aX = ix; F.aY = ay; F.aW = na > 0 ? iw : 0; F.aRow = ah + ag;
+        F.aX = ix; F.aY = ay; F.aW = na > 0 && !skipA && !BagSheet() ? iw : 0; F.aRow = ah + ag;
         const int cur = F.prow == 0 ? m.from : F.prow == 2 ? m.to : -1;
-        for (int a = 0; a < na; a++)
+        for (int a = skipA; a < skipA + na; a++)
         {
-            const int ry = ay + a * (ah + ag);
+            const int ry = ay + (a - skipA) * (ah + ag);
+            if (BagSheet()) m.bagHit.push_back({ ix, ry, iw, ah, a });
             if (a == F.pact)
             {
                 if (F.side < 0) Glass::Glow(c, ix, ry, iw, ah, 12 * u, u);

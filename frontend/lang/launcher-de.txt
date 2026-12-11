@@ -1366,3 +1366,16 @@ The save was backed up first.	Der Spielstand wurde vorher gesichert.
 Both saves were backed up first.	Beide Spielstände wurden vorher gesichert.
 The saves were backed up first.	Die Spielstände wurden vorher gesichert.
 The game's save was backed up first.	Der Spielstand wurde vorher gesichert.
+Placed {} Pokémon in Pokédex order.	{} Pokémon nach dem Pokédex geordnet.
+{} did not fit and are still in the Items Bank.	{} passten nicht hinein und bleiben in der Item-Bank.
+THE POCKET HOLDS NO MORE OF IT	DIE TASCHE FASST NICHT MEHR DAVON
+Most In A Stack	Höchstens pro Platz
+This pocket is empty.	Diese Tasche ist leer.
+Nothing is in the Items Bank yet.	In der Item-Bank ist noch nichts.
+Nothing matches.	Nichts gefunden.
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	Anzahl ändern legt fest, wie viele (0 nimmt es heraus). In die Item-Bank legen bewahrt es für deine anderen Spiele auf.
+Items kept here can go into any of your games that has them. A: take it into this game.	Items hier können in jedes deiner Spiele, das sie hat. A: in dieses Spiel übernehmen.
+A: add one to its pocket.	A: eins in seine Tasche legen.
+Choose a pocket, or the Items Bank.	Wähle eine Tasche oder die Item-Bank.
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A: Anzahl ändern oder in die Item-Bank legen. B: zurück zu den Taschen.
+Turn on editing to change the bag. B: back to the pockets.	Schalte Bearbeiten ein, um den Beutel zu ändern. B: zurück zu den Taschen.

@@ -1366,3 +1366,16 @@ The save was backed up first.	已先备份存档。
 Both saves were backed up first.	已先备份两个存档。
 The saves were backed up first.	已先备份存档。
 The game's save was backed up first.	已先备份游戏存档。
+Placed {} Pokémon in Pokédex order.	已按图鉴顺序放置{}只宝可梦。
+{} did not fit and are still in the Items Bank.	{}个放不下，仍在道具银行中。
+THE POCKET HOLDS NO MORE OF IT	口袋放不下更多了
+Most In A Stack	最多数量
+This pocket is empty.	这个口袋是空的。
+Nothing is in the Items Bank yet.	道具银行里还没有东西。
+Nothing matches.	没有匹配项。
+Change The Number sets how many (0 takes it out). Put In The Items Bank keeps it for your other games.	更改数量可设定个数（0为取出）。放入道具银行可留给你的其他游戏。
+Items kept here can go into any of your games that has them. A: take it into this game.	这里的道具可以放入任何有该道具的游戏。A：放入此游戏。
+A: add one to its pocket.	A：向其口袋加入一个。
+Choose a pocket, or the Items Bank.	选择一个口袋或道具银行。
+A: change how many, or put it in the Items Bank. B: back to the pockets.	A：更改数量或放入道具银行。B：返回口袋。
+Turn on editing to change the bag. B: back to the pockets.	要更改背包请先开启编辑。B：返回口袋。
