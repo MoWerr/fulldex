@@ -67,6 +67,7 @@ public:
     bool ReadOnly() const;
     int Boxes() const;
     std::string BoxName(int box) const;
+    int Wallpaper(int box) const;        // the box's wallpaper as the game numbers it; -1 none (the Bank, a ROM hack's own save)
     std::vector<Mon> Box(int box) const; // the Pokémon in it (empty slots left out)
     bool FirstEmpty(int& box, int& slot) const;
     // The game's own Pokedex (the COMBINED POKEDEX page, #165): seen and caught for a National
@@ -122,6 +123,9 @@ bool Release(Save& save, int box, int slot, std::string& error);
 void SetBoxLockFile(const std::string& file);
 bool BoxLocked(const Save& save, int box);
 void LockBox(const Save& save, int box, bool on);
+// WALLPAPER (PKForge's box tools): the box's wallpaper, as the game numbers it (written at Commit). Not in a save only
+// read, the Bank or a locked box.
+bool SetWallpaper(Save& save, int box, int wallpaper, std::string& error);
 
 // EVOLVE AS IF TRADED, without moving it: a shortcut the real games never had, so the launcher
 // offers it only when the player has turned it on. Same rules as a trade: the right held item

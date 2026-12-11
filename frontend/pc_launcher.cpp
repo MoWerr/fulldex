@@ -1554,6 +1554,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (!strncmp(hb, "movepickcopy", 12)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Copy ", 0) == 0) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
                 if (!strncmp(hb, "movepickdo", 10)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].find(" Selected To ") != std::string::npos) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
             }
+            if (!strncmp(hb, "movewall", 8))
+            {
+                const auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == (!strncmp(hb, "movewallprev", 12) ? "Previous Wallpaper" : "Next Wallpaper")) { Launcher::MoverDo(1, (int)k); break; }
+            }
             if (!strncmp(hb, "movelock", 8) || !strncmp(hb, "moveunlock", 10))
             {
                 const auto acts = Launcher::MoverActions(1);

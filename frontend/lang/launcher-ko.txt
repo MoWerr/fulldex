@@ -1176,3 +1176,7 @@ Box locked. Nothing in it can be moved, released, edited or sorted, and nothing 
 Box unlocked.	박스 잠금을 해제했습니다.
 That box is locked	그 박스는 잠겨 있습니다
 {} (Locked)	{} (잠김)
+Next Wallpaper	다음 배경
+Previous Wallpaper	이전 배경
+Wallpaper {} of {}. The save was backed up first.	배경 {}/{}. 세이브 파일은 먼저 백업했습니다.
+Could not change the wallpaper. {}	배경을 바꿀 수 없습니다. {}

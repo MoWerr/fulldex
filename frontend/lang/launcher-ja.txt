@@ -1176,3 +1176,7 @@ Box locked. Nothing in it can be moved, released, edited or sorted, and nothing 
 Box unlocked.	ボックスのロックを解除しました。
 That box is locked	そのボックスはロックされています
 {} (Locked)	{}（ロック中）
+Next Wallpaper	次の壁紙
+Previous Wallpaper	前の壁紙
+Wallpaper {} of {}. The save was backed up first.	壁紙 {}/{}。セーブデータは先にバックアップしました。
+Could not change the wallpaper. {}	壁紙を変えられませんでした。{}

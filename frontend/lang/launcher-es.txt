@@ -1176,3 +1176,7 @@ Box locked. Nothing in it can be moved, released, edited or sorted, and nothing 
 Box unlocked.	Caja desbloqueada.
 That box is locked	Esa caja está bloqueada
 {} (Locked)	{} (bloqueada)
+Next Wallpaper	Siguiente fondo
+Previous Wallpaper	Fondo anterior
+Wallpaper {} of {}. The save was backed up first.	Fondo {} de {}. Antes se hizo copia de seguridad del guardado.
+Could not change the wallpaper. {}	No se pudo cambiar el fondo. {}

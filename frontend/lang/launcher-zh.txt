@@ -1176,3 +1176,7 @@ Box locked. Nothing in it can be moved, released, edited or sorted, and nothing 
 Box unlocked.	盒子已解锁。
 That box is locked	该盒子已锁定
 {} (Locked)	{}（已锁定）
+Next Wallpaper	下一个壁纸
+Previous Wallpaper	上一个壁纸
+Wallpaper {} of {}. The save was backed up first.	壁纸 {}/{}。存档已先备份。
+Could not change the wallpaper. {}	无法更换壁纸。{}

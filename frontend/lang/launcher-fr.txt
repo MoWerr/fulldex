@@ -1176,3 +1176,7 @@ Box locked. Nothing in it can be moved, released, edited or sorted, and nothing 
 Box unlocked.	Boîte déverrouillée.
 That box is locked	Cette boîte est verrouillée
 {} (Locked)	{} (verrouillée)
+Next Wallpaper	Fond suivant
+Previous Wallpaper	Fond précédent
+Wallpaper {} of {}. The save was backed up first.	Fond {} sur {}. La sauvegarde a d'abord été copiée.
+Could not change the wallpaper. {}	Impossible de changer le fond. {}

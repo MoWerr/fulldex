@@ -3884,6 +3884,120 @@ inline bool MonIcon(int species, bool egg, std::vector<uint32_t>& out)
     if (!egg && species > (I.meta.gen5 ? 649 : 493)) return false;
     return I.meta.MonIcon(species, egg, out);
 }
+// BOX WALLPAPERS (PKForge's box tools), drawn from the player's own ROM as the game draws them: a palette (NCLR),
+// tiles (NCGR) and a tilemap (NSCR). Generation 4: Diamond, Pearl and Platinum keep theirs in graphic/box.narc
+// (members 28, 29 and 30 for the first, LZ-packed, 3 a wallpaper; 168x160), HeartGold and SoulSilver in a/1/9/1
+// (tiles, palette, tilemap from member 138, the wallpaper at x 88 of a 256x256 screen). Platinum's 32 are the first
+// 32 of HeartGold's 40 and Diamond and Pearl's 24 the first 24, so a game's own ROM first, then another's.
+// The picture kept is the box's inside, below its name and within its frame.
+struct WallpaperArt { int w = 0, h = 0; std::vector<uint32_t> px; };
+inline bool NitroPicture(const std::vector<uint8_t>& pl, const std::vector<uint8_t>& tl, const std::vector<uint8_t>& sc, int cx, int cy, int cw, int ch, WallpaperArt& out)
+{
+    auto U16 = [](const std::vector<uint8_t>& b, size_t o) { return o + 2 <= b.size() ? (uint32_t)(b[o] | b[o + 1] << 8) : 0u; };
+    auto U32 = [&](const std::vector<uint8_t>& b, size_t o) { return U16(b, o) | U16(b, o + 2) << 16; };
+    auto Section = [&](const std::vector<uint8_t>& b, const char* magic) -> size_t {
+        for (size_t o = U16(b, 0xC); o + 8 <= b.size();)
+        {
+            if (!memcmp(&b[o], magic, 4)) return o;
+            const uint32_t n = U32(b, o + 4);
+            if (n < 8) break;
+            o += n;
+        }
+        return std::string::npos;
+    };
+    const size_t p = Section(pl, "TTLP"), t = Section(tl, "RAHC"), s = Section(sc, "NRCS");
+    if (p == std::string::npos || t == std::string::npos || s == std::string::npos) return false;
+    std::vector<uint32_t> cols;
+    for (size_t o = p + 0x18; o + 2 <= pl.size(); o += 2)
+    {
+        const uint32_t v = U16(pl, o);
+        cols.push_back(0xFF000000u | ((v & 31) * 255 / 31) << 16 | ((v >> 5 & 31) * 255 / 31) << 8 | ((v >> 10 & 31) * 255 / 31));
+    }
+    const bool bpp8 = U32(tl, t + 0xC) == 4;
+    const size_t td = t + 0x20;
+    const int w = (int)U16(sc, s + 8), h = (int)U16(sc, s + 0xA);
+    if (w <= 0 || h <= 0 || cx < 0 || cy < 0 || cx + cw > w || cy + ch > h || cols.empty()) return false;
+    out.w = cw; out.h = ch; out.px.assign((size_t)cw * ch, 0xFF000000u);
+    for (int y = 0; y < ch; y++)
+        for (int x = 0; x < cw; x++)
+        {
+            const int X = cx + x, Y = cy + y;
+            const uint32_t e = U16(sc, s + 0x14 + ((size_t)(Y / 8) * (w / 8) + X / 8) * 2);
+            const int tile = e & 0x3FF, pal = e >> 12;
+            const int sx = (e >> 10 & 1) ? 7 - X % 8 : X % 8, sy = (e >> 11 & 1) ? 7 - Y % 8 : Y % 8;
+            int ci;
+            if (bpp8) { const size_t o = td + (size_t)tile * 64 + sy * 8 + sx; ci = o < tl.size() ? tl[o] : 0; }
+            else { const size_t o = td + (size_t)tile * 32 + sy * 4 + sx / 2; ci = pal * 16 + (o < tl.size() ? (tl[o] >> (4 * (sx & 1))) & 15 : 0); }
+            out.px[(size_t)y * cw + x] = ci < (int)cols.size() ? cols[ci] : 0xFF000000u;
+        }
+    return true;
+}
+inline const WallpaperArt* BoxWallpaperArt(const PokemonHub::Save* s, int box)
+{
+    if (!s || box < 0 || s->Generation() != 4) return nullptr;
+    const int v = s->Wallpaper(box);
+    if (v < 0) return nullptr;
+    const std::string n = s->GameName();
+    const int family = n.find("HeartGold") != std::string::npos ? 2 : n.find("Platinum") != std::string::npos ? 1 : 0;
+    static std::map<int, WallpaperArt> kept;
+    const auto it = kept.find(family * 256 + v);
+    if (it != kept.end()) return it->second.px.empty() ? nullptr : &it->second;
+    WallpaperArt& art = kept[family * 256 + v];
+    static const char* const codes[3][2] = { { "ADA", "APA" }, { "CPU", "CPU" }, { "IPK", "IPG" } };
+    static const int counts[3] = { 24, 32, 40 };
+    // (The game's own ROM first, then any other Generation 4 one that has this wallpaper; the games before ROM hacks.)
+    for (int pass = 0; pass < 2 && art.px.empty(); pass++)
+        for (int f = 0; f < 3 && art.px.empty(); f++)
+        {
+            if ((pass == 0) != (f == family) || v >= counts[f]) continue;
+            for (int hacks = 0; hacks < 2 && art.px.empty(); hacks++)
+                for (const Game& g : RomList())
+                {
+                    if (!g.known || g.platform != DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+                    if (g.code.rfind(codes[f][0], 0) != 0 && g.code.rfind(codes[f][1], 0) != 0) continue;
+                    FILE* fp = fopen(g.rom.c_str(), "rb");
+                    if (!fp) continue;
+                    const std::vector<std::vector<uint8_t>> m = Companion::Narc(RomFileFrom(fp, f == 2 ? "a/1/9/1" : "graphic/box.narc"));
+                    fclose(fp);
+                    auto get = [&](size_t i) {
+                        if (i >= m.size()) return std::vector<uint8_t>();
+                        const std::vector<uint8_t>& b = m[i];
+                        if (b.size() > 4 && (b[0] == 0x10 || b[0] == 0x11)) { auto u = Companion::UnpackLz(b); if (!u.empty()) return u; }
+                        return b;
+                    };
+                    const bool ok = f == 2 ? NitroPicture(get(139 + 3 * v), get(138 + 3 * v), get(140 + 3 * v), 88 + 6, 38, 156, 118, art)
+                                           : NitroPicture(get(28 + 3 * v), get(29 + 3 * v), get(30 + 3 * v), 6, 38, 156, 118, art);
+                    if (ok) { fprintf(stderr, "[hub] wallpaper %d (%s) from %s\n", v, n.c_str(), g.rom.c_str()); break; }
+                }
+        }
+    return art.px.empty() ? nullptr : &art;
+}
+inline int BoxWallpaperCount(const PokemonHub::Save* s)
+{
+    if (!s || s->Generation() != 4 || s->Wallpaper(0) < 0) return 0;
+    const std::string n = s->GameName();
+    return n.find("HeartGold") != std::string::npos ? 40 : n.find("Platinum") != std::string::npos ? 32 : 24;
+}
+// (The picture behind a box's 30 places, a little dimmed so the Pokemon stay clear.)
+inline void DrawWallpaperArt(Canvas& c, const WallpaperArt& a, int x, int y, int w, int h, int dim)
+{
+    for (int j = 0; j < h; j++)
+    {
+        const int yy = y + j;
+        if (yy < 0 || yy >= c.h) continue;
+        const uint32_t* row = &a.px[(size_t)(j * a.h / h) * a.w];
+        for (int i = 0; i < w; i++)
+        {
+            const int xx = x + i;
+            if (xx < 0 || xx >= c.w) continue;
+            const uint32_t s = row[i * a.w / w];
+            uint32_t& d = c.px[(size_t)yy * c.w + xx];
+            const int k = 255 - dim;
+            const uint32_t r = (((s >> 16 & 255) * k + (d >> 16 & 255) * dim) / 255), g = (((s >> 8 & 255) * k + (d >> 8 & 255) * dim) / 255), b = (((s & 255) * k + (d & 255) * dim) / 255);
+            d = 0xFF000000u | r << 16 | g << 8 | b;
+        }
+    }
+}
 inline void DrawMonIcon(Canvas& c, const std::vector<uint32_t>& ic, int x, int y, int size)
 {
     if (ic.size() < 32 * 32 || size <= 0) return;
@@ -4030,6 +4144,7 @@ inline std::vector<std::string> MoverActions(int row)
         else if (m.a && m.a->IsBank()) v = { "Next Box", "Previous Box", "Rename Box" };
         else if (canSort) v = { "Next Box", "Previous Box", "Party", "Sort This Box" };
         else v = { "Next Box", "Previous Box", "Party" };
+        if (lockable && !locked && BoxWallpaperCount(m.a.get()) > 0) { v.push_back("Next Wallpaper"); v.push_back("Previous Wallpaper"); }
         if (lockable) v.push_back(locked ? "Unlock This Box" : "Lock This Box");
         return v;
     }
@@ -4226,6 +4341,20 @@ inline std::string MoverDo(int row, int act)
     if (row == 1)
     {
         if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
+        if ((a == "Next Wallpaper" || a == "Previous Wallpaper") && m.a)
+        {
+            const int n = BoxWallpaperCount(m.a.get()), now = m.a->Wallpaper(m.box);
+            std::string err;
+            std::vector<std::string> backups;
+            const int to = ((now < 0 ? 0 : now) + (a == "Next Wallpaper" ? 1 : n - 1)) % std::max(1, n);
+            if (n > 0 && PokemonHub::SetWallpaper(*m.a, m.box, to, err) && PokemonHub::Commit(*m.a, err, &backups))
+                m.msg = "Wallpaper " + std::to_string(to + 1) + " of " + std::to_string(n) + ". The save was backed up first.";
+            else m.msg = "Could not change the wallpaper. " + SettingSentence(err);
+            fprintf(stderr, "[hub] wallpaper of box %d: %d (%s)\n", m.box + 1, to, m.msg.c_str());
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
         if ((a == "Lock This Box" || a == "Unlock This Box") && m.a)
         {
             PokemonHub::LockBox(*m.a, m.box, a == "Lock This Box");
@@ -8132,6 +8261,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
                     GT(c, gx + (bw - tw) / 2, by + hH / 2, label, px, b == 0 ? text : (side ? swapCol : okCol), true);
                 }
                 const int cnt = side ? rn : ln;
+                if (const WallpaperArt* wa = BoxWallpaperArt(side ? m.b.get() : m.a.get(), side ? m.rbox : m.box)) // (BOX WALLPAPERS)
+                    DrawWallpaperArt(c, *wa, gx + (int)(2 * u), gy0 + (int)(2 * u), cellS * 6 - (int)(4 * u), cellS * 5 - (int)(4 * u), 70);
                 for (int k = 0; k < cnt; k++)
                 {
                     const int row = MOVER_FIRST + (side ? ln : 0) + k;

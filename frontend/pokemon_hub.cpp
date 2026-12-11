@@ -2293,6 +2293,11 @@ std::string Save::BoxName(int box) const
     return d->sav->boxName((u8)box);
 }
 bool Save::Changed() const { return d->changed; }
+int Save::Wallpaper(int box) const
+{
+    if (d->bank || d->cfru || !d->sav || box < 0 || box >= Boxes()) return -1;
+    return d->sav->boxWallpaper((u8)box);
+}
 bool Save::DexSeen(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexSeenSpecies(pksm::Species{(u16)species}); }
 bool Save::DexCaught(int species) const { return !d->bank && species > 0 && species <= MaxSpecies() && d->sav->dexCaughtSpecies(pksm::Species{(u16)species}); }
 int Save::MaxSpecies() const { return d->bank || !d->sav ? 0 : (int)u16(d->sav->maxSpecies()); }
@@ -2756,6 +2761,16 @@ bool Release(Save& s, int box, int slot, std::string& error)
     if (!there) { error = "THERE IS NO POKEMON THERE"; return false; }
     if (box == PARTY && others == 0) { error = "THE LAST POKEMON IN THE PARTY CANNOT BE RELEASED"; return false; }
     Take(s, box, slot);
+    s.d->changed = true;
+    return true;
+}
+
+bool SetWallpaper(Save& s, int box, int wallpaper, std::string& error)
+{
+    if (s.ReadOnly() || s.d->bank || s.d->cfru || !s.d->sav) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box < 0 || box >= s.Boxes() || wallpaper < 0 || wallpaper > 255) { error = "CHOOSE A BOX"; return false; }
+    if (BoxLocked(s, box)) { error = "THAT BOX IS LOCKED"; return false; }
+    s.d->sav->boxWallpaper((u8)box, (u8)wallpaper);
     s.d->changed = true;
     return true;
 }
