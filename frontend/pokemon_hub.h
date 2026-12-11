@@ -194,6 +194,13 @@ std::string Showdown(const Save& save, int box, int slot);
 // only. Nature and ability only from Generation 5, where they are not tied to the Pokemon's personality value.
 enum class Edit { MaxIvs, ClearEvs, Level100, MaxFriendship, NextNature, OtherAbility };
 bool EditMon(Save& save, int box, int slot, Edit what, std::string& error);
+// THE FULL EDITOR's choices (PKForge's editor): the moves (kind 0) or held items (kind 1) the Pokemon's game has whose
+// names, in the language given, hold `query` (case and accents aside; those starting with it first), at most `max`, as
+// (number, name). Then SetMove (index 0 to 3), SetHeldItem (0: none) and SetLevel (1 to 100). Box Pokemon only.
+std::vector<std::pair<int, std::string>> EditChoices(const Save& save, int box, int slot, int kind, const std::string& query, const std::string& lang, size_t max);
+bool SetMove(Save& save, int box, int slot, int index, int move, std::string& error);
+bool SetHeldItem(Save& save, int box, int slot, int item, std::string& error);
+bool SetLevel(Save& save, int box, int slot, int level, std::string& error);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).

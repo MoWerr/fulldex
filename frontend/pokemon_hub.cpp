@@ -3593,6 +3593,102 @@ bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
     return true;
 }
 
+namespace
+{
+// (The game a Bank Pokemon's lists come from: its generation's last.)
+pksm::GameVersion EditVersion(const Save& save, const pksm::PKX& pk)
+{
+    if (!save.d->bank && save.d->sav) return save.d->sav->version();
+    const int g = GenNumber(pk.generation());
+    return g == 3 ? pksm::GameVersion::E : g == 4 ? pksm::GameVersion::HG : g == 5 ? pksm::GameVersion::B2 : g == 6 ? pksm::GameVersion::OR : pksm::GameVersion::UM;
+}
+std::unique_ptr<pksm::PKX> EditTarget(Save& save, int box, int slot, std::string& error)
+{
+    if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return nullptr; }
+    if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return nullptr; }
+    if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return nullptr; }
+    if (BoxLocked(save, box)) { error = "THAT BOX IS LOCKED"; return nullptr; }
+    auto pk = save.d->At(box, slot);
+    if (!pk || pk->egg()) { error = "THERE IS NO POKEMON THERE"; return nullptr; }
+    return pk;
+}
+void EditPut(Save& save, pksm::PKX& pk, int box, int slot)
+{
+    pk.refreshChecksum();
+    if (save.d->bank) Put(save, pk, box, slot);
+    else { save.d->sav->pkm(pk, (u8)box, (u8)slot, false); save.d->changed = true; }
+}
+}
+
+std::vector<std::pair<int, std::string>> EditChoices(const Save& save, int box, int slot, int kind, const std::string& query, const std::string& lang, size_t max)
+{
+    std::vector<std::pair<int, std::string>> starts, holds;
+    auto pk = save.d->At(box, slot);
+    if (!pk) return starts;
+    const pksm::GameVersion v = EditVersion(save, *pk);
+    const pksm::Language l = LangOf(lang);
+    const std::string q = NameKey(query);
+    auto consider = [&](int n, const std::string& name) {
+        if (name.empty() || name == "???" || name == "-") return;
+        const std::string k = NameKey(name);
+        const size_t at = q.empty() ? 0 : k.find(q);
+        if (at == 0) starts.push_back({ n, name });
+        else if (at != std::string::npos || (!query.empty() && name.find(query) != std::string::npos)) holds.push_back({ n, name });
+    };
+    if (kind == 0)
+    {
+        for (const pksm::Move& mv : pksm::VersionTables::availableMoves(v))
+            if ((int)(u16)mv) consider((int)(u16)mv, Named(l, [&](pksm::Language x) { return i18n::move(x, mv); }));
+    }
+    else
+        for (int n : pksm::VersionTables::availableItems(v))
+            if (n > 0) consider(n, Named(l, [&](pksm::Language x) { return i18n::item(x, (u16)n); }));
+    auto byName = [](const std::pair<int, std::string>& a, const std::pair<int, std::string>& b) { return a.second < b.second; };
+    std::sort(starts.begin(), starts.end(), byName);
+    std::sort(holds.begin(), holds.end(), byName);
+    starts.insert(starts.end(), holds.begin(), holds.end());
+    if (starts.size() > max) starts.resize(max);
+    return starts;
+}
+
+bool SetMove(Save& save, int box, int slot, int index, int move, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (index < 0 || index > 3 || move <= 0) { error = "CHOOSE A MOVE"; return false; }
+    if (!pksm::VersionTables::availableMoves(EditVersion(save, *pk)).count(pksm::Move{(u16)move})) { error = "THAT MOVE IS NOT IN THIS GAME"; return false; }
+    for (int k = 0; k < 4; k++)
+        if (k != index && (int)(u16)pk->move((u8)k) == move) { error = "IT ALREADY KNOWS THAT MOVE"; return false; }
+    // (An empty place before it: the move goes to the first empty one, as the games keep them.)
+    int at = index;
+    for (int k = 0; k < index; k++) if (!(int)(u16)pk->move((u8)k)) { at = k; break; }
+    pk->move((u8)at, pksm::Move{(u16)move});
+    pk->PPUp((u8)at, 0);
+    pk->healPP((u8)at);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+bool SetHeldItem(Save& save, int box, int slot, int item, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (item < 0 || (item > 0 && !pksm::VersionTables::availableItems(EditVersion(save, *pk)).count(item))) { error = "THAT ITEM IS NOT IN THIS GAME"; return false; }
+    pk->heldItem((u16)item);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+bool SetLevel(Save& save, int box, int slot, int level, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (level < 1 || level > 100) { error = "A LEVEL IS 1 TO 100"; return false; }
+    pk->level((u8)level);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
 std::string Showdown(const Save& save, int box, int slot)
 {
     const MonDetails d = Details(save, box, slot, "en");

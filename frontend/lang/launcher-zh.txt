@@ -1193,3 +1193,18 @@ Could not import it: {} is not one of its abilities.	无法导入：{}不是它�
 Choose one of your games to import into	请选择要导入到的游戏
 No Pokémon is named in that text	该文本中没有宝可梦名称
 No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	未找到Showdown文本。请先复制一个配置，或把.txt文件放入showdown文件夹。
+Change A Move	更换招式
+Held Item	携带物品
+Set Level	设定等级
+No Held Item	不携带物品
+Search Again	重新搜索
+Move {}: {}	招式{}：{}
+Nothing matches {}.	没有与{}匹配的结果。
+Move	招式
+Part Of A Move's Name	招式名称的一部分
+Part Of An Item's Name	物品名称的一部分
+A Level From 1 To 100	1到100之间的等级
+It already knows that move	它已经会这个招式了
+A level is 1 to 100	等级为1到100
+That move is not in this game	本游戏中没有这个招式
+That item is not in this game	本游戏中没有这个物品

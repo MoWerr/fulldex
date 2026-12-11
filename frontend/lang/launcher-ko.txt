@@ -1193,3 +1193,18 @@ Could not import it: {} is not one of its abilities.	가져올 수 없습니다:
 Choose one of your games to import into	가져올 게임을 고르세요
 No Pokémon is named in that text	그 텍스트에 포켓몬 이름이 없습니다
 No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Showdown 텍스트를 찾지 못했습니다. 먼저 세트를 복사하거나 showdown 폴더에 .txt 파일을 넣으세요.
+Change A Move	기술 바꾸기
+Held Item	지닌 물건
+Set Level	레벨 정하기
+No Held Item	지닌 물건 없음
+Search Again	다시 찾기
+Move {}: {}	기술 {}: {}
+Nothing matches {}.	{}와(과) 맞는 것이 없습니다.
+Move	기술
+Part Of A Move's Name	기술 이름의 일부
+Part Of An Item's Name	물건 이름의 일부
+A Level From 1 To 100	1에서 100 사이의 레벨
+It already knows that move	이미 그 기술을 알고 있습니다
+A level is 1 to 100	레벨은 1에서 100입니다
+That move is not in this game	그 기술은 이 게임에 없습니다
+That item is not in this game	그 물건은 이 게임에 없습니다

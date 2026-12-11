@@ -1178,3 +1178,18 @@ Could not import it: {} is not one of its abilities.	Não foi possível importar
 Choose one of your games to import into	Escolha um dos seus jogos para importar
 No Pokémon is named in that text	Esse texto não cita nenhum Pokémon
 No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Nenhum texto do Showdown encontrado. Copie um set primeiro ou coloque arquivos .txt na pasta showdown.
+Change A Move	Trocar um golpe
+Held Item	Item segurado
+Set Level	Definir nível
+No Held Item	Nenhum item
+Search Again	Buscar de novo
+Move {}: {}	Golpe {}: {}
+Nothing matches {}.	Nada corresponde a {}.
+Move	Golpe
+Part Of A Move's Name	Parte do nome do golpe
+Part Of An Item's Name	Parte do nome do item
+A Level From 1 To 100	Um nível de 1 a 100
+It already knows that move	Já conhece esse golpe
+A level is 1 to 100	O nível vai de 1 a 100
+That move is not in this game	Esse golpe não existe neste jogo
+That item is not in this game	Esse item não existe neste jogo

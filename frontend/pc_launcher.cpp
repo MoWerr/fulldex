@@ -1509,6 +1509,52 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
             // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
+            // (movepk*:from,to (move, item, level): editing on, the first Pokemon's editor; then a move (SSR_EDIT_QUERY, the first found, into
+            // move 2), the held item (the same) or the level (SSR_EDIT_QUERY as the level).)
+            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11))
+            {
+                Launcher::HubEditingSet(true);
+                Launcher::MoverOpenSaves();
+                Launcher::Mover().summary = true;
+                int row = Launcher::MOVER_FIRST;
+                { const auto ms = Launcher::MoverList(); for (size_t k = 0; k < ms.size(); k++) if (ms[k].species) { row = Launcher::MOVER_FIRST + (int)k; break; } }
+                Launcher::Focus().prow = row;
+                auto doAct = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(row);
+                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(row, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str());
+                    return false;
+                };
+                const char* q = getenv("SSR_EDIT_QUERY");
+                doAct("Edit");
+                if (!strncmp(hb, "movepkmove", 10) && doAct("Change A Move"))
+                {
+                    Launcher::MoverDo(row, 1);
+                    Launcher::MoverPickSearch(q ? q : "");
+                    const auto acts = Launcher::MoverActions(row);
+                    fprintf(stderr, "[hub] test: %zu found, first %s\n", Launcher::Mover().pickList.size(), acts.empty() ? "-" : acts[0].c_str());
+                    if (!Launcher::Mover().pickList.empty() && !getenv("SSR_EDIT_NOPICK")) Launcher::MoverDo(row, 0);
+                }
+                if (!strncmp(hb, "movepkitem", 10) && doAct("Held Item"))
+                {
+                    Launcher::MoverPickSearch(q ? q : "");
+                    fprintf(stderr, "[hub] test: %zu found\n", Launcher::Mover().pickList.size());
+                    if (!Launcher::Mover().pickList.empty()) Launcher::MoverDo(row, 1);
+                }
+                if (!strncmp(hb, "movepklevel", 11) && doAct("Set Level")) Launcher::MoverLevelTyped(q ? q : "");
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0;
+                if (Launcher::Mover().a)
+                {
+                    const auto mons = Launcher::MoverList();
+                    if (row - Launcher::MOVER_FIRST < (int)mons.size())
+                    {
+                        const PokemonHub::Mon& mo = mons[row - Launcher::MOVER_FIRST];
+                        const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                        fprintf(stderr, "[hub] test: now %s Lv %d @ %s: %s / %s / %s / %s\n", d.species.c_str(), d.level, d.item.c_str(), d.moves[0].c_str(), d.moves[1].c_str(), d.moves[2].c_str(), d.moves[3].c_str());
+                    }
+                }
+            }
             if (!strncmp(hb, "moveimport", 10))
             {
                 Launcher::HubEditingSet(true);

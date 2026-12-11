@@ -1193,3 +1193,18 @@ Could not import it: {} is not one of its abilities.	読み込めませんでし
 Choose one of your games to import into	読み込み先のゲームを選んでください
 No Pokémon is named in that text	そのテキストにポケモンの名前がありません
 No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Showdownのテキストが見つかりません。先にセットをコピーするか、showdownフォルダーに.txtファイルを入れてください。
+Change A Move	わざを変える
+Held Item	持たせる道具
+Set Level	レベルを決める
+No Held Item	持たせない
+Search Again	もう一度探す
+Move {}: {}	わざ{}: {}
+Nothing matches {}.	{}に合うものがありません。
+Move	わざ
+Part Of A Move's Name	わざの名前の一部
+Part Of An Item's Name	道具の名前の一部
+A Level From 1 To 100	1から100のレベル
+It already knows that move	そのわざはもう覚えています
+A level is 1 to 100	レベルは1から100です
+That move is not in this game	そのわざはこのゲームにありません
+That item is not in this game	その道具はこのゲームにありません
