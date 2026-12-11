@@ -3739,6 +3739,7 @@ inline std::vector<MoverGame> MoverGames()
 inline void MoverOpenSaves(bool again = false)
 {
     MoverState& m = Mover();
+    if (!HubDir().empty()) PokemonHub::SetBoxLockFile(HubDir() + "/fulldex-box-locks.txt"); // (BOX LOCK: kept beside the Hub's settings)
     const std::vector<MoverGame> gs = MoverGames();
     if (gs.empty()) { m.a.reset(); m.b.reset(); m.aPath.clear(); m.bPath.clear(); return; }
     m.from = std::max(0, std::min(m.from, (int)gs.size() - 1));
@@ -3979,7 +3980,9 @@ inline std::vector<PokemonHub::Mon> MoverList()
 inline std::string BoxLabel(const PokemonHub::Save* s, int box)
 {
     if (box == PokemonHub::PARTY) return "Party";
-    return s ? Shown(s->BoxName(box), "Box " + std::to_string(box + 1)) : std::string("-");
+    if (!s) return "-";
+    const std::string n = Shown(s->BoxName(box), "Box " + std::to_string(box + 1));
+    return PokemonHub::BoxLocked(*s, box) ? n + " (Locked)" : n; // (BOX LOCK; not after a middle dot: the boxes' bar cuts there)
 }
 inline std::string PutLabel()
 {
@@ -4019,12 +4022,16 @@ inline std::vector<std::string> MoverActions(int row)
     if (row == 1)
     {
         MoverOpenSaves();
-        const bool canSort = m.a && !m.a->ReadOnly() && m.box != PokemonHub::PARTY && MonsIn(m.a.get(), m.box).size() > 1;
+        const bool lockable = m.a && !m.a->ReadOnly() && m.box != PokemonHub::PARTY, locked = lockable && PokemonHub::BoxLocked(*m.a, m.box);
+        const bool canSort = lockable && !locked && MonsIn(m.a.get(), m.box).size() > 1;
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
-        if (canSort && m.a->IsBank()) return { "Next Box", "Previous Box", "Sort This Box", "Rename Box" };
-        if (m.a && m.a->IsBank()) return { "Next Box", "Previous Box", "Rename Box" };
-        if (canSort) return { "Next Box", "Previous Box", "Party", "Sort This Box" };
-        return { "Next Box", "Previous Box", "Party" };
+        std::vector<std::string> v;
+        if (canSort && m.a->IsBank()) v = { "Next Box", "Previous Box", "Sort This Box", "Rename Box" };
+        else if (m.a && m.a->IsBank()) v = { "Next Box", "Previous Box", "Rename Box" };
+        else if (canSort) v = { "Next Box", "Previous Box", "Party", "Sort This Box" };
+        else v = { "Next Box", "Previous Box", "Party" };
+        if (lockable) v.push_back(locked ? "Unlock This Box" : "Lock This Box");
+        return v;
     }
     if (row == 3 && m.grid && !m.swapping)
         return m.b && m.b->IsBank() ? std::vector<std::string>{ "Next Box", "Previous Box" } : std::vector<std::string>{ "Next Box", "Previous Box", "Party" };
@@ -4219,6 +4226,15 @@ inline std::string MoverDo(int row, int act)
     if (row == 1)
     {
         if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
+        if ((a == "Lock This Box" || a == "Unlock This Box") && m.a)
+        {
+            PokemonHub::LockBox(*m.a, m.box, a == "Lock This Box");
+            m.msg = a == "Lock This Box" ? "Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it."
+                                         : "Box unlocked.";
+            fprintf(stderr, "[hub] box %d of %s: %s\n", m.box + 1, m.a->Path().c_str(), a == "Lock This Box" ? "locked" : "unlocked");
+            Hub().version++;
+            return "";
+        }
         if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
         if (a == "Cancel") { m.sortMenu = false; Focus().pact = -1; return ""; }
         if (a.rfind("Sort By", 0) == 0 && m.a)

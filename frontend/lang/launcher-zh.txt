@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	放生
 Could not release them. {}	无法放生。{}
 None of them could be released. {}	没有一只能放生。{}
 The last Pokémon in the party cannot be released	队伍中的最后一只宝可梦无法放生
+Lock This Box	锁定此盒子
+Unlock This Box	解锁此盒子
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	盒子已锁定。在解锁之前，里面的宝可梦不能移动、放生、编辑或排序，也不能放入新的宝可梦。
+Box unlocked.	盒子已解锁。
+That box is locked	该盒子已锁定
+{} (Locked)	{}（已锁定）

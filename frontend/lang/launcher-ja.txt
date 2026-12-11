@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	逃が
 Could not release them. {}	逃がせませんでした。{}
 None of them could be released. {}	どれも逃がせませんでした。{}
 The last Pokémon in the party cannot be released	手持ちの最後のポケモンは逃がせません
+Lock This Box	このボックスをロック
+Unlock This Box	このボックスのロックを解除
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	ボックスをロックしました。ロックを解除するまで、中のポケモンは移動・逃がす・編集・並べ替えができず、新しく入れることもできません。
+Box unlocked.	ボックスのロックを解除しました。
+That box is locked	そのボックスはロックされています
+{} (Locked)	{}（ロック中）

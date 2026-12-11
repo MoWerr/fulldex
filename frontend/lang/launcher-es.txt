@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	Los Po
 Could not release them. {}	No se pudieron liberar. {}
 None of them could be released. {}	No se pudo liberar ninguno. {}
 The last Pokémon in the party cannot be released	No se puede liberar el último Pokémon del equipo
+Lock This Box	Bloquear esta caja
+Unlock This Box	Desbloquear esta caja
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Caja bloqueada. No se puede mover, liberar, editar ni ordenar nada de ella, ni entra nada nuevo, hasta que la desbloquees.
+Box unlocked.	Caja desbloqueada.
+That box is locked	Esa caja está bloqueada
+{} (Locked)	{} (bloqueada)

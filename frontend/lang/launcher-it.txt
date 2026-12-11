@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	I Pok�
 Could not release them. {}	Impossibile liberarli. {}
 None of them could be released. {}	Non è stato possibile liberarne nessuno. {}
 The last Pokémon in the party cannot be released	L'ultimo Pokémon della squadra non può essere liberato
+Lock This Box	Blocca questo box
+Unlock This Box	Sblocca questo box
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Box bloccato. Niente al suo interno può essere spostato, liberato, modificato o ordinato, e non entra nulla di nuovo, finché non lo sblocchi.
+Box unlocked.	Box sbloccato.
+That box is locked	Quel box è bloccato
+{} (Locked)	{} (bloccato)

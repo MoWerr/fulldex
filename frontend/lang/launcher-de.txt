@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	Freige
 Could not release them. {}	Sie konnten nicht freigelassen werden. {}
 None of them could be released. {}	Keines konnte freigelassen werden. {}
 The last Pokémon in the party cannot be released	Das letzte Pokémon im Team kann nicht freigelassen werden
+Lock This Box	Diese Box sperren
+Unlock This Box	Diese Box entsperren
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Box gesperrt. Nichts darin kann verschoben, freigelassen, bearbeitet oder sortiert werden, und nichts Neues kommt hinein, bis du sie entsperrst.
+Box unlocked.	Box entsperrt.
+That box is locked	Diese Box ist gesperrt
+{} (Locked)	{} (gesperrt)

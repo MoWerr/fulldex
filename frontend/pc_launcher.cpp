@@ -1554,6 +1554,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 if (!strncmp(hb, "movepickcopy", 12)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Copy ", 0) == 0) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
                 if (!strncmp(hb, "movepickdo", 10)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].find(" Selected To ") != std::string::npos) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
             }
+            if (!strncmp(hb, "movelock", 8) || !strncmp(hb, "moveunlock", 10))
+            {
+                const auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == (hb[4] == 'l' ? "Lock This Box" : "Unlock This Box")) { Launcher::MoverDo(1, (int)k); break; }
+            }
             if (!strncmp(hb, "movesort", 8)) { Launcher::Mover().sortMenu = true; const auto acts = Launcher::MoverActions(1); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Sort By Level") Launcher::MoverDo(1, (int)k); Launcher::Focus().prow = 1; if (!strncmp(hb, "movesortmenu", 12)) Launcher::Mover().sortMenu = true; }
             if (!strncmp(hb, "movepartymoved", 14)) { Launcher::Mover().box = -1; Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
             if (!strncmp(hb, "moveswapdo", 10)) Launcher::Mover().box = 0;

@@ -1,5 +1,6 @@
 // The Pokémon hub (pokemon_hub.h) on PKSM-Core.
 #include "pokemon_hub.h"
+#include <set>
 #include "pkx/PK9.hpp"
 #include "pkx/PK7.hpp"
 #include <functional>
@@ -2416,9 +2417,60 @@ std::vector<Mon> Save::Box(int box) const
     return out;
 }
 
+namespace
+{
+struct BoxLocks { std::string file; bool read = false; std::set<std::pair<std::string, int>> on; };
+BoxLocks& Locks() { static BoxLocks l; return l; }
+void LocksRead()
+{
+    BoxLocks& l = Locks();
+    if (l.read || l.file.empty()) return;
+    l.read = true;
+    if (FILE* f = fopen(l.file.c_str(), "rb"))
+    {
+        char line[4096];
+        while (fgets(line, sizeof line, f))
+        {
+            std::string s = line;
+            while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+            const size_t tab = s.find('\t');
+            if (tab != std::string::npos && tab > 0) l.on.insert({ s.substr(tab + 1), atoi(s.c_str()) });
+        }
+        fclose(f);
+    }
+}
+}
+void SetBoxLockFile(const std::string& file)
+{
+    BoxLocks& l = Locks();
+    if (l.file == file) return;
+    l.file = file;
+    l.read = false;
+    l.on.clear();
+}
+bool BoxLocked(const Save& save, int box)
+{
+    if (box < 0) return false;
+    LocksRead();
+    return Locks().on.count({ save.Path(), box }) != 0;
+}
+void LockBox(const Save& save, int box, bool on)
+{
+    if (box < 0) return;
+    LocksRead();
+    BoxLocks& l = Locks();
+    if (on) l.on.insert({ save.Path(), box });
+    else l.on.erase({ save.Path(), box });
+    if (l.file.empty()) return;
+    std::string all;
+    for (const auto& k : l.on) all += std::to_string(k.second) + "\t" + k.first + "\n";
+    WriteAtomic(l.file, (const u8*)all.data(), all.size());
+}
+
 bool Save::FirstEmpty(int& box, int& slot) const
 {
     for (box = 0; box < Boxes(); box++)
+        if (!BoxLocked(*this, box))
         for (slot = 0; slot < 30; slot++)
             if (d->cfru ? d->cfruBoxes[box][slot].raw.size() == 58 && !d->cfruBoxes[box][slot].any : !d->At(box, slot)) return true;
     return false;
@@ -2692,6 +2744,7 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
 bool Release(Save& s, int box, int slot, std::string& error)
 {
     if (s.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (BoxLocked(s, box)) { error = "THAT BOX IS LOCKED"; return false; }
     const std::vector<Mon> here = box == PARTY ? Party(s) : s.Box(box);
     bool there = false;
     int others = 0;
@@ -2863,6 +2916,7 @@ Check CanMoveTo(const Save& from, int box, int slot, const Save& to, int toBox, 
 {
     Check c;
     if (&from == &to) { c.verdict = Verdict::Empty; c.reason = "CHOOSE TWO DIFFERENT GAMES"; return c; }
+    if (BoxLocked(from, box) || BoxLocked(to, toBox)) { c.verdict = Verdict::Locked; c.reason = "THAT BOX IS LOCKED"; return c; }
     if (!Arriving(from, box, slot, to, c, false)) return c;
     if (LastInParty(from, box, slot))
     {
@@ -2885,6 +2939,7 @@ Check CanSwap(const Save& a, int boxA, int slotA, const Save& b, int boxB, int s
     Check c;
     if (&a == &b) { c.verdict = Verdict::Empty; c.reason = "CHOOSE TWO DIFFERENT GAMES"; return c; }
     if (a.d->bank || b.d->bank) { c.verdict = Verdict::NotInGame; c.reason = "THE BANK KEEPS POKEMON: IT DOES NOT TRADE THEM"; return c; }
+    if (BoxLocked(a, boxA) || BoxLocked(b, boxB)) { c.verdict = Verdict::Locked; c.reason = "THAT BOX IS LOCKED"; return c; }
     auto pa = a.d->At(boxA, slotA), pb = b.d->At(boxB, slotB);
     if (!pa || !pb) { c.verdict = Verdict::Empty; c.reason = "CHOOSE A POKEMON IN EACH GAME"; return c; }
     Check ca, cb;
@@ -2976,6 +3031,7 @@ Check CanRemove(const Save& save, int box, int slot)
     Check c;
     if (!save.d->At(box, slot)) { c.verdict = Verdict::Empty; c.reason = "THERE IS NO POKEMON THERE"; return c; }
     if (save.ReadOnly()) { c.verdict = Verdict::ReadOnly; c.reason = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return c; }
+    if (BoxLocked(save, box)) { c.verdict = Verdict::Locked; c.reason = "THAT BOX IS LOCKED"; return c; }
     if (LastInParty(save, box, slot)) { c.verdict = Verdict::LastInParty; c.reason = "IT IS THE LAST POKEMON IN YOUR PARTY: A GAME NEEDS ONE"; return c; }
     c.verdict = Verdict::Ok;
     return c;
@@ -3244,6 +3300,7 @@ bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::strin
 {
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY || toBox == PARTY) { error = "THE PARTY IS ARRANGED IN THE GAME"; return false; }
+    if (BoxLocked(save, box) || BoxLocked(save, toBox)) { error = "THAT BOX IS LOCKED"; return false; }
     if (box < 0 || toBox < 0 || box >= save.Boxes() || toBox >= save.Boxes() || slot < 0 || slot >= 30 || toSlot < 0 || toSlot >= 30) { error = "THERE IS NO ROOM THERE"; return false; }
     if (save.d->cfru)
     {
@@ -3280,6 +3337,7 @@ bool Nickname(Save& save, int box, int slot, const std::string& name, std::strin
     if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
+    if (BoxLocked(save, box)) { error = "THAT BOX IS LOCKED"; return false; }
     auto pk = save.d->At(box, slot);
     if (!pk || pk->egg()) { error = "THERE IS NO POKEMON THERE"; return false; }
     if (name.empty() || name.size() > 36) { error = "A NICKNAME HAS 1 TO 12 LETTERS"; return false; }
@@ -3297,6 +3355,7 @@ bool EditMon(Save& save, int box, int slot, Edit what, std::string& error)
     if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box == PARTY) { error = "PUT IT IN A BOX FIRST: THE PARTY IS NOT EDITED"; return false; }
+    if (BoxLocked(save, box)) { error = "THAT BOX IS LOCKED"; return false; }
     auto pk = save.d->At(box, slot);
     if (!pk) { error = "THERE IS NO POKEMON THERE"; return false; }
     const int gen = GenNumber(pk->generation());
@@ -3352,6 +3411,7 @@ bool SortBox(Save& save, int box, SortBy by, std::string& error)
     if (save.d->cfru) { error = "NOT IN ROM HACKS YET"; return false; }
     if (save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     if (box < 0 || box >= save.Boxes()) { error = "CHOOSE A BOX TO SORT"; return false; }
+    if (BoxLocked(save, box)) { error = "THAT BOX IS LOCKED"; return false; }
     struct Item { std::unique_ptr<pksm::PKX> pk; int key1, key2, at; };
     std::vector<Item> items;
     for (int i = 0; i < 30; i++)

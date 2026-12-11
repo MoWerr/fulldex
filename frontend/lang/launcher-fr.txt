@@ -1170,3 +1170,9 @@ Released Pokémon are gone from the save for good. It is backed up first.	Les Po
 Could not release them. {}	Impossible de les relâcher. {}
 None of them could be released. {}	Aucun n'a pu être relâché. {}
 The last Pokémon in the party cannot be released	Le dernier Pokémon de l'équipe ne peut pas être relâché
+Lock This Box	Verrouiller cette boîte
+Unlock This Box	Déverrouiller cette boîte
+Box locked. Nothing in it can be moved, released, edited or sorted, and nothing new goes in, until you unlock it.	Boîte verrouillée. Rien ne peut y être déplacé, relâché, modifié ou trié, et rien de nouveau n'y entre, tant que vous ne la déverrouillez pas.
+Box unlocked.	Boîte déverrouillée.
+That box is locked	Cette boîte est verrouillée
+{} (Locked)	{} (verrouillée)

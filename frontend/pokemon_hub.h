@@ -95,6 +95,7 @@ enum class Verdict
     LastInParty,    // the party's last Pokémon: a game needs one
     Taken,          // that place has a Pokémon in it
     NoEvolution,    // (CanEvolve) not one that evolves by trading, or not holding what it needs
+    Locked,         // the box is locked (BOX LOCK)
 };
 
 struct Check
@@ -115,6 +116,12 @@ bool Move(Save& from, int box, int slot, Save& to, bool evolve, std::string& err
 // RELEASE (PKForge's batch tools): the Pokemon gone from the save (its place left empty, as the game leaves it).
 // Not in a save only read, not an empty place, not the party's last Pokemon that is not an egg. Written at Commit.
 bool Release(Save& save, int box, int slot, std::string& error);
+// BOX LOCK (PKForge's box tools): a locked box is left as it is. Nothing moves in or out of it, nothing in it is swapped,
+// released, edited or sorted, and a search for a free place passes it by. Kept per save file in the file given
+// (one "box<TAB>save path" a line), so it lasts between starts. Not the party.
+void SetBoxLockFile(const std::string& file);
+bool BoxLocked(const Save& save, int box);
+void LockBox(const Save& save, int box, bool on);
 
 // EVOLVE AS IF TRADED, without moving it: a shortcut the real games never had, so the launcher
 // offers it only when the player has turned it on. Same rules as a trade: the right held item
