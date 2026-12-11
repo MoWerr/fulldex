@@ -1540,6 +1540,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 for (int r = 0; r < 3; r++) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST + r); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Select") { Launcher::MoverDo(Launcher::MOVER_FIRST + r, (int)k); break; } }
                 Launcher::Focus().prow = Launcher::MOVER_FIRST + 1;
+                if (!strncmp(hb, "movepickmenu", 12)) { Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Focus().pact = 0; } // (the first's actions shown)
+                if (!strncmp(hb, "movepickcopy", 12)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].rfind("Copy ", 0) == 0) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
                 if (!strncmp(hb, "movepickdo", 10)) { const auto acts = Launcher::MoverActions(Launcher::MOVER_FIRST); for (size_t k = 0; k < acts.size(); k++) if (acts[k].find(" Selected To ") != std::string::npos) { Launcher::MoverDo(Launcher::MOVER_FIRST, (int)k); break; } }
             }
             if (!strncmp(hb, "movesort", 8)) { Launcher::Mover().sortMenu = true; const auto acts = Launcher::MoverActions(1); for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Sort By Level") Launcher::MoverDo(1, (int)k); Launcher::Focus().prow = 1; if (!strncmp(hb, "movesortmenu", 12)) Launcher::Mover().sortMenu = true; }

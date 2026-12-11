@@ -4051,7 +4051,12 @@ inline std::vector<std::string> MoverActions(int row)
             if (ck.verdict == PokemonHub::Verdict::Ok) { g.push_back("Move To " + toN); if (ck.evolvesTo) g.push_back("Move And Evolve"); }
         }
         g.push_back(MoverPicked(mo.box, mo.slot) ? "Unselect" : "Select");
-        if (!m.picked.empty()) { g.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toN); g.push_back("Clear Selection"); }
+        if (!m.picked.empty())
+        {
+            g.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toN);
+            if (HubEditing() && m.from != m.to && m.b && !m.b->ReadOnly()) g.push_back("Copy " + std::to_string(m.picked.size()) + " Selected To " + toN);
+            g.push_back("Clear Selection");
+        }
         g.push_back("Edit");
         g.push_back("Copy As Showdown Text");
         return g;
@@ -4091,6 +4096,7 @@ inline std::vector<std::string> MoverActions(int row)
     if (!m.picked.empty())
     {
         r.push_back("Move " + std::to_string(m.picked.size()) + " Selected To " + toName);
+        if (HubEditing() && !m.b->ReadOnly()) r.push_back("Copy " + std::to_string(m.picked.size()) + " Selected To " + toName);
         r.push_back("Clear Selection");
     }
     r.push_back("Summary");
@@ -4260,6 +4266,38 @@ inline std::string MoverDo(int row, int act)
         return "";
     }
     if (a == "Clear Selection") { m.picked.clear(); m.msg.clear(); Focus().pact = -1; return ""; }
+    if (a.rfind("Copy ", 0) == 0 && a.find(" Selected To ") != std::string::npos)
+    {
+        if (!m.a || !m.b || !HubEditing()) return "";
+        std::vector<std::pair<int, int>> order = m.picked;
+        std::stable_sort(order.begin(), order.end(), [](const std::pair<int, int>& x, const std::pair<int, int>& y) {
+            if ((x.first == PokemonHub::PARTY) != (y.first == PokemonHub::PARTY)) return x.first != PokemonHub::PARTY;
+            return x.first == PokemonHub::PARTY ? x.second > y.second : false; });
+        const std::vector<MoverGame> gs2 = MoverGames();
+        const std::string toN = gs2[std::min(m.to, (int)gs2.size() - 1)].name;
+        int copied = 0, failed = 0;
+        std::string err;
+        for (const auto& p : order)
+        {
+            std::string e1;
+            if (PokemonHub::Move(*m.a, p.first, p.second, *m.b, false, e1, m.put, -1)) copied++;
+            else failed++;
+        }
+        std::vector<std::string> backups;
+        if (copied && !PokemonHub::Commit(*m.b, err, &backups)) m.msg = "Could not copy them. " + SettingSentence(err);
+        else if (copied)
+        {
+            m.msg = std::to_string(copied) + " Pok\xC3\xA9mon copied to " + toN + "." + (m.b->IsBank() ? std::string() : std::string(" The save there was backed up first."));
+            if (failed) m.msg += "   \xC2\xB7   " + std::to_string(failed) + " could not be copied.";
+        }
+        else m.msg = "None of them could be copied there.";
+        fprintf(stderr, "[hub] copy %d to %s (%d could not): %s\n", copied, toN.c_str(), failed, m.msg.c_str());
+        m.picked.clear();
+        Focus().pact = -1;
+        MoverOpenSaves(true); // (the one they came from as its file is: unchanged)
+        Hub().version++;
+        return "";
+    }
     if (a.rfind("Move ", 0) == 0 && a.find(" Selected To ") != std::string::npos)
     {
         if (!m.a || !m.b) return "";

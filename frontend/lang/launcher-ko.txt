@@ -1154,3 +1154,9 @@ Your save as it is now goes to the backups first, so Restore A Backup can bring 
 Not restored: your save could not be backed up first.	복원하지 않음: 먼저 세이브 파일을 백업할 수 없었습니다.
 Not restored: {}	복원하지 않음: {}
 Back to the snapshot from {}. Your save before it is in the backups.	{} 스냅샷으로 돌아갔습니다. 이전 세이브 파일은 백업에 있습니다.
+Copy {} Selected To {}	선택한 {}마리를 {}(으)로 복사
+{} Pokémon copied to {}.	포켓몬 {}마리를 {}(으)로 복사했습니다.
+{} Pokémon copied to {}. The save there was backed up first.	포켓몬 {}마리를 {}(으)로 복사했습니다. 그쪽 세이브 파일은 먼저 백업했습니다.
+Could not copy them. {}	복사할 수 없습니다. {}
+None of them could be copied there.	아무것도 그곳으로 복사할 수 없었습니다.
+{} could not be copied.	{}마리는 복사할 수 없었습니다.

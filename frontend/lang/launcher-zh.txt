@@ -1154,3 +1154,9 @@ Your save as it is now goes to the backups first, so Restore A Backup can bring 
 Not restored: your save could not be backed up first.	未恢复：无法先备份你的存档。
 Not restored: {}	未恢复：{}
 Back to the snapshot from {}. Your save before it is in the backups.	已回到 {} 的快照。之前的存档在备份中。
+Copy {} Selected To {}	将选中的 {} 只复制到 {}
+{} Pokémon copied to {}.	已将 {} 只宝可梦复制到 {}。
+{} Pokémon copied to {}. The save there was backed up first.	已将 {} 只宝可梦复制到 {}。目标存档已先备份。
+Could not copy them. {}	无法复制。{}
+None of them could be copied there.	没有一只能复制到那里。
+{} could not be copied.	{} 只无法复制。

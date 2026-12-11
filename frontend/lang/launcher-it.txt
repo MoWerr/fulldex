@@ -1154,3 +1154,9 @@ Your save as it is now goes to the backups first, so Restore A Backup can bring 
 Not restored: your save could not be backed up first.	Non ripristinato: prima non è stato possibile fare il backup del salvataggio.
 Not restored: {}	Non ripristinato: {}
 Back to the snapshot from {}. Your save before it is in the backups.	Tornato all'istantanea del {}. Il salvataggio precedente è nei backup.
+Copy {} Selected To {}	Copia {} selezionati in {}
+{} Pokémon copied to {}.	{} Pokémon copiati in {}.
+{} Pokémon copied to {}. The save there was backed up first.	{} Pokémon copiati in {}. Prima è stato fatto il backup di quel salvataggio.
+Could not copy them. {}	Impossibile copiarli. {}
+None of them could be copied there.	Nessuno poteva essere copiato lì.
+{} could not be copied.	{} non sono stati copiati.

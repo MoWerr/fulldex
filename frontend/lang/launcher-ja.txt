@@ -1154,3 +1154,9 @@ Your save as it is now goes to the backups first, so Restore A Backup can bring 
 Not restored: your save could not be backed up first.	復元していません：先にセーブデータをバックアップできませんでした。
 Not restored: {}	復元していません：{}
 Back to the snapshot from {}. Your save before it is in the backups.	{} のスナップショットに戻しました。それまでのセーブデータはバックアップにあります。
+Copy {} Selected To {}	選んだ {} 匹を {} にコピー
+{} Pokémon copied to {}.	{} 匹のポケモンを {} にコピーしました。
+{} Pokémon copied to {}. The save there was backed up first.	{} 匹のポケモンを {} にコピーしました。コピー先のセーブデータは先にバックアップしました。
+Could not copy them. {}	コピーできませんでした。{}
+None of them could be copied there.	どれもそこにはコピーできませんでした。
+{} could not be copied.	{} 匹はコピーできませんでした。
