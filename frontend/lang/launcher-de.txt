@@ -1251,3 +1251,14 @@ Every move it knows can be learned in this game.	Alle seine Attacken können in 
 No way found to learn {}. An event or a trade may have taught it.	Kein Weg gefunden, {} zu erlernen. Ein Event oder ein Tausch kann es erklären.
 No way found to learn {}.	Kein Weg gefunden, {} zu erlernen.
 An event or a trade may have taught it.	Ein Event oder ein Tausch kann es erklären.
+Held Item: {}	Getragenes Item: {}
+Level: {}	Level: {}
+Ball: {}	Ball: {}
+Trainer Name: {}	Trainer: {}
+Met Place: {}	Fangort: {}
+Met Date: {}	Fangdatum: {}
+Met Level: {}	Fanglevel: {}
+IVs: {}	DV: {}
+EVs: {}	FP: {}
+No way found to learn {}	Kein Weg gefunden, {} zu erlernen
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	KP, Ang, Ver, SpA, SpV, Ini, oder eine für alle

@@ -1251,3 +1251,14 @@ Every move it knows can be learned in this game.	它会的招式都能在本游�
 No way found to learn {}. An event or a trade may have taught it.	没有找到学会{}的方法。可能来自活动或交换。
 No way found to learn {}.	没有找到学会{}的方法。
 An event or a trade may have taught it.	可能来自活动或交换。
+Held Item: {}	携带物品：{}
+Level: {}	等级：{}
+Ball: {}	球：{}
+Trainer Name: {}	初训家：{}
+Met Place: {}	相遇地点：{}
+Met Date: {}	相遇日期：{}
+Met Level: {}	相遇等级：{}
+IVs: {}	个体值：{}
+EVs: {}	努力值：{}
+No way found to learn {}	没有找到学会{}的方法
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP、攻击、防御、特攻、特防、速度，或一个用于全部

@@ -1251,3 +1251,14 @@ Every move it knows can be learned in this game.	Toutes ses capacités peuvent �
 No way found to learn {}. An event or a trade may have taught it.	Aucun moyen trouvé d'apprendre {}. Un événement ou un échange a pu l'apprendre.
 No way found to learn {}.	Aucun moyen trouvé d'apprendre {}.
 An event or a trade may have taught it.	Un événement ou un échange a pu l'apprendre.
+Held Item: {}	Objet : {}
+Level: {}	Niveau : {}
+Ball: {}	Ball : {}
+Trainer Name: {}	Dresseur : {}
+Met Place: {}	Lieu de rencontre : {}
+Met Date: {}	Date de rencontre : {}
+Met Level: {}	Niveau de rencontre : {}
+IVs: {}	IV : {}
+EVs: {}	EV : {}
+No way found to learn {}	Aucun moyen trouvé d'apprendre {}
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	PV, Atq, Déf, AtS, DéS, Vit, ou un pour toutes

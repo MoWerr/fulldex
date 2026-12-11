@@ -460,7 +460,7 @@ inline void BuildKeyboard(Menu& m, std::vector<int>& ids, const std::string& tex
     m.items.clear();
     ids.clear();
     m.open = true; m.style = 1; m.pageIcon = Glass::I_SPARKLE;
-    m.keyGrid = true; m.keySecret = false; m.keyText = text; m.keyPrompt = prompt;
+    m.keyGrid = true; m.keySecret = false; m.keyText = text; m.keyPrompt = LauncherText::Tr(prompt); // (in the player's language)
     m.items.push_back({ "BACK", "" });
     m.items.back().kind = Menu::K_BACK;
     ids.push_back(KB_BACK);
@@ -3176,7 +3176,7 @@ inline int ToolAt(int x, int y)
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
 inline const char* KbTitle() { const int k = Focus().kbFor; return k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "Six Numbers In Stat Order, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
 inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
@@ -4495,6 +4495,19 @@ inline std::vector<PokemonHub::Mon> MoverList()
 }
 
 // THE FULL EDITOR's actions (editing on): the tools, or while a move or an item is being chosen, the choices.
+// (An editor row with its value, "Held Item: Leftovers", is chosen by its name: "Held Item".)
+inline std::string EditKey(const std::string& a)
+{
+    const size_t c = a.find(": ");
+    if (c == std::string::npos) return a;
+    const std::string k = a.substr(0, c);
+    if (k == "Level") return "Set Level";
+    if (k == "Ball") return "Next Ball";
+    if (k == "IVs") return "Set IVs";
+    if (k == "EVs") return "Set EVs";
+    if (k == "Held Item" || k == "Trainer Name" || k == "Met Place" || k == "Met Date" || k == "Met Level") return k;
+    return a;
+}
 inline std::vector<std::string> EditActionList()
 {
     MoverState& m = Mover();
@@ -4507,11 +4520,23 @@ inline std::vector<std::string> EditActionList()
         v.push_back("Back");
         return v;
     }
-    if (m.pickKind == 4) return { "Set IVs", "Set EVs", "Max IVs", "Clear EVs", "Back" };
-    if (m.pickKind == 5 && m.a)
+    if (m.pickKind == 4 && m.a)
     {
         const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, "en");
-        return { d.shiny ? "Make It Not Shiny" : "Make It Shiny", "Next Ball", d.pokerus ? "Remove Pok\xC3\xA9rus" : "Give Pok\xC3\xA9rus", "Trainer Name", "Met Place", "Met Date", "Met Level", "Back" };
+        std::string iv, ev;
+        for (int k = 0; k < 6; k++) { iv += (k ? " " : "") + std::to_string(d.ivs[k]); ev += (k ? " " : "") + std::to_string(d.evs[k]); }
+        return { "IVs: " + iv, "EVs: " + ev, "Max IVs", "Clear EVs", "Back" };
+    }
+    if (m.pickKind == 5 && m.a)
+    {
+        const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, HubLangCode());
+        const std::string date = PokemonHub::MetDateText(*m.a, m.nickBox, m.nickSlot);
+        v = { d.shiny ? "Make It Not Shiny" : "Make It Shiny", "Ball: " + d.ball, d.pokerus ? "Remove Pok\xC3\xA9rus" : "Give Pok\xC3\xA9rus",
+              "Trainer Name: " + d.trainer, "Met Place: " + (d.met.empty() ? std::string("-") : d.met) };
+        if (!date.empty()) v.push_back("Met Date: " + date); // (Gen 3 keeps none)
+        v.push_back("Met Level: " + std::to_string(d.metLevel));
+        v.push_back("Back");
+        return v;
     }
     if (m.pickKind == 2 || m.pickKind == 3 || m.pickKind == 6)
     {
@@ -4522,6 +4547,18 @@ inline std::vector<std::string> EditActionList()
         return v;
     }
 #endif
+    if (m.a && m.editMenu)
+    {
+        // (The Pokemon under the cursor: its held item and level beside their rows.)
+        const std::vector<PokemonHub::Mon> ms = MoverList();
+        const int k = Focus().prow - MOVER_FIRST;
+        if (k >= 0 && k < (int)ms.size() && ms[k].species)
+        {
+            const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, ms[k].box, ms[k].slot, HubLangCode());
+            return { "Nickname", "Change A Move", "Held Item: " + (d.item.empty() ? std::string("None") : d.item), "Level: " + std::to_string(d.level), "IVs And EVs",
+                     "Shiny, Ball And More", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+        }
+    }
     return { "Nickname", "Change A Move", "Held Item", "Set Level", "IVs And EVs", "Shiny, Ball And More", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
 }
 // The Showdown text files the player has: in the saves folder's showdown folder and the game's own (where Copy As
@@ -4865,6 +4902,28 @@ inline std::vector<int> LegalUnexplained(const Companion::Metadata& m, int speci
     for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
     return out;
 }
+inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, PokemonHub::MonDetails& d)
+{
+    MoverState& m = Mover();
+    if (s.IsBank() || !LegalCache().ok) return;
+    static std::string key;
+    static std::vector<int> bad;
+    const int idx = &s == m.a.get() ? m.from : &s == m.b.get() ? m.to : -1;
+    const std::string k = std::to_string((uintptr_t)&s) + ":" + std::to_string(idx) + ":" + std::to_string(box) + ":" + std::to_string(slot) + ":" + std::to_string(Hub().version);
+    if (k != key)
+    {
+        key = k; bad.clear();
+        const std::vector<MoverGame> gs = MoverGames();
+        const std::string path = idx >= 0 && idx < (int)gs.size() ? gs[idx].path : std::string();
+        const Game* game = nullptr;
+        for (const HubGame& h : HubGames()) if (h.path == path) game = h.g;
+        int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
+        bool egg = false;
+        if (game && game->rom == LegalCache().rom && PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) && !egg && (gen == 4 || gen == 5))
+            bad = LegalUnexplained(LegalCache().meta, species, level, mv);
+    }
+    for (int b : bad) if (b >= 0 && b < 4) d.problems.push_back("No way found to learn " + d.moves[b]);
+}
 inline std::string MoverCheckMoves(int box, int slot)
 {
     MoverState& m = Mover();
@@ -4899,7 +4958,7 @@ inline std::string MoverDo(int row, int act)
     if (row == 2) { m.to = act; m.put = -1; m.rbox = 0; m.held = false; m.swapping = false; m.msg.clear(); return ""; }
 #ifdef SSR_POKEMON_HUB
     MoverOpenSaves();
-    const std::string a = acts[act];
+    const std::string a = EditKey(acts[act]);
     if (row == 1)
     {
         if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
@@ -5134,13 +5193,14 @@ inline std::string MoverDo(int row, int act)
         if (a == "Set Level") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 0; keyboard(13, std::to_string(mons[i].level)); return ""; }
         if ((a == "Set IVs" || a == "Set EVs") && m.a)
         {
+            if (m.pickKind != 4) { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; }
             const bool evs = a == "Set EVs";
             const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, mons[i].box, mons[i].slot, "en");
             std::string now;
             for (int k = 0; k < 6; k++) now += (k ? " " : "") + std::to_string(evs ? d.evs[k] : d.ivs[k]);
             m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; keyboard(evs ? 15 : 14, now); return ""; // (stays in IVs And EVs)
         }
-        if (a == "IVs And EVs") { m.pickKind = 4; Focus().pact = 0; return ""; }
+        if (a == "IVs And EVs") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 4; Focus().pact = 0; return ""; }
         if (a == "Shiny, Ball And More") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 5; Focus().pact = 0; return ""; }
         if (m.pickKind == 5 && a == "Met Place") { keyboard(18, ""); return ""; }
         if (m.pickKind == 5 && m.a && a == "Met Date")
@@ -7752,7 +7812,8 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
     const float u = std::min(W / 400.0f, H / 300.0f);
     const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu, ivCol = 0xFF8CC8FFu;
     SecondBackdrop(c, main);
-    const PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
+    PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
+    AddMoveProblems(s, mon.box, mon.slot, d);
     const int ix = (int)(12 * u), iw = W - 2 * ix, p = (int)(10 * u);
     // Header: "Summary", and where the Pokemon is.
     {
@@ -9519,7 +9580,8 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             }
             else if ((m.summary || m.grid) && !m.swapping && monSave)
             {
-                const PokemonHub::MonDetails d = PokemonHub::Details(*monSave, mon.box, mon.slot, HubLangCode());
+                PokemonHub::MonDetails d = PokemonHub::Details(*monSave, mon.box, mon.slot, HubLangCode());
+                AddMoveProblems(*monSave, mon.box, mon.slot, d);
                 std::vector<uint32_t> big;
                 if (m.grid)
                 {

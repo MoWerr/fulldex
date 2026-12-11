@@ -1251,3 +1251,14 @@ Every move it knows can be learned in this game.	알고 있는 기술은 모두 
 No way found to learn {}. An event or a trade may have taught it.	{}을(를) 배우는 방법을 찾지 못했습니다. 이벤트나 교환으로 배웠을 수 있습니다.
 No way found to learn {}.	{}을(를) 배우는 방법을 찾지 못했습니다.
 An event or a trade may have taught it.	이벤트나 교환으로 배웠을 수 있습니다.
+Held Item: {}	지닌 물건: {}
+Level: {}	레벨: {}
+Ball: {}	볼: {}
+Trainer Name: {}	어버이: {}
+Met Place: {}	만난 장소: {}
+Met Date: {}	만난 날짜: {}
+Met Level: {}	만난 레벨: {}
+IVs: {}	개체값: {}
+EVs: {}	노력치: {}
+No way found to learn {}	{}을(를) 배우는 방법을 찾지 못했습니다
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP, 공격, 방어, 특공, 특방, 스피드, 또는 모두에 하나

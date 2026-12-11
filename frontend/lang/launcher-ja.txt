@@ -1251,3 +1251,14 @@ Every move it knows can be learned in this game.	覚えているわざはすべ�
 No way found to learn {}. An event or a trade may have taught it.	{}を覚える方法が見つかりません。イベントや交換で覚えた可能性があります。
 No way found to learn {}.	{}を覚える方法が見つかりません。
 An event or a trade may have taught it.	イベントや交換で覚えた可能性があります。
+Held Item: {}	持ち物: {}
+Level: {}	レベル: {}
+Ball: {}	ボール: {}
+Trainer Name: {}	おや: {}
+Met Place: {}	出会った場所: {}
+Met Date: {}	出会った日: {}
+Met Level: {}	出会ったレベル: {}
+IVs: {}	個体値: {}
+EVs: {}	努力値: {}
+No way found to learn {}	{}を覚える方法が見つかりません
+HP, Atk, Def, SpA, SpD, Spe, Or One For All	HP・攻撃・防御・特攻・特防・素早さ、または全部に1つ

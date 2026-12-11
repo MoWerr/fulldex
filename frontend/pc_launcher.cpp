@@ -1521,7 +1521,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 Launcher::Focus().prow = row;
                 auto doAct = [&](const std::string& want) {
                     const auto acts = Launcher::MoverActions(row);
-                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(row, (int)k); return true; }
+                    for (size_t k = 0; k < acts.size(); k++) if (Launcher::EditKey(acts[k]) == want) { Launcher::MoverDo(row, (int)k); return true; }
                     fprintf(stderr, "[hub] test: no action %s\n", want.c_str());
                     return false;
                 };
