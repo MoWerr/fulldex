@@ -1360,3 +1360,4 @@ Missing {}: {}.	足りない{}種：{}。
 {} more after them.	その後ろにほか{}匹。
 Could not lay it out.	並べられませんでした。
 The Bank is empty	バンクは空です
+The move check reads a GBA, DS or 3DS game for now.	わざのチェックは今のところGBA・DS・3DSのゲームだけです。

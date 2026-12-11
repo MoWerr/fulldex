@@ -1565,6 +1565,27 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     fprintf(stderr, "[hub] test: now game %d box %d row %d: %s\n", Launcher::Mover().from, Launcher::Mover().box, Launcher::Focus().prow, Launcher::Mover().msg.c_str());
                 }
             }
+            if (!strncmp(hb, "movectr", 7))
+            {
+                // (SSR_GEN3_TEST="rom|national|level|m1,m2,m3,m4;...": the 3DS move check on the ROM alone, no save.)
+                std::string all = getenv("SSR_GEN3_TEST") ? getenv("SSR_GEN3_TEST") : "";
+                Launcher::CtrMoves t;
+                std::string loaded;
+                for (size_t at = 0; at < all.size();)
+                {
+                    size_t end = all.find(';', at); if (end == std::string::npos) end = all.size();
+                    const std::string one = all.substr(at, end - at); at = end + 1;
+                    std::vector<std::string> f; size_t q0 = 0;
+                    for (size_t q = 0; q <= one.size(); q++) if (q == one.size() || one[q] == '|') { f.push_back(one.substr(q0, q - q0)); q0 = q + 1; }
+                    if (f.size() < 4) continue;
+                    if (f[0] != loaded) { t.Load(f[0]); loaded = f[0]; }
+                    int mv[4] = {}; int k = 0;
+                    for (size_t q = 0, p0 = 0; q <= f[3].size() && k < 4; q++) if (q == f[3].size() || f[3][q] == ',') { mv[k++] = atoi(f[3].substr(p0, q - p0).c_str()); p0 = q + 1; }
+                    std::string bad;
+                    if (t.ok) for (int b : Launcher::CtrUnexplained(t, atoi(f[1].c_str()), atoi(f[2].c_str()), mv)) bad += std::to_string(mv[b]) + " ";
+                    fprintf(stderr, "[hub] 3ds test: #%s Lv %s [%s]: %s\n", f[1].c_str(), f[2].c_str(), f[3].c_str(), !t.ok ? "NO TABLES" : bad.empty() ? "all found" : ("not found " + bad).c_str());
+                }
+            }
             if (!strncmp(hb, "movegen3", 8))
             {
                 // (SSR_GEN3_TEST="rom|national|level|m1,m2,m3,m4;...": the GBA move check on the ROM alone, no save.)

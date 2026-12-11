@@ -1360,3 +1360,4 @@ Missing {}: {}.	缺少{}种：{}。
 {} more after them.	后面还有{}只。
 Could not lay it out.	无法排列。
 The Bank is empty	银行是空的
+The move check reads a GBA, DS or 3DS game for now.	招式检查目前只读取GBA、DS或3DS游戏。

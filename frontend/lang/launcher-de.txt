@@ -1360,3 +1360,4 @@ Missing {}: {}.	Es fehlen {}: {}.
 {} more after them.	{} weitere danach.
 Could not lay it out.	Konnte nicht angelegt werden.
 The Bank is empty	Die Bank ist leer
+The move check reads a GBA, DS or 3DS game for now.	Die Attackenprüfung liest vorerst ein GBA-, DS- oder 3DS-Spiel.

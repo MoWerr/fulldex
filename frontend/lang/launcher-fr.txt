@@ -1360,3 +1360,4 @@ Missing {}: {}.	Il en manque {} : {}.
 {} more after them.	{} de plus ensuite.
 Could not lay it out.	Impossible de ranger.
 The Bank is empty	La Banque est vide
+The move check reads a GBA, DS or 3DS game for now.	Pour l'instant, la vérification lit un jeu GBA, DS ou 3DS.

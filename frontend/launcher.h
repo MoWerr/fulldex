@@ -5112,6 +5112,202 @@ struct Gen3Moves
     }
 };
 inline Gen3Moves& Gen3Cache() { static Gen3Moves g; return g; }
+// GEN 6 AND 7 (3DS): the same check on X and Y's, Omega Ruby and Alpha Sapphire's, and Sun, Moon, Ultra Sun and Ultra
+// Moon's own files in the player's ROM (its RomFS, read as the 3DS icons are): moves by level, egg moves, evolutions,
+// and each Pokemon's TMs and tutors from its personal entry; the TM list and the move tutors' lists from the game's
+// code (ExeFS .code, unpacked), found by what they hold (TM01 to TM04; the tutors from Bug Bite, Covet, Super Fang,
+// Dual Chop). Omega Ruby and Alpha Sapphire's tutors are exact; Ultra Sun and Ultra Moon's are counted as taught when
+// the Pokemon has any tutor at all, until their order is known. Read once and kept for that ROM.
+struct CtrMoves
+{
+    std::string rom;
+    bool ok = false;
+    int gen = 0, personalSize = 0, tutorAt = 0;
+    std::vector<std::vector<uint8_t>> learn, egg, evo, personal;
+    std::vector<int> tm, tutorGroups[4], tutorAll;
+    static const std::vector<int>& TypeTutors() { static const std::vector<int> t = { 520, 519, 518, 338, 307, 308, 434, 620 }; return t; }
+    static uint16_t G16(const std::vector<uint8_t>& b, size_t o) { return o + 2 <= b.size() ? (uint16_t)(b[o] | b[o + 1] << 8) : 0xFFFF; }
+    // (The code's packing: the DS overlays' backward LZ, with no 4 MB limit: a 3DS game's code is larger.)
+    static std::vector<uint8_t> Unpack(const std::vector<uint8_t>& in)
+    {
+        const size_t n = in.size();
+        if (n < 8) return {};
+        const size_t word = (size_t)(in[n - 8] | in[n - 7] << 8 | in[n - 6] << 16 | (uint32_t)in[n - 5] << 24), extra = (size_t)(in[n - 4] | in[n - 3] << 8 | in[n - 2] << 16 | (uint32_t)in[n - 1] << 24);
+        if (!extra) return in;
+        const size_t header = word >> 24, packed = word & 0xFFFFFF;
+        if (header < 8 || packed < header || packed > n || extra > (64u << 20)) return {};
+        std::vector<uint8_t> out = in;
+        out.resize(n + extra);
+        const size_t start = n - packed;
+        size_t ip = n - header, op = out.size();
+        while (ip > start && op > start)
+        {
+            unsigned flags = out[--ip];
+            for (int bit = 0; bit < 8 && ip > start && op > start; bit++, flags <<= 1)
+            {
+                if (flags & 128)
+                {
+                    if (ip - start < 2) return {};
+                    ip -= 2;
+                    const size_t distance = (((out[ip + 1] & 15) << 8) | out[ip]) + 3, length = (out[ip + 1] >> 4) + 3;
+                    if (length > op - start) return {};
+                    for (size_t i = 0; i < length; i++) { --op; if (distance >= out.size() - op) return {}; out[op] = out[op + distance]; }
+                }
+                else { if (op <= start) return {}; out[--op] = out[--ip]; }
+            }
+        }
+        return op == start ? out : std::vector<uint8_t>();
+    }
+    bool Load(const std::string& path)
+    {
+        using namespace Icons3ds;
+        rom = path; ok = false; learn.clear(); egg.clear(); evo.clear(); personal.clear(); tm.clear(); tutorAll.clear();
+        for (auto& g : tutorGroups) g.clear();
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f) return false;
+        std::vector<uint8_t> h, n, iv, l3, eh, code;
+        RomFs fs;
+        fs.f = f;
+        bool good = false;
+        do
+        {
+            if (!ReadAt(f, 0, 0x200, h) || memcmp(h.data() + 0x100, "NCSD", 4)) break;
+            const uint64_t p0 = (uint64_t)U32(h.data() + 0x120) * 0x200;
+            if (!ReadAt(f, p0, 0x200, n) || memcmp(n.data() + 0x100, "NCCH", 4)) break;
+            // (The code: ExeFS's .code, packed as the DS overlays are.)
+            const uint64_t eo = p0 + (uint64_t)U32(n.data() + 0x1A0) * 0x200;
+            if (!ReadAt(f, eo, 0x200, eh)) break;
+            for (int i = 0; i < 10; i++)
+                if (!memcmp(eh.data() + i * 16, ".code\0", 6))
+                {
+                    const uint32_t off = U32(eh.data() + i * 16 + 8), size = U32(eh.data() + i * 16 + 12);
+                    if (size < (32u << 20) && ReadAt(f, eo + 0x200 + off, size, code)) code = Unpack(code);
+                }
+            const uint64_t rfo = p0 + (uint64_t)U32(n.data() + 0x1B0) * 0x200;
+            if (!ReadAt(f, rfo, 0x60, iv) || memcmp(iv.data(), "IVFC", 4)) break;
+            const uint32_t master = U32(iv.data() + 8), bs = U32(iv.data() + 0x4C);
+            if (bs > 20) break;
+            const uint64_t l3o = rfo + ((0x60 + master + (1u << bs) - 1) & ~(uint64_t)((1u << bs) - 1));
+            if (!ReadAt(f, l3o, 0x28, l3)) break;
+            const uint32_t dmo = U32(l3.data() + 0xC), dms = U32(l3.data() + 0x10), fmo = U32(l3.data() + 0x1C), fms = U32(l3.data() + 0x20), fdo = U32(l3.data() + 0x24);
+            if (dms > (8u << 20) || fms > (8u << 20) || !ReadAt(f, l3o + dmo, dms, fs.dirs) || !ReadAt(f, l3o + fmo, fms, fs.files)) break;
+            fs.data = l3o + fdo;
+            auto garc = [&](const char* p) {
+                uint64_t off = 0, size = 0;
+                std::vector<uint8_t> all;
+                if (!fs.Find(p, off, size) || size > (64u << 20) || !ReadAt(f, off, (size_t)size, all)) return std::vector<std::vector<uint8_t>>();
+                return GarcFiles(all);
+            };
+            // (Which games: Sun and Moon on have 84-byte personal entries in a/0/1/7; Omega Ruby and Alpha Sapphire 80 in
+            // a/1/9/5; X and Y 64 in a/2/1/8.)
+            personal = garc("a/0/1/7");
+            if (personal.size() > 800 && personal[1].size() == 84) { gen = 7; personalSize = 84; tutorAt = 0x3C; learn = garc("a/0/1/3"); egg = garc("a/0/1/2"); evo = garc("a/0/1/4"); }
+            else
+            {
+                personal = garc("a/1/9/5");
+                if (personal.size() > 700 && personal[1].size() == 80) { gen = 6; personalSize = 80; tutorAt = 0x40; learn = garc("a/1/9/1"); egg = garc("a/1/9/0"); evo = garc("a/1/9/2"); }
+                else
+                {
+                    personal = garc("a/2/1/8");
+                    if (personal.size() > 700 && personal[1].size() >= 64) { gen = 6; personalSize = 64; tutorAt = 0; learn = garc("a/2/1/4"); egg = garc("a/2/1/3"); evo = garc("a/2/1/5"); }
+                }
+            }
+            good = gen && learn.size() > 700 && !code.empty();
+        } while (false);
+        fclose(f);
+        if (!good) return false;
+        auto findSeq = [&](std::initializer_list<int> s) -> int64_t {
+            std::vector<uint8_t> pat;
+            for (int x : s) { pat.push_back((uint8_t)(x & 255)); pat.push_back((uint8_t)(x >> 8)); }
+            auto it = std::search(code.begin(), code.end(), pat.begin(), pat.end());
+            return it == code.end() ? -1 : (int64_t)(it - code.begin());
+        };
+        int64_t t = gen == 7 ? findSeq({ 526, 337, 473, 347 }) : findSeq({ 468, 337, 473, 347 });
+        if (t < 0) return false;
+        for (int i = 0; i < 107; i++) tm.push_back(G16(code, (size_t)t + 2 * i));
+        const int64_t tu = findSeq({ 450, 343, 162, 530 });
+        if (tu >= 0)
+        {
+            int g = 0;
+            for (size_t o = (size_t)tu; g < 4 && o + 2 <= code.size(); o += 2)
+            {
+                const int v = G16(code, o);
+                if (v == 0xFFFF) break;
+                if (v == 622 || v == 729) { g++; continue; } // (each group's end)
+                tutorGroups[g].push_back(v);
+                tutorAll.push_back(v);
+            }
+        }
+        ok = true;
+        fprintf(stderr, "[hub] 3ds tables: gen %d, %zu learnsets, %zu TMs, tutors %zu %zu %zu %zu\n", gen, learn.size(), tm.size(), tutorGroups[0].size(), tutorGroups[1].size(), tutorGroups[2].size(), tutorGroups[3].size());
+        return true;
+    }
+    std::set<int> Learnable(int sp, int level) const
+    {
+        using namespace Icons3ds;
+        std::set<int> can;
+        std::vector<int> line{ sp };
+        const size_t es = gen == 7 ? 8 : 6;
+        for (int round = 0; round < 3; round++)
+        {
+            int parent = -1;
+            for (size_t s = 1; s < evo.size() && s < 1000 && parent < 0; s++)
+                for (size_t e = 0; e + es <= evo[s].size() && e < 8 * es; e += es)
+                    if (G16(evo[s], e) && G16(evo[s], e + 4) == line.back() && (int)s != line.back()) { parent = (int)s; break; }
+            if (parent <= 0) break;
+            line.push_back(parent);
+        }
+        for (int s : line)
+        {
+            if (s > 0 && s < (int)learn.size())
+                for (size_t o = 0; o + 4 <= learn[s].size(); o += 4)
+                {
+                    const int mv = G16(learn[s], o), lv = G16(learn[s], o + 2);
+                    if (mv == 0xFFFF) break;
+                    if (lv <= level) can.insert(mv);
+                }
+            if (s > 0 && s < (int)egg.size())
+            {
+                const std::vector<uint8_t>& e = egg[s];
+                const size_t start = gen == 7 ? 2 : 0;
+                const int cnt = G16(e, start);
+                for (int k = 0; k < cnt && k < 60; k++) can.insert(G16(e, start + 2 + 2 * k));
+            }
+            if (s > 0 && s < (int)personal.size() && (int)personal[s].size() >= personalSize)
+            {
+                const std::vector<uint8_t>& p = personal[s];
+                for (size_t i = 0; i < tm.size() && i < 128; i++) if (p[0x28 + i / 8] >> (i % 8) & 1) can.insert(tm[i]);
+                const uint32_t tt = U32(p.data() + 0x38);
+                for (size_t i = 0; i < TypeTutors().size(); i++) if (tt >> i & 1) can.insert(TypeTutors()[i]);
+                if (tutorAt && personalSize == 80)
+                    for (int g = 0; g < 4; g++)
+                    {
+                        const uint32_t bits = U32(p.data() + tutorAt + 4 * g);
+                        for (size_t i = 0; i < tutorGroups[g].size() && i < 32; i++) if (bits >> i & 1) can.insert(tutorGroups[g][i]);
+                    }
+                if (tutorAt && personalSize == 84 && (U32(p.data() + 0x3C) | U32(p.data() + 0x40) | U32(p.data() + 0x44)))
+                    for (int m : tutorAll) can.insert(m);
+            }
+        }
+        return can;
+    }
+};
+inline CtrMoves& CtrCache() { static CtrMoves c; return c; }
+inline const CtrMoves* CtrFor(const Game& g, bool load)
+{
+    CtrMoves& c = CtrCache();
+    if (c.rom == g.rom) return c.ok ? &c : nullptr;
+    if (!load) return nullptr;
+    c.Load(g.rom);
+    return c.ok ? &c : nullptr;
+}
+inline std::vector<int> CtrUnexplained(const CtrMoves& t, int species, int level, const int moves[4])
+{
+    const std::set<int> can = t.Learnable(species, level);
+    std::vector<int> out;
+    for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
+    return out;
+}
 inline const Gen3Moves* Gen3For(const Game& g, bool load)
 {
     Gen3Moves& c = Gen3Cache();
@@ -5130,7 +5326,7 @@ inline std::vector<int> Gen3Unexplained(const Gen3Moves& t, int nationalSpecies,
 inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, PokemonHub::MonDetails& d)
 {
     MoverState& m = Mover();
-    if (s.IsBank() || (!LegalCache().ok && !Gen3Cache().ok)) return;
+    if (s.IsBank() || (!LegalCache().ok && !Gen3Cache().ok && !CtrCache().ok)) return;
     static std::string key;
     static std::vector<int> bad;
     const int idx = &s == m.a.get() ? m.from : &s == m.b.get() ? m.to : -1;
@@ -5147,7 +5343,8 @@ inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, Pokemo
         if (game && PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) && !egg)
         {
             if (game->rom == LegalCache().rom && LegalCache().ok && (gen == 4 || gen == 5)) bad = LegalUnexplained(LegalCache().meta, species, level, mv);
-            else if (gen == 3 && game->platform == GBA) if (const Gen3Moves* t = Gen3For(*game, false)) bad = Gen3Unexplained(*t, species, level, mv);
+            else if (gen == 3 && game->platform == GBA) { if (const Gen3Moves* t = Gen3For(*game, false)) bad = Gen3Unexplained(*t, species, level, mv); }
+            else if ((gen == 6 || gen == 7) && game->platform == N3DS) { if (const CtrMoves* t = CtrFor(*game, false)) bad = CtrUnexplained(*t, species, level, mv); }
         }
     }
     for (int b : bad) if (b >= 0 && b < 4) d.problems.push_back("No way found to learn " + d.moves[b]);
@@ -5171,9 +5368,15 @@ inline std::string MoverCheckMoves(int box, int slot)
         if (!t) return "Could not read the game's data from its ROM.";
         bad = Gen3Unexplained(*t, species, level, mv);
     }
+    else if (game && game->platform == N3DS && (gen == 6 || gen == 7))
+    {
+        const CtrMoves* t = CtrFor(*game, true);
+        if (!t) return "Could not read the game's data from its ROM.";
+        bad = CtrUnexplained(*t, species, level, mv);
+    }
     else
     {
-        if (!game || game->platform != DS || (gen != 4 && gen != 5)) return "The move check reads a GBA or DS game for now.";
+        if (!game || game->platform != DS || (gen != 4 && gen != 5)) return "The move check reads a GBA, DS or 3DS game for now.";
         const Companion::Metadata* meta = LegalMeta(*game);
         if (!meta) return "Could not read the game's data from its ROM.";
         bad = LegalUnexplained(*meta, species, level, mv);
@@ -5276,7 +5479,7 @@ inline std::string MoverDo(int row, int act)
             {
                 std::string names;
                 for (size_t k = 0; k < missing.size() && k < 5; k++) names += (k ? ", " : "") + MonName(PokemonHub::DexSpeciesInfo(missing[k]).name);
-                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? ", ..." : "") + ".")
+                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? ", ..." : "."))
                       + (extra ? " " + std::to_string(extra) + " more after them." : std::string());
             }
             m.box = 0;

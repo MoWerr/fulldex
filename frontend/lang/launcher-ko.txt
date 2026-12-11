@@ -1360,3 +1360,4 @@ Missing {}: {}.	빠진 {}종: {}.
 {} more after them.	그 뒤에 {}마리 더.
 Could not lay it out.	정리하지 못했습니다.
 The Bank is empty	뱅크가 비어 있습니다
+The move check reads a GBA, DS or 3DS game for now.	기술 확인은 지금은 GBA, DS, 3DS 게임만 읽습니다.
