@@ -1395,3 +1395,27 @@ Your save as it is now is backed up first.	当前存档会先备份。
 Your save as it is now is backed up first, and the new one goes up to the cloud.	当前存档会先备份，新存档会上传到云端。
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	把.sav（或DeSmuME的.dsv）放进存档旁的导入文件夹，然后在这里选择。
 Your save before it is in the backups.	之前的存档在备份中。
+Where To Catch	捕捉地点
+Reading your games...	正在读取你的游戏...
+Not in the wild in your games.	在你的游戏中不会野生出现。
+Grass	草丛
+Dark Grass	深草丛
+Rustling Grass	摇晃的草丛
+Surf	冲浪
+Rippling Water	波动的水面
+Fishing	钓鱼
+Rippling Fishing	在波动的水面钓鱼
+Morning Grass	草丛（早上）
+Day Grass	草丛（白天）
+Night Grass	草丛（夜晚）
+Rock Smash	碎岩
+Old Rod	破旧钓竿
+Good Rod	好钓竿
+Super Rod	厉害钓竿
+Grass / Cave	草丛／洞窟
+Night Fishing Replacement	夜间钓鱼
+Poké Radar	宝可追踪
+With A GBA Game	插入GBA游戏
+Swarm	大量出现
+more place	个地点
+more places	个地点

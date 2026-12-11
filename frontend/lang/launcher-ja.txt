@@ -1395,3 +1395,27 @@ Your save as it is now is backed up first.	今のセーブは先にバックア�
 Your save as it is now is backed up first, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、新しいセーブはクラウドに送られます。
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav（またはDeSmuMEの.dsv）をセーブの横のインポートフォルダーに入れて、ここで選んでください。
 Your save before it is in the backups.	前のセーブはバックアップにあります。
+Where To Catch	つかまえられる場所
+Reading your games...	ゲームを読み込み中...
+Not in the wild in your games.	あなたのゲームでは野生で出ません。
+Grass	くさむら
+Dark Grass	こいくさむら
+Rustling Grass	ゆれるくさむら
+Surf	なみのり
+Rippling Water	ゆれるみなも
+Fishing	つり
+Rippling Fishing	ゆれるみなもでつり
+Morning Grass	くさむら（朝）
+Day Grass	くさむら（昼）
+Night Grass	くさむら（夜）
+Rock Smash	いわくだき
+Old Rod	ボロのつりざお
+Good Rod	いいつりざお
+Super Rod	すごいつりざお
+Grass / Cave	くさむら／どうくつ
+Night Fishing Replacement	夜のつり
+Poké Radar	ポケトレ
+With A GBA Game	GBAソフトを差して
+Swarm	大量発生
+more place	か所ほか
+more places	か所ほか

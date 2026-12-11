@@ -1395,3 +1395,27 @@ Your save as it is now is backed up first.	Dein jetziger Spielstand wird vorher 
 Your save as it is now is backed up first, and the new one goes up to the cloud.	Dein jetziger Spielstand wird vorher gesichert, und der neue kommt in die Cloud.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Lege eine .sav (oder eine .dsv von DeSmuME) in den Importordner neben deinen Spielständen und wähle sie hier.
 Your save before it is in the backups.	Dein vorheriger Spielstand ist in den Sicherungen.
+Where To Catch	Fundorte
+Reading your games...	Deine Spiele werden gelesen...
+Not in the wild in your games.	In deinen Spielen nicht in freier Wildbahn.
+Grass	Gras
+Dark Grass	Hohes Gras
+Rustling Grass	Raschelndes Gras
+Surf	Surfer
+Rippling Water	Wellendes Wasser
+Fishing	Angeln
+Rippling Fishing	Angeln im wellenden Wasser
+Morning Grass	Gras (Morgen)
+Day Grass	Gras (Tag)
+Night Grass	Gras (Nacht)
+Rock Smash	Zertrümmerer
+Old Rod	Angel
+Good Rod	Profiangel
+Super Rod	Superangel
+Grass / Cave	Gras / Höhle
+Night Fishing Replacement	Angeln bei Nacht
+Poké Radar	Pokéradar
+With A GBA Game	Mit GBA-Spiel
+Swarm	Massenauftreten
+more place	weiterer Ort
+more places	weitere Orte

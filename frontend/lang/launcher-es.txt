@@ -1395,3 +1395,27 @@ Your save as it is now is backed up first.	Tu partida actual se copia antes.
 Your save as it is now is backed up first, and the new one goes up to the cloud.	Tu partida actual se copia antes, y la nueva se sube a la nube.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Pon un .sav (o un .dsv de DeSmuME) en la carpeta de importación junto a tus partidas y elígelo aquí.
 Your save before it is in the backups.	Tu partida anterior está en las copias.
+Where To Catch	Dónde capturarlo
+Reading your games...	Leyendo tus juegos...
+Not in the wild in your games.	No aparece en estado salvaje en tus juegos.
+Grass	Hierba
+Dark Grass	Hierba alta
+Rustling Grass	Hierba que se mueve
+Surf	Surf
+Rippling Water	Agua que burbujea
+Fishing	Pesca
+Rippling Fishing	Pesca en agua que burbujea
+Morning Grass	Hierba (mañana)
+Day Grass	Hierba (día)
+Night Grass	Hierba (noche)
+Rock Smash	Golpe roca
+Old Rod	Caña vieja
+Good Rod	Caña buena
+Super Rod	Supercaña
+Grass / Cave	Hierba / cueva
+Night Fishing Replacement	Pesca de noche
+Poké Radar	Pokéradar
+With A GBA Game	Con un juego de GBA
+Swarm	Aparición masiva
+more place	lugar más
+more places	lugares más

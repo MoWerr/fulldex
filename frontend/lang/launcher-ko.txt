@@ -1395,3 +1395,27 @@ Your save as it is now is backed up first.	지금 세이브는 먼저 백업됩�
 Your save as it is now is backed up first, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되고, 새 세이브는 클라우드에 올라갑니다.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav(또는 DeSmuME의 .dsv)를 세이브 옆의 가져오기 폴더에 넣고 여기서 고르세요.
 Your save before it is in the backups.	이전 세이브는 백업에 있습니다.
+Where To Catch	잡을 수 있는 곳
+Reading your games...	게임을 읽는 중...
+Not in the wild in your games.	당신의 게임에서는 야생에 나오지 않습니다.
+Grass	풀숲
+Dark Grass	짙은 풀숲
+Rustling Grass	흔들리는 풀숲
+Surf	파도타기
+Rippling Water	출렁이는 수면
+Fishing	낚시
+Rippling Fishing	출렁이는 수면 낚시
+Morning Grass	풀숲(아침)
+Day Grass	풀숲(낮)
+Night Grass	풀숲(밤)
+Rock Smash	바위깨기
+Old Rod	낡은낚싯대
+Good Rod	좋은낚싯대
+Super Rod	대단한낚싯대
+Grass / Cave	풀숲 / 동굴
+Night Fishing Replacement	밤 낚시
+Poké Radar	포켓트레
+With A GBA Game	GBA 소프트를 꽂고
+Swarm	대량발생
+more place	곳 더
+more places	곳 더

@@ -392,6 +392,86 @@ inline const std::string& DexText(int species)
     static const std::string none;
     return species > 0 && species < (int)text.size() ? text[species] : none;
 }
+// WHERE TO CATCH (PKHeX's encounter database idea, our own code on the game's own data): for each of the player's own
+// DS games (Gen 4 and 5, the games themselves, not hacks: a hack's places may be its own), every place whose wild
+// encounters have the species, by how and at what levels, read from the ROM's encounter tables as the companion reads
+// them (Companion::Metadata::WhereToFind). The ROMs are read once, on a thread of their own, so the Pokedex never waits;
+// until then the entry says it is looking.
+struct DexWild { std::string game, place, method; int low = 0, high = 0; };
+struct DexWildSet { std::mutex m; bool started = false, ready = false; int games = 0; std::vector<std::vector<DexWild>> by; };
+inline DexWildSet& DexWildAll() { static DexWildSet s; return s; }
+inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
+{
+    DexWildSet& w = DexWildAll();
+    std::vector<std::pair<std::string, std::string>> roms; // (its name, its file)
+    bool start = false;
+    {
+        std::lock_guard<std::mutex> l(w.m);
+        if (!w.started)
+        {
+            w.started = start = true;
+            for (const Game& g : RomList())
+            {
+                if (!g.known || g.platform != DS || IsHack(g) || g.code.size() < 4) continue;
+                const std::string f = g.code.substr(0, 3);
+                if (f != "IPK" && f != "IPG" && f != "CPU" && f != "ADA" && f != "APA" && f != "IRB" && f != "IRA" && f != "IRE" && f != "IRD") continue;
+                bool dup = false;
+                for (const auto& r : roms) if (r.first == ShortName(g)) dup = true;
+                if (!dup && roms.size() < 6) roms.push_back({ ShortName(g), g.rom });
+            }
+            w.games = (int)roms.size();
+        }
+    }
+    if (start)
+    {
+        std::thread job([roms] {
+            std::vector<std::vector<DexWild>> by(1024);
+            for (const auto& r : roms)
+            {
+                FILE* f = fopen(r.second.c_str(), "rb");
+                if (!f) continue;
+                fseek(f, 0, SEEK_END);
+                const long n = ftell(f);
+                fseek(f, 0, SEEK_SET);
+                std::vector<uint8_t> rom(n > 0x200 && n < 600L * 1024 * 1024 ? (size_t)n : 0);
+                const bool ok = !rom.empty() && fread(rom.data(), 1, rom.size(), f) == rom.size();
+                fclose(f);
+                if (!ok) continue;
+                const std::string code(rom.begin() + 0xC, rom.begin() + 0x10);
+                Companion::Metadata meta;
+                meta.Load(rom, code, Companion::ProfileFor(code, rom[0x1E]));
+                rom.clear(); rom.shrink_to_fit();
+                int found = 0;
+                for (int sp = 1; sp < (int)by.size(); sp++)
+                    for (const auto& h : meta.WhereToFind(sp)) { by[sp].push_back({ r.first, h.place, h.method, h.low, h.high }); found++; }
+                fprintf(stderr, "[dex] where to catch: %s, %d places\n", r.first.c_str(), found);
+            }
+            DexWildSet& all = DexWildAll();
+            { std::lock_guard<std::mutex> l2(all.m); all.by = std::move(by); all.ready = true; }
+            { HubState& h = Hub(); std::lock_guard<std::mutex> l3(h.m); h.version++; }
+        });
+        if (getenv("SSR_DEX_WAIT")) job.join(); else job.detach(); // (tests: the picture with them read)
+    }
+    std::lock_guard<std::mutex> l(w.m);
+    if (games) *games = w.games;
+    if (!w.ready) return nullptr;
+    static const std::vector<DexWild> none;
+    return species > 0 && species < (int)w.by.size() ? &w.by[species] : &none;
+}
+// (A method as the companion names it, GRASS or OLD ROD: as a word of the app's, translated.)
+inline std::string DexWildMethod(std::string m)
+{
+    // (The same grass by time of day, or swapped in by the clock, is grass; a GBA game in slot 2 said plainly.)
+    for (const char* t : { "MORNING ", "DAY ", "NIGHT " }) if (m.rfind(t, 0) == 0 && m.find("GRASS") != std::string::npos) m = m.substr(strlen(t));
+    if (m == "TIME REPLACEMENT") m = "GRASS";
+    if (m == "GRASS / CAVE") m = "GRASS";
+    if (m == "POKE RADAR") return LauncherText::Tr("Pok\xC3\xA9 Radar");
+    if (m == "GBA SLOT") return LauncherText::Tr("With A GBA Game");
+    std::string t;
+    bool up = true;
+    for (char ch : m) { t += up ? ch : (char)tolower((unsigned char)ch); up = ch == ' ' || ch == '/' || ch == '('; }
+    return LauncherText::Tr(t);
+}
 // The 18 types, as PKSM-Core numbers them.
 inline const char* DexTypeName(int t)
 {
@@ -526,6 +606,78 @@ inline void DrawDexOverview(Canvas& c, float u, int x, int y, int w, int h)
     }
 }
 
+// (Where to catch it, in the player's own DS games: a game a line, its places with how and at what level. Shown for one
+// not seen yet too, without its name: it is how to find it. Returns where the next thing goes.)
+inline int DrawDexWhere(Canvas& c, float u, int sp, int x, int yy, int w, int bottomY)
+{
+    const uint32_t text = Menu::GlassText;
+    const int y = 0, h = bottomY;
+        int games = 0;
+        const std::vector<DexWild>* wild = DexWhere(sp, &games);
+        if (games > 0 && yy < y + h - (int)(60 * u))
+        {
+            GT(c, x, yy + 8 * u, "Where To Catch", 12 * u, 0xFFF2C46Bu, true);
+            yy += (int)(18 * u);
+            std::vector<std::string> rows;
+            if (!wild) rows.push_back(LauncherText::Tr("Reading your games..."));
+            else if (wild->empty()) rows.push_back(LauncherText::Tr("Not in the wild in your games."));
+            else
+            {
+                // (Each game: its places, each once with its ways and levels merged, as many as two lines hold.)
+                struct Way { std::string how; int low = 0, high = 0; };
+                struct Place { std::string name; std::vector<Way> ways; };
+                std::vector<std::pair<std::string, std::vector<Place>>> byGame;
+                for (const DexWild& e : *wild)
+                {
+                    if (byGame.empty() || byGame.back().first != e.game) byGame.push_back({ e.game, {} });
+                    auto& places = byGame.back().second;
+                    const std::string name = CleanFont::Title(e.place), how = DexWildMethod(e.method);
+                    Place* pl = nullptr;
+                    for (auto& q : places) if (q.name == name) pl = &q;
+                    if (!pl) { places.push_back({ name, {} }); pl = &places.back(); }
+                    Way* wy = nullptr;
+                    for (auto& q : pl->ways) if (q.how == how) wy = &q;
+                    if (!wy) { pl->ways.push_back({ how, e.low, e.high }); continue; }
+                    if (!wy->low || !e.low) wy->low = wy->high = 0;
+                    else { wy->low = std::min(wy->low, e.low); wy->high = std::max(wy->high, e.high); }
+                }
+                for (const auto& g : byGame)
+                {
+                    std::vector<std::string> parts;
+                    for (const Place& pl : g.second)
+                    {
+                        std::string s = pl.name + " (";
+                        for (size_t k = 0; k < pl.ways.size(); k++)
+                        {
+                            const Way& wy = pl.ways[k];
+                            s += (k ? ", " : "") + wy.how;
+                            if (wy.low) s += " Lv " + std::to_string(wy.low) + (wy.high != wy.low ? "-" + std::to_string(wy.high) : std::string());
+                        }
+                        parts.push_back(s + ")");
+                    }
+                    std::string line = g.first + ":  ";
+                    size_t used = 0;
+                    for (; used < parts.size(); used++)
+                    {
+                        const size_t left = parts.size() - used - 1;
+                        const std::string more = left > 0 ? "  +" + std::to_string(left) + " " + LauncherText::Tr(left == 1 ? "more place" : "more places") : std::string();
+                        const std::string next = line + (used ? ",  " : "") + parts[used];
+                        if (WrapLines(next + more, 12 * u, w, false).size() > 2) break;
+                        line = next;
+                    }
+                    if (used < parts.size()) line += "  +" + std::to_string(parts.size() - used) + " " + LauncherText::Tr(parts.size() - used == 1 ? "more place" : "more places");
+                    rows.push_back(line);
+                }
+            }
+            for (const std::string& r : rows)
+            {
+                const std::vector<std::string> lines = WrapLines(r, 12 * u, w, false);
+                for (size_t j = 0; j < lines.size() && yy < y + h - (int)(44 * u); j++, yy += (int)(17 * u)) GT(c, x, yy + 8 * u, lines[j], 12 * u, text, false);
+            }
+            yy += (int)(6 * u);
+        }
+    return yy;
+}
 // One Pokémon's entry in the box (x, y, w, h).
 inline void DrawDexEntry(Canvas& c, float u, int sp, int x, int y, int w, int h)
 {
@@ -543,6 +695,7 @@ inline void DrawDexEntry(Canvas& c, float u, int sp, int x, int y, int w, int h)
         GT(c, x + big / 2 - GW("?", 40 * u, true) / 2, y + big / 2, "?", 40 * u, hint, true);
         GT(c, x + big + (int)(20 * u), y + 16 * u, num, 16 * u, hint, true);
         GT(c, x + big + (int)(20 * u), y + 44 * u, "Not seen yet", 18 * u, text, true);
+        DrawDexWhere(c, u, sp, x, y + big + (int)(18 * u), w, y + h);
         return;
     }
     if (!ic.empty()) DrawDexIcon(c, ic, x, y, big, state == 2 ? 2 : 3);
@@ -590,6 +743,7 @@ inline void DrawDexEntry(Canvas& c, float u, int sp, int x, int y, int w, int h)
         for (size_t k = 0; k < lines.size() && yy < y + h - (int)(60 * u); k++, yy += (int)(19 * u)) GT(c, x, yy + 8 * u, lines[k], 13 * u, text, false);
         yy += (int)(8 * u);
     }
+    yy = DrawDexWhere(c, u, sp, x, yy, w, y + h);
     // (Which games: caught in, seen in.)
     std::string caughtIn, seenIn;
     for (size_t g = 0; g < d.games.size(); g++)
