@@ -1234,3 +1234,10 @@ A name is 1 to 7 letters	名字为1到7个字
 A name is 1 to 12 letters	名字为1到12个字
 A met level is 0 to 100	相遇等级为0到100
 This game has no balls to choose	本游戏没有可选的球
+Met Place	相遇地点
+Met Date	相遇日期
+Part Of A Place's Name	地点名称的一部分
+Year, Month And Day, Like 2008-03-15	年、月、日，例如2008-03-15
+That place is not in this game	本游戏中没有这个地点
+This game keeps no met date	本游戏不记录相遇日期
+A date is a real day from 2000 to 2099	日期必须是2000年到2099年之间的真实日期

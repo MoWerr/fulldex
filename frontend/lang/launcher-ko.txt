@@ -1234,3 +1234,10 @@ A name is 1 to 7 letters	이름은 1에서 7글자입니다
 A name is 1 to 12 letters	이름은 1에서 12글자입니다
 A met level is 0 to 100	만난 레벨은 0에서 100입니다
 This game has no balls to choose	이 게임에는 고를 수 있는 볼이 없습니다
+Met Place	만난 장소
+Met Date	만난 날짜
+Part Of A Place's Name	장소 이름의 일부
+Year, Month And Day, Like 2008-03-15	연, 월, 일 (예: 2008-03-15)
+That place is not in this game	그 장소는 이 게임에 없습니다
+This game keeps no met date	이 게임은 만난 날짜를 기록하지 않습니다
+A date is a real day from 2000 to 2099	날짜는 2000년에서 2099년 사이의 실제 날짜입니다

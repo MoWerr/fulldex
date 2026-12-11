@@ -1234,3 +1234,10 @@ A name is 1 to 7 letters	Ein Name hat 1 bis 7 Zeichen
 A name is 1 to 12 letters	Ein Name hat 1 bis 12 Zeichen
 A met level is 0 to 100	Das Fanglevel liegt zwischen 0 und 100
 This game has no balls to choose	Dieses Spiel hat keine Bälle zur Auswahl
+Met Place	Fangort
+Met Date	Fangdatum
+Part Of A Place's Name	Teil eines Ortsnamens
+Year, Month And Day, Like 2008-03-15	Jahr, Monat und Tag, etwa 2008-03-15
+That place is not in this game	Diesen Ort gibt es in diesem Spiel nicht
+This game keeps no met date	Dieses Spiel speichert kein Fangdatum
+A date is a real day from 2000 to 2099	Ein Datum ist ein echter Tag zwischen 2000 und 2099

@@ -1219,3 +1219,10 @@ A name is 1 to 7 letters	Um nome tem de 1 a 7 letras
 A name is 1 to 12 letters	Um nome tem de 1 a 12 letras
 A met level is 0 to 100	O nível de encontro vai de 0 a 100
 This game has no balls to choose	Este jogo não tem Bolas para escolher
+Met Place	Local de encontro
+Met Date	Data de encontro
+Part Of A Place's Name	Parte do nome de um local
+Year, Month And Day, Like 2008-03-15	Ano, mês e dia, como 2008-03-15
+That place is not in this game	Esse local não existe neste jogo
+This game keeps no met date	Este jogo não guarda data de encontro
+A date is a real day from 2000 to 2099	Uma data é um dia real entre 2000 e 2099

@@ -3640,9 +3640,20 @@ std::vector<std::pair<int, std::string>> EditChoices(const Save& save, int box, 
         for (const pksm::Move& mv : pksm::VersionTables::availableMoves(v))
             if ((int)(u16)mv) consider((int)(u16)mv, Named(l, [&](pksm::Language x) { return i18n::move(x, mv); }));
     }
-    else
+    else if (kind == 1)
+    {
         for (int n : pksm::VersionTables::availableItems(v))
             if (n > 0) consider(n, Named(l, [&](pksm::Language x) { return i18n::item(x, (u16)n); }));
+    }
+    else
+    {
+        // (Places: those of its generation, in the language asked, else English; one of each name.)
+        const std::map<u16, std::string>* places = &i18n::rawLocations(l, pk->generation());
+        if (places->empty()) places = &i18n::rawLocations(pksm::Language::ENG, pk->generation());
+        std::set<std::string> seen;
+        for (const auto& p : *places)
+            if (seen.insert(p.second).second) consider((int)p.first, p.second);
+    }
     auto byName = [](const std::pair<int, std::string>& a, const std::pair<int, std::string>& b) { return a.second < b.second; };
     std::sort(starts.begin(), starts.end(), byName);
     std::sort(holds.begin(), holds.end(), byName);
@@ -3735,6 +3746,49 @@ bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error)
     pk->metLevel((u8)level);
     EditPut(save, *pk, box, slot);
     return true;
+}
+
+bool SetMetPlace(Save& save, int box, int slot, int place, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    const auto& places = i18n::rawLocations(pksm::Language::ENG, pk->generation());
+    if (place < 0 || !places.count((u16)place)) { error = "THAT PLACE IS NOT IN THIS GAME"; return false; }
+    pk->metLocation((u16)place);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (GenNumber(pk->generation()) <= 3) { error = "THIS GAME KEEPS NO MET DATE"; return false; }
+    std::vector<int> v;
+    std::string num;
+    for (size_t k = 0; k <= text.size(); k++)
+    {
+        const char ch = k < text.size() ? text[k] : ' ';
+        if (ch >= '0' && ch <= '9') { if (num.size() < 5) num += ch; }
+        else if (!num.empty()) { v.push_back(atoi(num.c_str())); num.clear(); }
+    }
+    static const int days[12] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    const bool ok = v.size() == 3 && v[0] >= 2000 && v[0] <= 2099 && v[1] >= 1 && v[1] <= 12 && v[2] >= 1 && v[2] <= days[v[1] - 1]
+                    && !(v[1] == 2 && v[2] == 29 && v[0] % 4 != 0);
+    if (!ok) { error = "A DATE IS A REAL DAY FROM 2000 TO 2099"; return false; }
+    pk->metDate(Date{(u8)v[2], (u8)v[1], (u32)v[0]});
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+std::string MetDateText(const Save& save, int box, int slot)
+{
+    auto pk = save.d->At(box, slot);
+    if (!pk || GenNumber(pk->generation()) <= 3) return "";
+    const Date d = pk->metDate();
+    char buf[16];
+    snprintf(buf, sizeof buf, "%04u-%02u-%02u", (unsigned)d.year(), (unsigned)d.month(), (unsigned)d.day());
+    return buf;
 }
 
 bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& values, std::string& error)

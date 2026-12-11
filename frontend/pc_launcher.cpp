@@ -1549,7 +1549,14 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     if (dd && doAct(dd))
                     {
                         const int kb = Launcher::Focus().kbFor;
-                        if (kb == 16 || kb == 17) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverDetailTyped(q ? q : "", kb); }
+                        if (kb == 18)
+                        {
+                            Launcher::MoverPickSearch(q ? q : "");
+                            const auto acts = Launcher::MoverActions(row);
+                            fprintf(stderr, "[hub] test: %zu places, first %s\n", Launcher::Mover().pickList.size(), acts.empty() ? "-" : acts[0].c_str());
+                            if (!Launcher::Mover().pickList.empty() && !getenv("SSR_EDIT_NOPICK")) Launcher::MoverDo(row, 0);
+                        }
+                        if (kb == 16 || kb == 17 || kb == 19) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverDetailTyped(q ? q : "", kb); }
                     }
                 }
                 if (!strncmp(hb, "movepkivs", 9) && doAct("IVs And EVs") && doAct("Set IVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", false); }
@@ -1564,7 +1571,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         const PokemonHub::Mon& mo = mons[row - Launcher::MOVER_FIRST];
                         const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
                         fprintf(stderr, "[hub] test: now %s Lv %d @ %s: %s / %s / %s / %s\n", d.species.c_str(), d.level, d.item.c_str(), d.moves[0].c_str(), d.moves[1].c_str(), d.moves[2].c_str(), d.moves[3].c_str());
-                        fprintf(stderr, "[hub] test: shiny %d, ball %s, pokerus %d, OT %s, met Lv %d, %s, %s\n", (int)d.shiny, d.ball.c_str(), (int)d.pokerus, d.trainer.c_str(), d.metLevel, d.nature.c_str(), d.ability.c_str());
+                        fprintf(stderr, "[hub] test: shiny %d, ball %s, pokerus %d, OT %s, met %s on %s Lv %d, %s, %s\n", (int)d.shiny, d.ball.c_str(), (int)d.pokerus, d.trainer.c_str(), d.met.c_str(), PokemonHub::MetDateText(*Launcher::Mover().a, mo.box, mo.slot).c_str(), d.metLevel, d.nature.c_str(), d.ability.c_str());
                         fprintf(stderr, "[hub] test: IVs %d %d %d %d %d %d, EVs %d %d %d %d %d %d\n", d.ivs[0], d.ivs[1], d.ivs[2], d.ivs[3], d.ivs[4], d.ivs[5], d.evs[0], d.evs[1], d.evs[2], d.evs[3], d.evs[4], d.evs[5]);
                     }
                 }

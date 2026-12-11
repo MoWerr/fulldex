@@ -1234,3 +1234,10 @@ A name is 1 to 7 letters	名前は1から7文字です
 A name is 1 to 12 letters	名前は1から12文字です
 A met level is 0 to 100	出会ったレベルは0から100です
 This game has no balls to choose	このゲームには選べるボールがありません
+Met Place	出会った場所
+Met Date	出会った日
+Part Of A Place's Name	場所の名前の一部
+Year, Month And Day, Like 2008-03-15	年・月・日（例: 2008-03-15）
+That place is not in this game	その場所はこのゲームにありません
+This game keeps no met date	このゲームは出会った日を記録しません
+A date is a real day from 2000 to 2099	日付は2000年から2099年の実在する日です

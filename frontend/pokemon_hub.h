@@ -210,6 +210,11 @@ bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& v
 bool EditDetail(Save& save, int box, int slot, int what, std::string& error);
 bool SetTrainerName(Save& save, int box, int slot, const std::string& name, std::string& error);
 bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error);
+// Where and when it was met: EditChoices kind 2 lists the places of its generation; the date as text, "2008-03-15"
+// (year 2000 to 2099; Gen 3 keeps none). MetDateText: its date that way, empty for Gen 3.
+bool SetMetPlace(Save& save, int box, int slot, int place, std::string& error);
+bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::string& error);
+std::string MetDateText(const Save& save, int box, int slot);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).
