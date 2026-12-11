@@ -1417,6 +1417,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #endif
     const char* testShot = getenv("SSR_LIST_SHOT");
     Launcher::PlatformCopy() = [](const std::string& t) { return SDL_SetClipboardText(t.c_str()) == 0; };
+    Launcher::PlatformPaste() = []() { std::string s; if (char* t = SDL_GetClipboardText()) { s = t; SDL_free(t); } return s; };
     const char* testPick = listsShown == 1 ? getenv("SSR_LIST_PICK") : nullptr;
     if (const char* t = getenv("SSR_LIST_TAB")) tab = std::max(0, std::min(Launcher::TabCount() - 1, atoi(t)));
     // (SSR_LIST_SEARCH=words: the list searched, for the test picture.)
@@ -1508,6 +1509,19 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
             // (movesum: the first Pokemon's SUMMARY; movesort: the box sorted by level; moveshowdown: its Showdown text.)
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
+            if (!strncmp(hb, "moveimport", 10))
+            {
+                Launcher::HubEditingSet(true);
+                Launcher::MoverOpenSaves();
+                Launcher::Mover().importMenu = true;
+                const auto acts = Launcher::MoverActions(1);
+                const char* want = getenv("SSR_IMPORT_PICK");
+                int pick = -1;
+                for (size_t k = 0; k < acts.size(); k++) if (want && acts[k].find(want) != std::string::npos) pick = (int)k;
+                fprintf(stderr, "[hub] test: import list %zu, pick %d\n", acts.size(), pick);
+                if (pick >= 0) Launcher::MoverDo(1, pick);
+                fprintf(stderr, "[hub] test: import: %s\n", Launcher::Mover().msg.c_str());
+            }
             if (!strncmp(hb, "moveshowdown", 12)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             // (moveedit: the summary's EDIT open; moveeditivs: editing on and Max IVs done, in the test folder's copies.)
             if (!strncmp(hb, "moveedit", 8)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::MoverDo(Launcher::MOVER_FIRST, 1); }

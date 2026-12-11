@@ -222,6 +222,12 @@ bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::
 enum class SortBy { Dex, Level, Ivs, Type, Caught };
 bool SortBox(Save& save, int box, SortBy by, std::string& error);
 
+// SHOWDOWN IMPORT (PKForge's): a set as Pokemon Showdown writes it (English names; the first set in the text), made a
+// Pokemon of the save's generation, its trainer the save's, in `box` (its first free place) or, ANY_BOX, the first free
+// place. Not into the Bank, a save only read or a locked box. Written at Commit. On success name is the species
+// ("GARCHOMP") and toBox / toSlot where it went; on failure error is one of: UNKNOWN or NOT IN GAME or NOT ITS ABILITY
+// (name: what, as written) or a sentence in capitals.
+bool ImportShowdown(Save& save, const std::string& text, int box, std::string& name, int& toBox, int& toSlot, std::string& error);
 // Takes it out (once the other side has it). Not the last Pokémon of the party.
 Check CanRemove(const Save& save, int box, int slot);
 bool Remove(Save& save, int box, int slot, std::string& error);

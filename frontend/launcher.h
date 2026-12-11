@@ -3657,6 +3657,7 @@ struct MoverState
     bool releaseAsk = false; // (RELEASE: chosen once, the menu asks Yes or Keep Them)
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
+    bool importMenu = false; // (IMPORT SHOWDOWN TEXT: the clipboard and the showdown folders' files, in place of the box's actions)
     int nickBox = 0, nickSlot = 0; // (the Pokemon a nickname is for)
     bool editMenu = false; // (EDIT: the editing tools, in place of the summary's actions)
     bool summary = false; // (SUMMARY: the chosen Pokemon's stats, moves and more in the panel, in place of the move's check)
@@ -3679,6 +3680,7 @@ inline void HubEditingSet(bool on)
 inline bool MoverPicked(int box, int slot) { for (const auto& p : Mover().picked) if (p.first == box && p.second == slot) return true; return false; }
 // (Copying text, where the device has a clipboard: the PC sets it.)
 inline std::function<bool(const std::string&)>& PlatformCopy() { static std::function<bool(const std::string&)> f; return f; }
+inline std::function<std::string()>& PlatformPaste() { static std::function<std::string()> f; return f; } // (the clipboard's text; unset: none)
 inline std::string HubLangCode()
 {
     return UiLang::lang >= 0 && UiLang::lang < UiLang::CodeCount ? std::string(UiLang::Codes[UiLang::lang]) : std::string("en");
@@ -4479,6 +4481,40 @@ inline std::vector<PokemonHub::Mon> MoverList()
     return m.swapping ? MonsIn(m.b.get(), MoverTargetBox()) : MonsIn(m.a.get(), m.box);
 }
 
+// The Showdown text files the player has: in the saves folder's showdown folder and the game's own (where Copy As
+// Showdown Text keeps them), newest first, by their names without .txt (a name once).
+inline std::vector<std::pair<std::string, std::string>> ShowdownFiles(const PokemonHub::Save* s)
+{
+    std::vector<std::string> folders;
+    if (!HubDir().empty()) folders.push_back(HubDir() + "/showdown");
+    if (s)
+    {
+        std::string dir = s->Path();
+        dir = dir.substr(0, dir.find_last_of("/\\") == std::string::npos ? 0 : dir.find_last_of("/\\"));
+        if (dir.size() >= 5 && dir.compare(dir.size() - 5, 5, "/save") == 0) dir = dir.substr(0, dir.size() - 5);
+        folders.push_back((dir.empty() ? std::string(".") : dir) + "/showdown");
+    }
+    struct F { std::string name, path; std::filesystem::file_time_type t; };
+    std::vector<F> all;
+    for (const std::string& folder : folders)
+    {
+        std::error_code ec;
+        for (const auto& e : std::filesystem::directory_iterator(std::filesystem::u8path(folder), ec))
+        {
+            if (ec || !e.is_regular_file(ec)) continue;
+            std::string n = e.path().filename().u8string();
+            if (n.size() < 5 || (n.compare(n.size() - 4, 4, ".txt") != 0 && n.compare(n.size() - 4, 4, ".TXT") != 0)) continue;
+            n = n.substr(0, n.size() - 4);
+            bool seen = false;
+            for (const F& x : all) seen = seen || x.name == n;
+            if (!seen) all.push_back({ n, e.path().u8string(), e.last_write_time(ec) });
+        }
+    }
+    std::sort(all.begin(), all.end(), [](const F& a, const F& b) { return a.t > b.t; });
+    std::vector<std::pair<std::string, std::string>> out;
+    for (size_t k = 0; k < all.size() && k < 12; k++) out.push_back({ all[k].name, all[k].path });
+    return out;
+}
 inline std::string BoxLabel(const PokemonHub::Save* s, int box)
 {
     if (box == PokemonHub::PARTY) return "Party";
@@ -4527,6 +4563,15 @@ inline std::vector<std::string> MoverActions(int row)
         const bool lockable = m.a && !m.a->ReadOnly() && m.box != PokemonHub::PARTY, locked = lockable && PokemonHub::BoxLocked(*m.a, m.box);
         const bool canSort = lockable && !locked && MonsIn(m.a.get(), m.box).size() > 1;
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
+        const bool canImport = lockable && !locked && HubEditing() && !m.a->IsBank();
+        if (canImport && m.importMenu)
+        {
+            std::vector<std::string> w;
+            if (PlatformPaste()) w.push_back("From The Clipboard");
+            for (const auto& f : ShowdownFiles(m.a.get())) w.push_back(f.first);
+            w.push_back("Cancel");
+            return w;
+        }
         std::vector<std::string> v;
         if (canSort && m.a->IsBank()) v = { "Next Box", "Previous Box", "Sort This Box", "Rename Box" };
         else if (m.a && m.a->IsBank()) v = { "Next Box", "Previous Box", "Rename Box" };
@@ -4534,6 +4579,7 @@ inline std::vector<std::string> MoverActions(int row)
         else v = { "Next Box", "Previous Box", "Party" };
         if (lockable && !locked && BoxWallpaperCount(m.a.get()) > 0) { v.push_back("Next Wallpaper"); v.push_back("Previous Wallpaper"); }
         if (lockable) v.push_back(locked ? "Unlock This Box" : "Lock This Box");
+        if (canImport) v.push_back("Import Showdown Text");
         return v;
     }
     if (row == 3 && m.grid && !m.swapping)
@@ -4729,6 +4775,39 @@ inline std::string MoverDo(int row, int act)
     if (row == 1)
     {
         if (a == "Sort This Box") { m.sortMenu = true; Focus().pact = 0; return ""; }
+        if (a == "Import Showdown Text") { m.importMenu = true; Focus().pact = 0; return ""; }
+        if (m.importMenu && a != "Cancel" && m.a)
+        {
+            // (IMPORT: the clipboard's text, or a file's, made a Pokemon in this box's first free place.)
+            m.importMenu = false;
+            Focus().pact = -1;
+            std::string text;
+            if (a == "From The Clipboard") { if (PlatformPaste()) text = PlatformPaste()(); }
+            else for (const auto& f : ShowdownFiles(m.a.get())) if (f.first == a) { if (FILE* fp = fopen(f.second.c_str(), "rb")) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, fp)) > 0) text.append(buf, n); fclose(fp); } }
+            std::string made, err;
+            int b = m.box, s = -1;
+            std::vector<std::string> backups;
+            if (PokemonHub::ImportShowdown(*m.a, text, m.box, made, b, s, err) && PokemonHub::Commit(*m.a, err, &backups))
+            {
+                m.msg = MonName(made) + " added to " + BoxLabel(m.a.get(), b) + ". The save was backed up first.";
+                const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, b, s, "en");
+                std::string mv;
+                for (const std::string& x : d.moves) if (!x.empty()) mv += (mv.empty() ? "" : ", ") + x;
+                fprintf(stderr, "[hub] imported %s into box %d place %d: Lv %d, %s, %s, %s, %s%s; IVs %d/%d/%d/%d/%d/%d EVs %d/%d/%d/%d/%d/%d; %zu problem(s)%s%s\n",
+                        d.species.c_str(), b + 1, s + 1, d.level, d.nature.c_str(), d.ability.c_str(), d.item.c_str(), mv.c_str(), d.shiny ? ", shiny" : "",
+                        d.ivs[0], d.ivs[1], d.ivs[2], d.ivs[3], d.ivs[4], d.ivs[5], d.evs[0], d.evs[1], d.evs[2], d.evs[3], d.evs[4], d.evs[5],
+                        d.problems.size(), d.problems.empty() ? "" : ": ", d.problems.empty() ? "" : d.problems[0].c_str());
+            }
+            else if (text.empty()) m.msg = "No Showdown text found. Copy a set first, or put .txt files in the showdown folder.";
+            else if (err == "UNKNOWN") m.msg = "Could not import it: " + made + " is not known.";
+            else if (err == "NOT IN GAME") m.msg = "Could not import it: " + made + " is not in this game.";
+            else if (err == "NOT ITS ABILITY") m.msg = "Could not import it: " + made + " is not one of its abilities.";
+            else m.msg = "Could not import it. " + SettingSentence(err);
+            if (!err.empty()) fprintf(stderr, "[hub] import: %s %s\n", err.c_str(), made.c_str());
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
         if ((a == "Next Wallpaper" || a == "Previous Wallpaper") && m.a)
         {
             const int n = BoxWallpaperCount(m.a.get()), now = m.a->Wallpaper(m.box);
@@ -4753,7 +4832,7 @@ inline std::string MoverDo(int row, int act)
             return "";
         }
         if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
-        if (a == "Cancel") { m.sortMenu = false; Focus().pact = -1; return ""; }
+        if (a == "Cancel") { m.sortMenu = false; m.importMenu = false; Focus().pact = -1; return ""; }
         if (a.rfind("Sort By", 0) == 0 && m.a)
         {
             m.sortMenu = false;

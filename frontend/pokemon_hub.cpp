@@ -1,4 +1,5 @@
 // The Pokémon hub (pokemon_hub.h) on PKSM-Core.
+#include <random>
 #include "pokemon_hub.h"
 #include <set>
 #include "pkx/PK9.hpp"
@@ -3038,6 +3039,199 @@ bool Receive(Save& to, const Packed& p, bool evolve, int tradedFor, std::string&
         if (const TradeEvo* e = EvolutionFor(*pk, *to.d->sav, tradedFor)) Evolve(*pk, *e, to.Generation());
     pk->refreshChecksum();
     Put(to, *pk, toBox, toSlot);
+    return true;
+}
+
+namespace
+{
+std::string SdTrim(std::string s)
+{
+    while (!s.empty() && (s.back() == ' ' || s.back() == '\r' || s.back() == '\t')) s.pop_back();
+    size_t i = 0;
+    while (i < s.size() && (s[i] == ' ' || s[i] == '\t')) i++;
+    return s.substr(i);
+}
+bool SdStarts(const std::string& l, const char* p)
+{
+    size_t n = 0;
+    for (; p[n]; n++)
+        if (n >= l.size() || tolower((unsigned char)l[n]) != tolower((unsigned char)p[n])) return false;
+    return true;
+}
+// (The number whose English name is this one, as NameKey compares names; -1 none.)
+template <class F> int SdFind(const std::string& name, int from, int to, F nameOf)
+{
+    const std::string k = NameKey(name);
+    if (k.empty()) return -1;
+    for (int n = from; n <= to; n++) if (NameKey(nameOf(n)) == k) return n;
+    return -1;
+}
+}
+
+bool ImportShowdown(Save& save, const std::string& text, int box, std::string& name, int& toBox, int& toSlot, std::string& error)
+{
+    name.clear();
+    if (save.d->bank) { error = "CHOOSE ONE OF YOUR GAMES TO IMPORT INTO"; return false; }
+    if (save.d->cfru || save.ReadOnly() || !save.d->sav) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (box >= 0 && BoxLocked(save, box)) { error = "THAT BOX IS LOCKED"; return false; }
+    // (The set: its first line "Nickname (Species) (F) @ Item", then Ability:, Level:, Shiny:, Happiness:, EVs:, IVs:,
+    // "Jolly Nature", Ball: and "- Move" lines; anything else (Tera Type and so on) is passed by.)
+    std::vector<std::string> lines;
+    {
+        std::string cur;
+        for (char ch : text) { if (ch == '\n') { lines.push_back(cur); cur.clear(); } else cur += ch; }
+        lines.push_back(cur);
+    }
+    std::string head, nick, speciesName, itemName, abilityName, natureName, ballName;
+    int level = 100, happiness = -1, wantGender = -1;
+    bool shiny = false;
+    int evs[6] = { 0, 0, 0, 0, 0, 0 }, ivs[6] = { 31, 31, 31, 31, 31, 31 };
+    std::vector<std::string> moveNames;
+    auto spread = [](const std::string& s, int* out) {
+        static const char* const names[6] = { "HP", "ATK", "DEF", "SPA", "SPD", "SPE" };
+        size_t i = 0;
+        while (i < s.size())
+        {
+            size_t j = s.find('/', i);
+            if (j == std::string::npos) j = s.size();
+            const std::string part = SdTrim(s.substr(i, j - i));
+            const size_t sp = part.find(' ');
+            if (sp != std::string::npos)
+            {
+                const int v = atoi(part.c_str());
+                std::string st = Upper(SdTrim(part.substr(sp + 1)));
+                for (int k = 0; k < 6; k++) if (st == names[k]) out[k] = v;
+            }
+            i = j + 1;
+        }
+    };
+    for (std::string l : lines)
+    {
+        l = SdTrim(l);
+        if (l.empty()) { if (!head.empty()) break; continue; }
+        if (head.empty()) { head = l; continue; }
+        if (SdStarts(l, "Ability:")) abilityName = SdTrim(l.substr(8));
+        else if (SdStarts(l, "Level:")) level = atoi(l.c_str() + 6);
+        else if (SdStarts(l, "Shiny:")) shiny = SdStarts(SdTrim(l.substr(6)), "Yes");
+        else if (SdStarts(l, "Happiness:")) happiness = atoi(l.c_str() + 10);
+        else if (SdStarts(l, "Friendship:")) happiness = atoi(l.c_str() + 11);
+        else if (SdStarts(l, "EVs:")) spread(l.substr(4), evs);
+        else if (SdStarts(l, "IVs:")) spread(l.substr(4), ivs);
+        else if (SdStarts(l, "Ball:")) ballName = SdTrim(l.substr(5));
+        else if (l.size() > 7 && Upper(l.substr(l.size() - 7)) == " NATURE") natureName = SdTrim(l.substr(0, l.size() - 7));
+        else if (l[0] == '-' || l[0] == '~')
+        {
+            std::string mv = SdTrim(l.substr(1));
+            if (mv.find(" / ") != std::string::npos) mv = SdTrim(mv.substr(0, mv.find(" / "))); // (a choice: the first)
+            if (mv.find('[') != std::string::npos) mv = SdTrim(mv.substr(0, mv.find('['))); // (Hidden Power [Fire])
+            if (!mv.empty() && moveNames.size() < 4) moveNames.push_back(mv);
+        }
+    }
+    if (head.empty()) { error = "NO POKEMON IS NAMED IN THAT TEXT"; return false; }
+    {
+        std::string left = head;
+        const size_t at = left.find(" @ ");
+        if (at != std::string::npos) { itemName = SdTrim(left.substr(at + 3)); left = SdTrim(left.substr(0, at)); }
+        if (left.size() > 4 && (left.compare(left.size() - 4, 4, " (M)") == 0 || left.compare(left.size() - 4, 4, " (F)") == 0))
+        {
+            wantGender = left[left.size() - 2] == 'F' ? 1 : 0;
+            left = SdTrim(left.substr(0, left.size() - 4));
+        }
+        const size_t open = left.rfind(" (");
+        if (!left.empty() && left.back() == ')' && open != std::string::npos)
+        {
+            nick = SdTrim(left.substr(0, open));
+            speciesName = SdTrim(left.substr(open + 2, left.size() - open - 3));
+        }
+        else speciesName = left;
+    }
+    if (speciesName.empty()) { error = "NO POKEMON IS NAMED IN THAT TEXT"; return false; }
+    pksm::Sav& sav = *save.d->sav;
+    const auto species = [](int n) { return i18n::species(pksm::Language::ENG, pksm::Species{(u16)n}); };
+    int sp = SdFind(speciesName, 1, 1025, species);
+    // (A form, "Rotom-Wash": the species; the form is not made yet.)
+    if (sp < 0 && speciesName.find('-') != std::string::npos) sp = SdFind(speciesName.substr(0, speciesName.rfind('-')), 1, 1025, species);
+    if (sp < 0) { error = "UNKNOWN"; name = speciesName; return false; }
+    if (!sav.availableSpecies().count(pksm::Species{(u16)sp})) { error = "NOT IN GAME"; name = speciesName; return false; }
+    int nature = -1, ability = -1, item = 0, ball = 4; // (4: the Poke Ball)
+    if (!natureName.empty())
+    {
+        nature = SdFind(natureName, 0, 24, [](int n) { return i18n::nature(pksm::Language::ENG, pksm::Nature{(u8)n}); });
+        if (nature < 0) { error = "UNKNOWN"; name = natureName; return false; }
+    }
+    if (!itemName.empty())
+    {
+        item = SdFind(itemName, 1, std::max(1, sav.maxItem()), [](int n) { return i18n::item(pksm::Language::ENG, (u16)n); });
+        if (item < 0) { error = "UNKNOWN"; name = itemName; return false; }
+        if (!sav.availableItems().count(item)) { error = "NOT IN GAME"; name = itemName; return false; }
+    }
+    if (!ballName.empty())
+    {
+        ball = SdFind(ballName, 1, (int)(u8)sav.maxBall(), [](int n) { return i18n::ball(pksm::Language::ENG, pksm::Ball{(u8)n}); });
+        if (ball < 0) { error = "UNKNOWN"; name = ballName; return false; }
+        if (!sav.availableBalls().count(pksm::Ball{(u8)ball})) { error = "NOT IN GAME"; name = ballName; return false; }
+    }
+    std::vector<int> moves;
+    for (const std::string& mvName : moveNames)
+    {
+        const int mv = SdFind(mvName, 1, (int)(u16)sav.maxMove(), [](int n) { return i18n::move(pksm::Language::ENG, pksm::Move{(u16)n}); });
+        if (mv < 0) { error = "UNKNOWN"; name = mvName; return false; }
+        if (!sav.availableMoves().count(pksm::Move{(u16)mv})) { error = "NOT IN GAME"; name = mvName; return false; }
+        moves.push_back(mv);
+    }
+    int evTotal = 0;
+    for (int k = 0; k < 6; k++) { evs[k] = std::clamp(evs[k], 0, 255); ivs[k] = std::clamp(ivs[k], 0, 31); evTotal += evs[k]; }
+    if (evTotal > 510) { error = "MORE THAN 510 EVS IN ALL"; return false; }
+    // (The Pokemon: the save's own kind, its trainer the save's, as a Pokemon caught in this game.)
+    std::unique_ptr<pksm::PKX> pk = sav.emptyPkm();
+    if (!pk) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    const pksm::Generation gen = sav.generation();
+    pk->species(pksm::Species{(u16)sp});
+    pk->alternativeForm(0);
+    pk->TID(sav.TID());
+    pk->SID(sav.SID());
+    pk->otName(sav.otName());
+    pk->otGender(sav.gender());
+    pk->version(sav.version());
+    pk->language(sav.language());
+    if (!abilityName.empty())
+    {
+        ability = SdFind(abilityName, 1, (int)(u16)sav.maxAbility(), [](int n) { return i18n::ability(pksm::Language::ENG, pksm::Ability{(u16)n}); });
+        if (ability < 0) { error = "UNKNOWN"; name = abilityName; return false; }
+        int slotN = -1;
+        for (u8 n = 0; n < 3 && slotN < 0; n++) if ((int)(u16)pk->abilities(n) == ability) slotN = n;
+        if (slotN < 0) { error = "NOT ITS ABILITY"; name = abilityName; return false; }
+        pk->setAbility((u8)slotN);
+    }
+    const u8 ratio = pksm::PersonalSMUSUM::gender((u16)sp);
+    const pksm::Gender gender = ratio == 255 ? pksm::Gender::Genderless : ratio == 254 ? pksm::Gender::Female : ratio == 0 ? pksm::Gender::Male
+                              : wantGender == 1 ? pksm::Gender::Female : pksm::Gender::Male;
+    static std::mt19937 rng{ std::random_device{}() };
+    if (nature < 0) nature = (int)(rng() % 25);
+    if (gen >= pksm::Generation::SIX) pk->encryptionConstant((u32)rng());
+    const u16 tsv = (u16)((sav.TID() ^ sav.SID()) >> (gen >= pksm::Generation::SIX ? 4 : 3));
+    pk->PID(pksm::PKX::getRandomPID(pksm::Species{(u16)sp}, gender, sav.version(), pksm::Nature{(u8)nature}, 0, pk->abilityNumber(), shiny, tsv, pk->PID(), gen));
+    pk->nature(pksm::Nature{(u8)nature});
+    pk->gender(gender);
+    pk->level((u8)std::clamp(level, 1, 100));
+    pk->metLevel((u8)std::clamp(level, 1, 100));
+    pk->ball(pksm::Ball{(u8)ball});
+    pk->otFriendship((u8)(happiness >= 0 ? std::min(happiness, 255) : 70));
+    pk->heldItem((u16)item);
+    const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPATK, pksm::Stat::SPDEF, pksm::Stat::SPD };
+    for (int k = 0; k < 6; k++) { pk->iv(order[k], (u8)ivs[k]); pk->ev(order[k], (u8)evs[k]); }
+    for (int k = 0; k < 4; k++) pk->move((u8)k, pksm::Move{(u16)(k < (int)moves.size() ? moves[k] : 0)});
+    pk->healPP();
+    const std::string own = i18n::species(sav.language(), pksm::Species{(u16)sp});
+    pk->nickname(nick.empty() ? own : nick.substr(0, gen == pksm::Generation::THREE ? 10 : 12));
+    pk->nicknamed(!nick.empty() && NameKey(nick) != NameKey(speciesName));
+    pk->egg(false);
+    pk->refreshChecksum();
+    toBox = box;
+    toSlot = -1;
+    if (!Place(save, toBox, toSlot)) { error = "THERE IS NO ROOM THERE"; return false; }
+    Put(save, *pk, toBox, toSlot);
+    name = SpeciesName(sp);
     return true;
 }
 

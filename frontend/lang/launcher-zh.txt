@@ -1183,3 +1183,13 @@ Could not change the wallpaper. {}	无法更换壁纸。{}
 Choose A Game On The Main Screen	在主屏幕上选择一个游戏
 Ball	球
 Never	从未
+Import Showdown Text	导入Showdown文本
+From The Clipboard	从剪贴板
+{} added to {}. The save was backed up first.	已将{}加入{}。之前已备份存档。
+Could not import it. {}	无法导入。{}
+Could not import it: {} is not known.	无法导入：无法识别{}。
+Could not import it: {} is not in this game.	无法导入：本游戏中没有{}。
+Could not import it: {} is not one of its abilities.	无法导入：{}不是它的特性。
+Choose one of your games to import into	请选择要导入到的游戏
+No Pokémon is named in that text	该文本中没有宝可梦名称
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	未找到Showdown文本。请先复制一个配置，或把.txt文件放入showdown文件夹。

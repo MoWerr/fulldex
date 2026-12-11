@@ -1183,3 +1183,13 @@ Could not change the wallpaper. {}	Impossible de changer le fond. {}
 Choose A Game On The Main Screen	Choisissez un jeu sur l'écran principal
 Ball	Ball
 Never	Jamais
+Import Showdown Text	Importer un texte Showdown
+From The Clipboard	Depuis le presse-papiers
+{} added to {}. The save was backed up first.	{} ajouté à {}. La sauvegarde a d'abord été copiée.
+Could not import it. {}	Impossible de l'importer. {}
+Could not import it: {} is not known.	Impossible de l'importer : {} est inconnu.
+Could not import it: {} is not in this game.	Impossible de l'importer : {} n'existe pas dans ce jeu.
+Could not import it: {} is not one of its abilities.	Impossible de l'importer : {} n'est pas l'un de ses talents.
+Choose one of your games to import into	Choisissez l'un de vos jeux pour l'importation
+No Pokémon is named in that text	Ce texte ne nomme aucun Pokémon
+No Showdown text found. Copy a set first, or put .txt files in the showdown folder.	Aucun texte Showdown trouvé. Copiez d'abord un set ou placez des fichiers .txt dans le dossier showdown.
