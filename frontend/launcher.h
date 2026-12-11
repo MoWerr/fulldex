@@ -3277,7 +3277,7 @@ inline int SetupPick(const std::string& pick)
     if (pick == "#done" || pick == "#close" || pick.empty()) { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 1; }
     if (pick == "#roms") { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 2; }
     if (!pick.compare(0, 4, "#go|")) { OpenSetup(next); return 0; }
-    if (!pick.compare(0, 7, "#second")) { SetConfigLine(cfg, "view", "top"); OpenSetup(next); return 3; }
+    if (!pick.compare(0, 7, "#second")) { SetConfigLine(cfg, "view", "top"); SetConfigLine(cfg, "extra_second_artwork", "1"); OpenSetup(next); return 3; }
     const size_t eq = pick.find('=');
     if (eq != std::string::npos && eq < bar) SetConfigLine(cfg, pick.substr(0, eq), pick.substr(eq + 1, bar - eq - 1));
     OpenSetup(next);
@@ -3504,7 +3504,7 @@ inline std::string HubSavePath(const Game& g)
 }
 // A game's own facts for Spotlight: its trainer and how many it has caught, read from its save with the
 // Hub's reader (each save read again only when it changes, looked at every few seconds). -1 caught: not known.
-struct GameFacts { std::string trainer; int caught = -1; };
+struct GameFacts { std::string trainer; int caught = -1; std::vector<std::pair<int, bool>> party; }; // (party: species, egg)
 inline GameFacts FactsOf(const Game& g)
 {
     GameFacts f;
@@ -3528,6 +3528,7 @@ inline GameFacts FactsOf(const Game& g)
         int n = 0;
         for (int sp = 1; sp <= sv->MaxSpecies(); sp++) if (sv->DexCaught(sp)) n++;
         f.caught = n;
+        for (const PokemonHub::Mon& mo : PokemonHub::Party(*sv)) if (mo.species) f.party.push_back({ mo.species, mo.egg });
     }
     kept[path] = { stamp, f, now };
 #endif
@@ -7299,7 +7300,7 @@ inline void DrawSecondGameCard(Canvas& c, const Game* gp, const Canvas* main)
     // The cover and what the game is.
     // (With a save, a second card for its trainer and Pokedex; without one, the first fills the screen.)
     const GameFacts facts = !g.comingSoon && g.hasSave ? FactsOf(g) : GameFacts();
-    const bool factsCard = !g.comingSoon && g.hasSave && (!facts.trainer.empty() || facts.caught >= 0);
+    const bool factsCard = !g.comingSoon && g.hasSave && (!facts.trainer.empty() || facts.caught >= 0 || !facts.party.empty());
     int y = (int)(30 * u);
     const int ph = factsCard ? (int)(190 * u) : H - y - (int)(14 * u);
     Menu::FrostBox(c, false, ix, y, iw, ph, 14 * u);
@@ -7356,17 +7357,28 @@ inline void DrawSecondGameCard(Canvas& c, const Game* gp, const Canvas* main)
         const GameFacts& f = facts;
         const std::string lab[2] = { "Trainer", "Pok\xC3\xA9" "dex" };
         const std::string val[2] = { f.trainer, f.caught >= 0 ? std::to_string(f.caught) + " Caught" : std::string() };
-        if (!val[0].empty() || !val[1].empty())
         {
             y += ph + (int)(8 * u);
             const int bh = (int)(56 * u);
             Menu::FrostBox(c, false, ix, y, iw, bh, 14 * u);
+            // (The party at the right, six places; the trainer and the Pokedex in what is left.)
+            const int ps = (int)(32 * u), pg = (int)(2 * u), pw = f.party.empty() ? 0 : 6 * ps + 5 * pg + (int)(10 * u);
+            const int px0 = ix + iw - pw, colW = (iw - pw - (int)(14 * u)) / 2;
+#ifdef SSR_POKEMON_HUB
+            for (size_t k = 0; k < f.party.size() && k < 6; k++)
+            {
+                const int px = px0 + (int)k * (ps + pg), py = y + (bh - ps) / 2;
+                Glass::Round(c, px, py, ps, ps, ps * 0.5f, 0x30101722u);
+                std::vector<uint32_t> ic;
+                if (MonIcon(f.party[k].first, f.party[k].second, ic)) DrawMonIcon(c, ic, px, py, ps);
+            }
+#endif
             for (int k = 0, col = 0; k < 2; k++)
             {
                 if (val[k].empty()) continue;
-                const int kx = ix + (int)(14 * u) + col * (iw / 2);
+                const int kx = ix + (int)(14 * u) + col * colW;
                 GT(c, kx, y + 18 * u, lab[k], 11 * u, hint, true);
-                GTFit(c, kx, y + 38 * u, val[k], 17 * u, iw / 2 - (int)(24 * u), text, true);
+                GTFit(c, kx, y + 38 * u, val[k], 17 * u, colW - (int)(10 * u), text, true);
                 col++;
             }
         }
@@ -7379,7 +7391,7 @@ inline bool MoverInspected(const PokemonHub::Save*& s, PokemonHub::Mon& mon)
 {
     MoverState& m = Mover();
     const int row = Focus().prow;
-    if (!m.open || m.swapping || row < MOVER_FIRST) return false;
+    if (Focus().page != SIDE_HUB || !m.open || m.swapping || row < MOVER_FIRST) return false;
     const std::vector<PokemonHub::Mon> mons = MoverList();
     if (row - MOVER_FIRST >= (int)mons.size() || !mons[row - MOVER_FIRST].species) return false;
     mon = mons[row - MOVER_FIRST];
@@ -7409,19 +7421,19 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
         GTFit(c, ix + iw - ww - (int)(4 * u), 17 * u, where, 12 * u, ww, hint, true);
     }
     // The Pokemon: large in a glass circle, its name, types and check, and its trainer.
-    int y = (int)(30 * u);
-    Menu::FrostBox(c, false, ix, y, iw, (int)(86 * u), 14 * u);
-    const int bs = (int)(68 * u), bx = ix + (int)(9 * u), by = y + (int)(9 * u);
+    int y = (int)(28 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(80 * u), 14 * u);
+    const int bs = (int)(64 * u), bx = ix + (int)(8 * u), by = y + (int)(8 * u);
     Glass::Round(c, bx, by, bs, bs, bs * 0.5f, 0x400A111Cu);
     Glass::Rim(c, bx, by, bs, bs, bs * 0.5f, std::max(1.0f, 1.3f * u), 0x80, 0x18);
     std::vector<uint32_t> big;
     if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, bx + (int)(4 * u), by + (int)(3 * u), bs - (int)(8 * u));
     const int tx = bx + bs + (int)(12 * u), tw = ix + iw - p - tx;
-    GTFit(c, tx, y + 18 * u, Shown(d.nickname, d.species), 19 * u, tw, text, true);
-    GTFit(c, tx, y + 36 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 12 * u, tw, d.shiny ? noCol : hint, true);
+    GTFit(c, tx, y + 16 * u, Shown(d.nickname, d.species), 19 * u, tw, text, true);
+    GTFit(c, tx, y + 33 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 12 * u, tw, d.shiny ? noCol : hint, true);
     const PokemonHub::DexSpecies sp = PokemonHub::DexSpeciesInfo(mon.species);
     int chx = tx;
-    const int chy = y + (int)(46 * u), chh = (int)(19 * u);
+    const int chy = y + (int)(42 * u), chh = (int)(19 * u);
     for (int k = 0; k < 2 && !mon.egg; k++)
     {
         const int t = k ? sp.type2 : sp.type1;
@@ -7439,30 +7451,32 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
         Glass::Round(c, chx, chy, cw, chh, chh * 0.5f, 0x24FFFFFFu, d.problems.empty() ? okCol : noCol, 1.2f * u);
         GT(c, chx + (int)(9 * u), chy + chh / 2, ck, 11 * u, d.problems.empty() ? okCol : noCol, true);
     }
-    GTFit(c, tx, y + 75 * u, Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 11 * u, tw, hint, true);
-    // Nature, ability, item, where it was met.
-    y += (int)(92 * u);
-    Menu::FrostBox(c, false, ix, y, iw, (int)(42 * u), 12 * u);
+    GTFit(c, tx, y + 70 * u, Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 11 * u, tw, hint, true);
+    // Nature, ability, item, where it was met, its ball and the game it came from.
+    y += (int)(85 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(58 * u), 12 * u);
     auto line = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
         const int lw = (int)(cw * 0.34f);
         GTFit(c, cx, cy, k, 11 * u, lw - (int)(4 * u), hint, true);
         GTFit(c, cx + lw, cy, v.empty() ? std::string("-") : v, 12 * u, cw - lw - (int)(6 * u), text, true);
     };
     const int hw = iw / 2;
-    line(ix + p, y + 13 * u, hw - p, "Nature", d.nature);
-    line(ix + hw + p / 2, y + 13 * u, hw - p, "Ability", d.ability);
-    line(ix + p, y + 30 * u, hw - p, "Item", d.item);
-    line(ix + hw + p / 2, y + 30 * u, hw - p, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+    line(ix + p, y + 12 * u, hw - p, "Nature", d.nature);
+    line(ix + hw + p / 2, y + 12 * u, hw - p, "Ability", d.ability);
+    line(ix + p, y + 29 * u, hw - p, "Item", d.item);
+    line(ix + hw + p / 2, y + 29 * u, hw - p, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+    line(ix + p, y + 46 * u, hw - p, "Ball", d.ball);
+    line(ix + hw + p / 2, y + 46 * u, hw - p, "Game", d.game);
     // Stats, IVs and EVs, a bar under each for its IVs; the check beside the heading.
-    y += (int)(48 * u);
-    Menu::FrostBox(c, false, ix, y, iw, (int)(72 * u), 12 * u);
-    GT(c, ix + p, y + 11 * u, "Stats   \xC2\xB7   IVs / EVs", 11 * u, hint, true);
-    GTFit(c, ix + hw + p / 2, y + 11 * u, d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()),
+    y += (int)(63 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(68 * u), 12 * u);
+    GT(c, ix + p, y + 10 * u, "Stats   \xC2\xB7   IVs / EVs", 11 * u, hint, true);
+    GTFit(c, ix + hw + p / 2, y + 10 * u, d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()),
           11 * u, hw - p, d.problems.empty() ? okCol : noCol, true);
     const char* sn[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
     for (int k = 0; k < 6; k++)
     {
-        const int cx = k < 3 ? ix + p : ix + hw + p / 2, cw = hw - p - p / 2, cy = y + (int)(26 * u) + (k % 3) * (int)(16 * u);
+        const int cx = k < 3 ? ix + p : ix + hw + p / 2, cw = hw - p - p / 2, cy = y + (int)(25 * u) + (k % 3) * (int)(15 * u);
         GT(c, cx, cy, sn[k], 12 * u, hint, true);
         GT(c, cx + (int)(34 * u), cy, std::to_string(d.stats[k]), 12 * u, text, true);
         const std::string ie = std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]);
@@ -7476,16 +7490,103 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
         }
     }
     // Moves, as glass chips.
-    y += (int)(78 * u);
+    y += (int)(73 * u);
     for (int k = 0; k < 4; k++)
     {
-        const int cw = hw - (int)(3 * u), cx = ix + (k % 2) * (hw + (int)(3 * u)), cy = y + (k / 2) * (int)(25 * u), ch = (int)(21 * u);
+        const int cw = hw - (int)(3 * u), cx = ix + (k % 2) * (hw + (int)(3 * u)), cy = y + (k / 2) * (int)(23 * u), ch = (int)(20 * u);
         Menu::FrostBox(c, false, cx, cy, cw, ch, ch * 0.5f);
         GTFit(c, cx + (int)(12 * u), cy + ch / 2, d.moves[k].empty() ? std::string("-") : d.moves[k], 12 * u, cw - (int)(20 * u), d.moves[k].empty() ? hint : text, true);
     }
     (void)H;
 }
+// THE BOX, on the second screen while the Summary fills the main one (as PKForge flips them): the box the
+// Pokemon is in, the Pokemon lit, to see the others.
+inline void DrawSecondBox(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint;
+    SecondBackdrop(c, main);
+    const int ix = (int)(12 * u), iw = W - 2 * ix;
+    MoverState& m = Mover();
+    const auto gl = MoverGames();
+    const int gi = &s == m.b.get() ? m.to : m.from;
+    GTFit(c, ix + (int)(4 * u), 17 * u, BoxLabel(&s, mon.box), 17 * u, iw / 2, text, true);
+    const std::string where = gi >= 0 && gi < (int)gl.size() ? gl[gi].name : std::string();
+    const int ww = std::min(GW(where, 12 * u, true), iw / 2);
+    GTFit(c, ix + iw - ww - (int)(4 * u), 17 * u, where, 12 * u, ww, hint, true);
+    const int top = (int)(30 * u), bh = H - top - (int)(10 * u);
+    Menu::FrostBox(c, false, ix, top, iw, bh, 14 * u);
+    const std::vector<PokemonHub::Mon> slots = MoverSlots(&s, mon.box);
+    const int cols = 6, rows = (int)(slots.size() + cols - 1) / cols;
+    const int pad = (int)(10 * u), cell = std::min((iw - 2 * pad) / cols, (bh - 2 * pad) / std::max(1, rows));
+    const int gx = ix + (iw - cell * cols) / 2, gy = top + (bh - cell * rows) / 2;
+    if (const WallpaperArt* wa = BoxWallpaperArt(&s, mon.box)) // (the box's own wallpaper, as on the main screen)
+        DrawWallpaperArt(c, *wa, gx + (int)(2 * u), gy + (int)(2 * u), cell * cols - (int)(4 * u), cell * rows - (int)(4 * u), 70);
+    for (size_t k = 0; k < slots.size(); k++)
+    {
+        const int cx = gx + (int)(k % cols) * cell, cy = gy + (int)(k / cols) * cell;
+        const bool lit = slots[k].slot == mon.slot && slots[k].species;
+        Glass::Round(c, cx + (int)(2 * u), cy + (int)(2 * u), cell - (int)(4 * u), cell - (int)(4 * u), 10 * u, lit ? Menu::FrostChosen : 0x22FFFFFFu,
+                     lit ? Glass::ChosenEdge() : 0, lit ? 1.6f * u : 1.0f);
+        std::vector<uint32_t> ic;
+        if (slots[k].species && MonIcon(slots[k].species, slots[k].egg, ic)) DrawMonIcon(c, ic, cx + (int)(3 * u), cy + (int)(2 * u), cell - (int)(6 * u));
+    }
+}
+// THE POKEDEX ENTRY of the species chosen on the Pokedex page, large.
+inline bool DexInspected(int& sp)
+{
+    if (Focus().page != SIDE_HUB || Mover().open || HubMode() != 4 || DexUi().sub != 2) return false;
+    const std::vector<DexRegion> regions = DexRegionRows();
+    if (regions.empty()) return false;
+    const std::vector<int> list = DexList(regions[std::clamp(DexUi().region, 0, (int)regions.size() - 1)]);
+    const int row = Focus().prow;
+    if (row < 0 || row >= (int)list.size()) return false;
+    sp = list[row];
+    return true;
+}
+inline void DrawSecondDex(Canvas& c, int sp, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    SecondBackdrop(c, main);
+    const int ix = (int)(12 * u), iw = W - 2 * ix;
+    GT(c, ix + (int)(4 * u), 17 * u, "Pok\xC3\xA9" "dex", 17 * u, Menu::GlassText, true);
+    const int top = (int)(30 * u), bh = H - top - (int)(10 * u);
+    Menu::FrostBox(c, false, ix, top, iw, bh, 14 * u);
+    Glass::Round(c, ix, top, iw, bh, 14 * u, 0x66101418u);
+    const float du = u * 0.66f; // (the main page's entry, all of it: its text and where it was caught too)
+    DrawDexEntry(c, du, sp, ix + (int)(14 * u), top + (int)(14 * u), iw - (int)(28 * u), bh - (int)(22 * u));
+}
 #endif
+// THE SECOND SCREEN while the launcher is open: dark after a while without input (OLED screens), else what the
+// main screen is on: the Pokedex entry, the box (Summary open), the Pokemon inspector, or the chosen game.
+// SecondScreenKey names what would be drawn, so it is drawn again only when that changes.
+inline std::string SecondScreenKey(const Game* g, bool idle, unsigned now)
+{
+    if (idle) return "idle";
+#ifdef SSR_POKEMON_HUB
+    int sp = 0;
+    if (DexInspected(sp)) return "dex|" + std::to_string(sp);
+    const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+    if (MoverInspected(s, mo))
+        return std::string(Mover().summary ? "box|" : "mon|") + std::to_string((uintptr_t)s) + "|" + std::to_string(mo.box) + "|" + std::to_string(mo.slot) + "|"
+             + std::to_string(mo.species) + "|" + std::to_string(now / 1000);
+#endif
+    return (g ? g->rom + "|" + std::to_string(g->favourite) + "|" + std::to_string(g->lastPlayed) + "|" + std::to_string(g->hasSave) : std::string("empty"))
+         + "|" + std::to_string(now / 3000);
+}
+inline void DrawSecondScreen(Canvas& c, const Game* g, const Canvas* main, bool idle)
+{
+    if (idle) { c.Fill(0, 0, c.w, c.h, 0xFF000000u); return; }
+#ifdef SSR_POKEMON_HUB
+    int sp = 0;
+    if (DexInspected(sp)) { DrawSecondDex(c, sp, main); return; }
+    const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+    if (MoverInspected(s, mo)) { if (Mover().summary) DrawSecondBox(c, *s, mo, main); else DrawMonInspector(c, *s, mo, main); return; }
+#endif
+    DrawSecondGameCard(c, g, main);
+}
 inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 {
     LayoutPreviews().clear();

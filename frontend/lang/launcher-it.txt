@@ -1181,3 +1181,4 @@ Previous Wallpaper	Sfondo precedente
 Wallpaper {} of {}. The save was backed up first.	Sfondo {} di {}. Prima è stato fatto il backup del salvataggio.
 Could not change the wallpaper. {}	Impossibile cambiare lo sfondo. {}
 Choose A Game On The Main Screen	Scegli un gioco sullo schermo principale
+Ball	Ball

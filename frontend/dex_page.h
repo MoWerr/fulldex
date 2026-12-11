@@ -600,7 +600,7 @@ inline void DrawDexEntry(Canvas& c, float u, int sp, int x, int y, int w, int h)
     for (int k = 0; k < 2; k++)
     {
         const std::string& list = k == 0 ? caughtIn : seenIn;
-        if (list.empty() || yy > y + h - (int)(20 * u)) continue;
+        if (list.empty() || yy > y + h - (int)(40 * u)) continue; // (the heading only with room for a line under it)
         GT(c, x, yy + 8 * u, k == 0 ? "Caught in" : "Seen in", 12 * u, k == 0 ? green : blue, true);
         yy += (int)(18 * u);
         const std::vector<std::string> lines = WrapLines(list, 12 * u, w, false);

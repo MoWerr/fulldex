@@ -1181,3 +1181,4 @@ Previous Wallpaper	前の壁紙
 Wallpaper {} of {}. The save was backed up first.	壁紙 {}/{}。セーブデータは先にバックアップしました。
 Could not change the wallpaper. {}	壁紙を変えられませんでした。{}
 Choose A Game On The Main Screen	メイン画面でゲームを選んでください
+Ball	ボール

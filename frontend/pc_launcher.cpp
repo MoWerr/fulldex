@@ -47,6 +47,7 @@
 #include "thirdparty/stb_image.h"
 #undef STB_IMAGE_IMPLEMENTATION
 #include "launcher.h"
+static Uint32& SecondInputTicks() { static Uint32 t = 0; return t; }
 #include "diagnostics.h" // (REPORT A BUG: the version, the device and the end of game.log)
 #include "crash_note.h" // (crash.txt beside game.log when FullDex stops unexpectedly)
 #include "n3ds.h" // (Omega Ruby and Alpha Sapphire: listed and started)
@@ -4888,29 +4889,27 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             const bool inspector=false;
 #endif
             const bool enabled=Launcher::ConfigValue(fo.cfg,"extra_second_artwork")=="1"||inspector;
-            if(enabled&&!libraryDisplay)libraryDisplay=std::make_unique<AndroidSecondScreen>(true);
+            if(enabled&&!libraryDisplay)
+            {
+                libraryDisplay=std::make_unique<AndroidSecondScreen>(true);
+                SecondInputTicks()=SDL_GetTicks();
+                // (Any press or touch: the second screen wakes; five minutes without one: dark.)
+                static bool watching=false;
+                if(!watching){watching=true;SDL_AddEventWatch([](void*,SDL_Event* ev)->int{
+                    if(ev->type==SDL_KEYDOWN||ev->type==SDL_CONTROLLERBUTTONDOWN||ev->type==SDL_MOUSEBUTTONDOWN||ev->type==SDL_FINGERDOWN||ev->type==SDL_JOYBUTTONDOWN)
+                        SecondInputTicks()=SDL_GetTicks();
+                    return 0;},nullptr);}
+            }
             else if(!enabled&&libraryDisplay)libraryDisplay.reset();
         }
+        const Uint32 secondInput=SecondInputTicks();
         const uint64_t libraryState=libraryDisplay?libraryDisplay->State():0;
         if(libraryState & DsDisplayState::AcceptingFrames)
         {
-#ifdef SSR_POKEMON_HUB
-            const PokemonHub::Save* inspectSave=nullptr;PokemonHub::Mon inspectMon;
-            if(Launcher::MoverInspected(inspectSave,inspectMon))
-            {
-                // (Redrawn when another is chosen, and each second for edits.)
-                const std::string key="mon|"+std::to_string((uintptr_t)inspectSave)+"|"+std::to_string(inspectMon.box)+"|"+std::to_string(inspectMon.slot)+"|"
-                    +std::to_string(inspectMon.species)+"|"+std::to_string(SDL_GetTicks()/1000);
-                if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawMonInspector(libraryCard,*inspectSave,inspectMon,&canvas);}
-            }
-            else
-#endif
-            {
             const Launcher::Game* g=selected>=0&&selected<(int)games.size()?&games[selected]:nullptr;
-            // (Redrawn when another game is chosen, and every few seconds: its backdrop, save and time played.)
-            const std::string key=(g?g->rom+"|"+std::to_string(g->favourite)+"|"+std::to_string(g->lastPlayed)+"|"+std::to_string(g->hasSave):std::string("empty"))+"|"+std::to_string(SDL_GetTicks()/3000);
-            if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawSecondGameCard(libraryCard,g,&canvas);}
-            }
+            const bool idle=SDL_GetTicks()-secondInput>5u*60u*1000u;
+            const std::string key=Launcher::SecondScreenKey(g,idle,SDL_GetTicks());
+            if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawSecondScreen(libraryCard,g,&canvas,idle);}
             libraryDisplay->Submit(libraryCard.px.data(),640,480);
         }
         SDL_RenderPresent(renderer);
@@ -5053,10 +5052,15 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             // (SSR_INSPECT_SHOT=file.bmp: the second screen's Pokemon inspector as it would be sent, for the tests.)
             if (const char* is = getenv("SSR_INSPECT_SHOT"))
             {
-                const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+                // (SSR_SECOND_GAME=code: that game's card; SSR_SECOND_INSPECT=1: the inspector even with the Summary open.)
                 Canvas card; card.Resize(640, 480);
-                if (Launcher::MoverInspected(s, mo)) Launcher::DrawMonInspector(card, *s, mo, &canvas);
-                else Launcher::DrawSecondGameCard(card, selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr, &canvas);
+                const Launcher::Game* sg = selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr;
+                if (const char* gc = getenv("SSR_SECOND_GAME")) for (const Launcher::Game& x : games) if (x.code == gc || x.rom.find(gc) != std::string::npos) { sg = &x; break; }
+                const bool keepSum = Launcher::Mover().summary;
+                if (getenv("SSR_SECOND_INSPECT")) Launcher::Mover().summary = false;
+                fprintf(stderr, "[launcher] test: second screen %s\n", Launcher::SecondScreenKey(sg, false, SDL_GetTicks()).c_str());
+                Launcher::DrawSecondScreen(card, sg, &canvas, false);
+                Launcher::Mover().summary = keepSum;
                 if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(card.px.data(), card.w, card.h, 32, card.w * 4, SDL_PIXELFORMAT_ARGB8888)) { SDL_SaveBMP(sf, is); SDL_FreeSurface(sf); }
             }
 #endif
