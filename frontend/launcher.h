@@ -3970,12 +3970,131 @@ inline bool NitroTiles(const std::vector<uint8_t>& pl, const std::vector<uint8_t
         }
     return true;
 }
+// GENERATION 3: the 16 wallpapers' table found in the player's ROM by its shape (so any language and a hack that kept
+// it): Emerald, FireRed and LeafGreen a run of {tiles, tilemap, palettes} ROM pointers, Ruby and Sapphire of {tiles,
+// size, tilemap, palettes}; tiles and a 20x18 tilemap LZ77-packed. The tilemap's palettes: 1 the frame, 2 the inside
+// (Emerald's table points at those two; Ruby's at three, the box's own first).
+inline std::vector<uint8_t> GbaLz(const std::vector<uint8_t>& r, size_t at)
+{
+    if (at + 4 > r.size() || r[at] != 0x10) return {};
+    const size_t n = r[at + 1] | r[at + 2] << 8 | r[at + 3] << 16;
+    if (!n || n > 0x10000) return {};
+    std::vector<uint8_t> out;
+    out.reserve(n);
+    size_t p = at + 4;
+    while (out.size() < n)
+    {
+        if (p >= r.size()) return {};
+        const uint8_t f = r[p++];
+        for (int k = 0; k < 8 && out.size() < n; k++)
+        {
+            if (f & (0x80 >> k))
+            {
+                if (p + 1 >= r.size()) return {};
+                const size_t c = (r[p] >> 4) + 3, d = (((size_t)r[p] & 15) << 8 | r[p + 1]) + 1;
+                p += 2;
+                if (d > out.size()) return {};
+                for (size_t i = 0; i < c; i++) out.push_back(out[out.size() - d]);
+            }
+            else { if (p >= r.size()) return {}; out.push_back(r[p++]); }
+        }
+    }
+    out.resize(n);
+    return out;
+}
+inline bool GbaWallpapers(const std::string& romPath, std::vector<WallpaperArt>& arts)
+{
+    std::vector<uint8_t> r;
+    if (FILE* f = fopen(romPath.c_str(), "rb"))
+    {
+        fseek(f, 0, SEEK_END);
+        const long n = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (n > 0 && n <= (32 << 20)) { r.resize((size_t)n); if (fread(r.data(), 1, r.size(), f) != r.size()) r.clear(); }
+        fclose(f);
+    }
+    if (r.size() < 0x100000) return false;
+    auto Ptr = [&](size_t o) -> size_t {
+        const uint32_t v = r[o] | r[o + 1] << 8 | r[o + 2] << 16 | (uint32_t)r[o + 3] << 24;
+        return v >= 0x08000000u && v - 0x08000000u < r.size() ? v - 0x08000000u : 0;
+    };
+    // (An entry: tiles and tilemap LZ77, the tilemap 720 bytes (20x18) once unpacked, a palette pointer.)
+    auto Entry = [&](size_t o, int stride, size_t& t, size_t& m, size_t& p) {
+        if (o + stride > r.size()) return false;
+        t = Ptr(o); m = Ptr(o + (stride == 16 ? 8 : 4)); p = Ptr(o + (stride == 16 ? 12 : 8));
+        return t && m && p && m + 4 < r.size() && r[t] == 0x10 && r[m] == 0x10 && (r[m + 1] | r[m + 2] << 8 | r[m + 3] << 16) == 720;
+    };
+    size_t at = 0;
+    int stride = 0, count = 0;
+    for (int st : { 12, 16 })
+        for (size_t o = 0; o + 16 * st < r.size() && !count; o += 4)
+        {
+            size_t t, m, p;
+            int n = 0;
+            while (n < 16 && Entry(o + (size_t)n * st, st, t, m, p)) n++;
+            if (n >= 12) { at = o; stride = st; count = n; }
+            if (count) break;
+        }
+    if (!count) return false;
+    for (int i = 0; i < count; i++)
+    {
+        size_t t, m, p;
+        Entry(at + (size_t)i * stride, stride, t, m, p);
+        const std::vector<uint8_t> tiles = GbaLz(r, t), tm = GbaLz(r, m);
+        WallpaperArt a;
+        const int npal = stride == 16 ? 3 : 2;
+        if (tm.size() >= 720 && !tiles.empty() && p + npal * 32 <= r.size())
+        {
+            uint32_t cols[48];
+            for (int c = 0; c < npal * 16; c++)
+            {
+                const uint32_t v = r[p + 2 * c] | r[p + 2 * c + 1] << 8;
+                cols[c] = 0xFF000000u | ((v & 31) * 255 / 31) << 16 | ((v >> 5 & 31) * 255 / 31) << 8 | ((v >> 10 & 31) * 255 / 31);
+            }
+            const int cx = 6, cy = 28, cw = 148, ch = 110; // (the box's inside, below its name and within its frame)
+            a.w = cw; a.h = ch; a.px.assign((size_t)cw * ch, 0xFF000000u);
+            for (int y = 0; y < ch; y++)
+                for (int x = 0; x < cw; x++)
+                {
+                    const int X = cx + x, Y = cy + y;
+                    const uint32_t e = tm[((Y / 8) * 20 + X / 8) * 2] | tm[((Y / 8) * 20 + X / 8) * 2 + 1] << 8;
+                    const int nib = e >> 12, pal = stride == 16 ? (nib < 3 ? nib : 0) : (nib == 2 ? 1 : 0);
+                    const int sx = (e >> 10 & 1) ? 7 - X % 8 : X % 8, sy = (e >> 11 & 1) ? 7 - Y % 8 : Y % 8;
+                    const size_t o = (size_t)(e & 0x3FF) * 32 + sy * 4 + sx / 2;
+                    const int v = o < tiles.size() ? (tiles[o] >> (4 * (sx & 1))) & 15 : 0;
+                    a.px[(size_t)y * cw + x] = cols[pal * 16 + v];
+                }
+        }
+        arts.push_back(a);
+    }
+    fprintf(stderr, "[hub] GBA wallpapers from %s: %d at 0x%zX\n", romPath.c_str(), count, at);
+    return true;
+}
 inline const WallpaperArt* BoxWallpaperArt(const PokemonHub::Save* s, int box)
 {
-    if (!s || box < 0 || (s->Generation() != 4 && s->Generation() != 5)) return nullptr;
+    if (!s || box < 0 || s->Generation() < 3 || s->Generation() > 5) return nullptr;
     const int v = s->Wallpaper(box);
     if (v < 0) return nullptr;
     const std::string n = s->GameName();
+    if (s->Generation() == 3)
+    {
+        // (The game's own ROM first (Emerald, FireRed / LeafGreen, Ruby / Sapphire), then any; the games before hacks.)
+        static std::map<std::string, std::vector<WallpaperArt>> roms;
+        const int fam = n.find("Emerald") != std::string::npos ? 0 : (n.find("FireRed") != std::string::npos || n.find("LeafGreen") != std::string::npos) ? 1 : 2;
+        static const char* const codes[3][2] = { { "BPE", "BPE" }, { "BPR", "BPG" }, { "AXV", "AXP" } };
+        for (int pass = 0; pass < 2; pass++)
+            for (int hacks = 0; hacks < 2; hacks++)
+                for (const Game& g : RomList())
+                {
+                    if (!g.known || g.platform != GBA || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+                    const bool own = g.code.rfind(codes[fam][0], 0) == 0 || g.code.rfind(codes[fam][1], 0) == 0;
+                    if (own != (pass == 0)) continue;
+                    auto it = roms.find(g.rom);
+                    if (it == roms.end()) { it = roms.emplace(g.rom, std::vector<WallpaperArt>()).first; GbaWallpapers(g.rom, it->second); }
+                    if (v < (int)it->second.size() && !it->second[v].px.empty()) return &it->second[v];
+                }
+        return nullptr;
+    }
     // (Families: 0 Diamond and Pearl, 1 Platinum, 2 HeartGold and SoulSilver; 3 Black and White, 4 Black 2 and White 2:
     // their own 24 in a/1/1/6 and a/1/1/7, tiles from member 14 and palettes from 38, the first 16 the same in both.)
     const bool five = s->Generation() == 5;
@@ -4017,8 +4136,9 @@ inline const WallpaperArt* BoxWallpaperArt(const PokemonHub::Save* s, int box)
 }
 inline int BoxWallpaperCount(const PokemonHub::Save* s)
 {
-    if (!s || (s->Generation() != 4 && s->Generation() != 5) || s->Wallpaper(0) < 0) return 0;
+    if (!s || s->Generation() < 3 || s->Generation() > 5 || s->Wallpaper(0) < 0) return 0;
     if (s->Generation() == 5) return 24;
+    if (s->Generation() == 3) return 16;
     const std::string n = s->GameName();
     return n.find("HeartGold") != std::string::npos ? 40 : n.find("Platinum") != std::string::npos ? 32 : 24;
 }
