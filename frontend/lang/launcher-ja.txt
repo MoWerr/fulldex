@@ -1271,3 +1271,29 @@ Fix It	直す
 Fixed 1 thing.	1つ直しました。
 Fixed {} things.	{}つ直しました。
 Nothing here can be fixed for you	ここには自動で直せるものがありません
+About It	基本
+Where It Came From	出会い
+Friendship	なつき度
+Pokérus	ポケルス
+Move 1	わざ1
+Move 2	わざ2
+Move 3	わざ3
+Move 4	わざ4
+Yes	はい
+No	いいえ
+Type a new nickname.	新しいニックネームを入力します。
+Type a new value. What it can be is shown beside the box.	新しい値を入力します。入力できる値は欄の横に出ます。
+Type a new value.	新しい値を入力します。
+What it can be is shown beside the box.	入力できる値は欄の横に出ます。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	次のせいかく。第3・第4世代では性格値で決まるため変わりません。
+Its other ability, from Gen 5 on.	もう一つの特性（第5世代から）。
+Search by part of its name, then choose one of those found.	名前の一部で探し、見つかったものから選びます。
+Sets friendship to the most, 255.	なつき度を最大の255にします。
+Turns shininess on or off, keeping its nature, gender and ability.	色違いを切り替えます。せいかく・性別・特性はそのままです。
+Gives Pokérus or takes it away.	ポケルスにする、または消します。
+The next ball its game has.	そのゲームの次のボール。
+Every IV to 31.	個体値をすべて31にします。
+Every EV to 0.	努力値をすべて0にします。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	特性・性別・ボールを直します。わざなどはあなたが決めます。
+Stops changes until you turn editing on again.	編集をもう一度オンにするまで変更できなくします。
+Back to the Summary.	サマリーに戻ります。

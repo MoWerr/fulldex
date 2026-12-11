@@ -1271,3 +1271,29 @@ Fix It	Arreglarlo
 Fixed 1 thing.	Se arregló 1 cosa.
 Fixed {} things.	Se arreglaron {} cosas.
 Nothing here can be fixed for you	Aquí no hay nada que se pueda arreglar por ti
+About It	General
+Where It Came From	Origen
+Friendship	Amistad
+Pokérus	Pokérus
+Move 1	Mov. 1
+Move 2	Mov. 2
+Move 3	Mov. 3
+Move 4	Mov. 4
+Yes	Sí
+No	No
+Type a new nickname.	Escribe un mote nuevo.
+Type a new value. What it can be is shown beside the box.	Escribe un valor nuevo. Lo que puede ser aparece junto a la casilla.
+Type a new value.	Escribe un valor nuevo.
+What it can be is shown beside the box.	Lo que puede ser aparece junto a la casilla.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	La siguiente naturaleza. En la 3.ª y 4.ª generación viene del valor de personalidad, así que no se cambia.
+Its other ability, from Gen 5 on.	Su otra habilidad, desde la 5.ª generación.
+Search by part of its name, then choose one of those found.	Busca por parte del nombre y elige uno de los encontrados.
+Sets friendship to the most, 255.	Pone la amistad al máximo, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Activa o quita el variocolor, conservando naturaleza, sexo y habilidad.
+Gives Pokérus or takes it away.	Da o quita el Pokérus.
+The next ball its game has.	La siguiente Ball de su juego.
+Every IV to 31.	Todos los IVs a 31.
+Every EV to 0.	Todos los EVs a 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Arregla la habilidad, el sexo y la Ball. Los movimientos y lo demás los decides tú.
+Stops changes until you turn editing on again.	Detiene los cambios hasta que vuelvas a activar la edición.
+Back to the Summary.	Volver al resumen.

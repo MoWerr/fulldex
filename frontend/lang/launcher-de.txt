@@ -1271,3 +1271,29 @@ Fix It	Beheben
 Fixed 1 thing.	1 Sache behoben.
 Fixed {} things.	{} Sachen behoben.
 Nothing here can be fixed for you	Hier kann nichts für Sie behoben werden
+About It	Allgemein
+Where It Came From	Herkunft
+Friendship	Freundschaft
+Pokérus	Pokérus
+Move 1	Attacke 1
+Move 2	Attacke 2
+Move 3	Attacke 3
+Move 4	Attacke 4
+Yes	Ja
+No	Nein
+Type a new nickname.	Geben Sie einen neuen Spitznamen ein.
+Type a new value. What it can be is shown beside the box.	Geben Sie einen neuen Wert ein. Was er sein kann, steht neben dem Feld.
+Type a new value.	Geben Sie einen neuen Wert ein.
+What it can be is shown beside the box.	Was er sein kann, steht neben dem Feld.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	Das nächste Wesen. In Gen 3 und 4 ergibt es sich aus dem Persönlichkeitswert und wird dort nicht geändert.
+Its other ability, from Gen 5 on.	Seine andere Fähigkeit, ab Gen 5.
+Search by part of its name, then choose one of those found.	Suchen Sie nach einem Teil des Namens und wählen Sie dann einen Treffer.
+Sets friendship to the most, 255.	Setzt die Freundschaft auf das Maximum, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Schaltet Schillern an oder aus; Wesen, Geschlecht und Fähigkeit bleiben.
+Gives Pokérus or takes it away.	Gibt Pokérus oder nimmt ihn weg.
+The next ball its game has.	Der nächste Ball seines Spiels.
+Every IV to 31.	Alle DV auf 31.
+Every EV to 0.	Alle FP auf 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Behebt Fähigkeit, Geschlecht und Ball. Attacken und den Rest entscheiden Sie.
+Stops changes until you turn editing on again.	Sperrt Änderungen, bis Sie das Bearbeiten wieder einschalten.
+Back to the Summary.	Zurück zur Übersicht.

@@ -1271,3 +1271,29 @@ Fix It	修正
 Fixed 1 thing.	修正了1处。
 Fixed {} things.	修正了{}处。
 Nothing here can be fixed for you	这里没有可以替你修正的内容
+About It	基本
+Where It Came From	来历
+Friendship	亲密度
+Pokérus	宝可病毒
+Move 1	招式1
+Move 2	招式2
+Move 3	招式3
+Move 4	招式4
+Yes	是
+No	否
+Type a new nickname.	输入新的昵称。
+Type a new value. What it can be is shown beside the box.	输入新的数值。可用的范围显示在输入框旁边。
+Type a new value.	输入新的数值。
+What it can be is shown beside the box.	可用的范围显示在输入框旁边。
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	下一个性格。第3、4世代的性格由性格值决定，因此不会改变。
+Its other ability, from Gen 5 on.	它的另一个特性（第5世代起）。
+Search by part of its name, then choose one of those found.	按名称的一部分搜索，然后从结果中选择。
+Sets friendship to the most, 255.	把亲密度设为最高的255。
+Turns shininess on or off, keeping its nature, gender and ability.	切换异色，保留性格、性别和特性。
+Gives Pokérus or takes it away.	感染或移除宝可病毒。
+The next ball its game has.	它的游戏中的下一种球。
+Every IV to 31.	所有个体值设为31。
+Every EV to 0.	所有努力值设为0。
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	修正特性、性别和球。招式和其他由你决定。
+Stops changes until you turn editing on again.	在再次开启编辑前停止更改。
+Back to the Summary.	返回概要。

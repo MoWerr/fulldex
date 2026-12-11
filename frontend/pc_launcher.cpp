@@ -1529,7 +1529,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
             // (movepk*:from,to (move, item, level): editing on, the first Pokemon's editor; then a move (SSR_EDIT_QUERY, the first found, into
             // move 2), the held item (the same) or the level (SSR_EDIT_QUERY as the level).)
-            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11) || !strncmp(hb, "movepkivs", 9) || !strncmp(hb, "movepkevs", 9) || !strncmp(hb, "movepkmore", 10) || !strncmp(hb, "movepkcheck", 11))
+            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11) || !strncmp(hb, "movepkivs", 9) || !strncmp(hb, "movepkevs", 9) || !strncmp(hb, "movepkmore", 10) || !strncmp(hb, "movepkcheck", 11) || !strncmp(hb, "movepksheet", 11))
             {
                 Launcher::HubEditingSet(true);
                 Launcher::MoverOpenSaves();
@@ -1546,10 +1546,13 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const char* q = getenv("SSR_EDIT_QUERY");
                 bool keepKb = false;
                 if (!strncmp(hb, "movepkcheck", 11)) doAct("Check Its Moves");
+                else if (!strncmp(hb, "movepksheet", 11)) { doAct("Check Its Moves"); doAct("Edit"); if (const char* pa = getenv("SSR_EDIT_QUERY")) Launcher::Focus().pact = atoi(pa); }
                 else doAct("Edit");
-                if (!strncmp(hb, "movepkmove", 10) && doAct("Change A Move"))
+                if (!strncmp(hb, "movepkmove", 10))
                 {
-                    Launcher::MoverDo(row, 1);
+                    // (The sheet's Move 2 field: its search, then the first found.)
+                    const auto all = Launcher::MoverActions(row);
+                    for (size_t k = 0; k < all.size(); k++) if (all[k].rfind("Move 2: ", 0) == 0) { Launcher::MoverDo(row, (int)k); break; }
                     Launcher::MoverPickSearch(q ? q : "");
                     const auto acts = Launcher::MoverActions(row);
                     fprintf(stderr, "[hub] test: %zu found, first %s\n", Launcher::Mover().pickList.size(), acts.empty() ? "-" : acts[0].c_str());
@@ -1562,7 +1565,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     if (!Launcher::Mover().pickList.empty()) Launcher::MoverDo(row, 1);
                 }
                 if (!strncmp(hb, "movepklevel", 11) && doAct("Set Level")) Launcher::MoverLevelTyped(q ? q : "");
-                if (!strncmp(hb, "movepkmore", 10) && doAct("Shiny, Ball And More"))
+                if (!strncmp(hb, "movepkmore", 10))
                 {
                     const char* dd = getenv("SSR_EDIT_DO");
                     if (dd && doAct(dd))
@@ -1578,8 +1581,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         if (kb == 16 || kb == 17 || kb == 19) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverDetailTyped(q ? q : "", kb); }
                     }
                 }
-                if (!strncmp(hb, "movepkivs", 9) && doAct("IVs And EVs") && doAct("Set IVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", false); }
-                if (!strncmp(hb, "movepkevs", 9) && doAct("IVs And EVs") && doAct("Set EVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", true); }
+                if (!strncmp(hb, "movepkivs", 9) && doAct("Set IVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", false); }
+                if (!strncmp(hb, "movepkevs", 9) && doAct("Set EVs")) { fprintf(stderr, "[hub] test: typed in %s\n", Launcher::Focus().text.c_str()); if (getenv("SSR_EDIT_NOPICK")) keepKb = true; else Launcher::MoverStatsTyped(q ? q : "", true); }
                 fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
                 if (!keepKb) { Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0; }
                 if (Launcher::Mover().a)

@@ -3669,6 +3669,10 @@ struct MoverState
     // (THE FULL EDITOR: pickKind 1 which move to change, 2 the moves found, 3 the items found; for the Pokemon at
     // nickBox / nickSlot, its move pickIndex.)
     int pickKind = 0, pickIndex = 0;
+    // (THE EDITOR SHEET, PKHeX's one screen and PKSM's controller: where each field was drawn, for the D-pad and
+    // touch; empty while it is not shown.)
+    struct SheetBox { int x = 0, y = 0, w = 0, h = 0; };
+    std::vector<SheetBox> sheet;
     std::vector<std::pair<int, std::string>> pickList;
     std::string pickQuery; // (IMPORT SHOWDOWN TEXT: the clipboard and the showdown folders' files, in place of the box's actions)
     int nickBox = 0, nickSlot = 0; // (the Pokemon a nickname is for)
@@ -4505,9 +4509,15 @@ inline std::string EditKey(const std::string& a)
     if (k == "Ball") return "Next Ball";
     if (k == "IVs") return "Set IVs";
     if (k == "EVs") return "Set EVs";
-    if (k == "Held Item" || k == "Trainer Name" || k == "Met Place" || k == "Met Date" || k == "Met Level") return k;
+    if (k == "Held Item" || k == "Trainer Name" || k == "Met Place" || k == "Met Date" || k == "Met Level" || k == "Nickname") return k;
+    if (k == "Nature") return "Next Nature";
+    if (k == "Ability") return "Other Ability";
+    if (k == "Friendship") return "Max Friendship";
+    if (k == "Shiny") return "Toggle Shiny";
+    if (k == "Pok\xC3\xA9rus") return "Toggle Pokerus";
     return a;
 }
+inline bool SheetMode();
 inline std::vector<std::string> EditActionList()
 {
     MoverState& m = Mover();
@@ -4554,9 +4564,23 @@ inline std::vector<std::string> EditActionList()
         const int k = Focus().prow - MOVER_FIRST;
         if (k >= 0 && k < (int)ms.size() && ms[k].species)
         {
+            // (Every field with its value, in groups as PKHeX's tabs: about it, moves, stats, where it came from.)
             const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, ms[k].box, ms[k].slot, HubLangCode());
-            return { "Nickname", "Change A Move", "Held Item: " + (d.item.empty() ? std::string("None") : d.item), "Level: " + std::to_string(d.level), "IVs And EVs",
-                     "Shiny, Ball And More", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+            auto val = [](const std::string& s) { return s.empty() ? std::string("-") : s; };
+            std::string iv, ev;
+            for (int j = 0; j < 6; j++) { iv += (j ? " " : "") + std::to_string(d.ivs[j]); ev += (j ? " " : "") + std::to_string(d.evs[j]); }
+            v = { "Nickname: " + val(d.nickname.empty() ? d.species : d.nickname), "Level: " + std::to_string(d.level), "Nature: " + val(d.nature), "Ability: " + val(d.ability),
+                  "Held Item: " + (d.item.empty() ? std::string("None") : d.item), "Friendship: " + std::to_string(d.friendship),
+                  std::string("Shiny: ") + (d.shiny ? "Yes" : "No"), std::string("Pok\xC3\xA9rus: ") + (d.pokerus ? "Yes" : "No") };
+            for (int j = 0; j < 4; j++) v.push_back("Move " + std::to_string(j + 1) + ": " + val(d.moves[j]));
+            v.insert(v.end(), { "IVs: " + iv, "EVs: " + ev, "Max IVs", "Clear EVs", "Ball: " + val(d.ball), "Trainer Name: " + val(d.trainer), "Met Place: " + val(d.met), "Met Level: " + std::to_string(d.metLevel) });
+            const std::string date = PokemonHub::MetDateText(*m.a, ms[k].box, ms[k].slot);
+            if (!date.empty()) v.push_back("Met Date: " + date);
+            for (const std::string& p : d.problems)
+                if (p == "An ability this Pok\xC3\xA9mon cannot have" || p.rfind("A gender", 0) == 0 || p == "A ball its game does not have") { v.push_back("Fix It"); break; }
+            v.push_back("Turn Off Editing");
+            v.push_back("Done");
+            return v;
         }
     }
     return { "Nickname", "Change A Move", "Held Item", "Set Level", "IVs And EVs", "Shiny, Ball And More", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
@@ -4847,6 +4871,51 @@ inline int MoverRowAt(int x, int y)
         if (col < 6 && k < (side ? rn : ln)) return MOVER_FIRST + (side ? ln : 0) + k;
     }
     return -1;
+}
+// (The sheet: the editor's fields on one screen. Its group: 0 about it, 1 moves, 2 stats, 3 where it came from, 4 the end.)
+inline bool SheetMode()
+{
+    MoverState& m = Mover();
+    const int row = Focus().prow;
+    return m.open && m.summary && m.editMenu && HubEditing() && m.pickKind == 0 && !m.swapping && row >= MOVER_FIRST && !MoverRight(row) && m.a;
+}
+inline int SheetGroup(const std::string& a)
+{
+    const std::string k = a.substr(0, a.find(": "));
+    if (k.rfind("Move ", 0) == 0 && a.find(": ") != std::string::npos) return 1;
+    if (k == "IVs" || k == "EVs" || a == "Max IVs" || a == "Clear EVs") return 2;
+    if (k == "Ball" || k == "Trainer Name" || k == "Met Place" || k == "Met Level" || k == "Met Date") return 3;
+    if (a == "Fix It" || a == "Turn Off Editing" || a == "Done") return 4;
+    return 0;
+}
+// (The D-pad on the sheet: left and right within a row, up and down to the nearest field above or below; left off the
+// first column leaves it for the boxes.)
+inline void SheetMove(int dir)
+{
+    MoverState& m = Mover();
+    GlassFocus& F = Focus();
+    const int n = (int)m.sheet.size();
+    if (F.pact < 0 || F.pact >= n) { F.pact = 0; return; }
+    const auto& r = m.sheet[F.pact];
+    const int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    int best = -1;
+    long bestScore = 0;
+    for (int k = 0; k < n; k++)
+    {
+        if (k == F.pact) continue;
+        const auto& o = m.sheet[k];
+        const int ox = o.x + o.w / 2, oy = o.y + o.h / 2;
+        const bool same = std::abs(oy - cy) < r.h / 2;
+        long score;
+        if (dir == 1 && same && ox < cx) score = cx - ox;
+        else if (dir == 2 && same && ox > cx) score = ox - cx;
+        else if (dir == 3 && oy < cy - r.h / 2) score = (long)(cy - oy) * 10000 + std::abs(ox - cx);
+        else if (dir == 4 && oy > cy + r.h / 2) score = (long)(oy - cy) * 10000 + std::abs(ox - cx);
+        else continue;
+        if (best < 0 || score < bestScore) { best = k; bestScore = score; }
+    }
+    if (best >= 0) F.pact = best;
+    else if (dir == 1) F.pact = -1;
 }
 #ifdef SSR_POKEMON_HUB
 // CHECK ITS MOVES (PKHeX's legality idea, our own code on the game's own data): for a DS game of Gen 4 or 5, every
@@ -5208,6 +5277,8 @@ inline std::string MoverDo(int row, int act)
     {
         // (THE FULL EDITOR: a move, the held item or the level; moves and items found by part of their name.)
         auto keyboard = [&](int kb, const std::string& text) { GlassFocus& K = Focus(); K.kbFor = kb; K.text = text; K.dialog = 3; K.drow = 0; };
+        if (m.pickKind == 0) { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; } // (the sheet: the Pokemon under the cursor)
+        if (m.pickKind == 0 && a.size() > 7 && a.rfind("Move ", 0) == 0 && a[6] == ':') { m.pickIndex = a[5] - '1'; keyboard(11, ""); return ""; }
         if (a == "Change A Move") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 1; Focus().pact = 0; return ""; }
         if (a == "Held Item") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 0; keyboard(12, ""); return ""; }
         if (a == "Set Level") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 0; keyboard(13, std::to_string(mons[i].level)); return ""; }
@@ -5222,21 +5293,22 @@ inline std::string MoverDo(int row, int act)
         }
         if (a == "IVs And EVs") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 4; Focus().pact = 0; return ""; }
         if (a == "Shiny, Ball And More") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 5; Focus().pact = 0; return ""; }
-        if (m.pickKind == 5 && a == "Met Place") { keyboard(18, ""); return ""; }
-        if (m.pickKind == 5 && m.a && a == "Met Date")
+        if ((m.pickKind == 5 || m.pickKind == 0) && a == "Met Place") { keyboard(18, ""); return ""; }
+        if ((m.pickKind == 5 || m.pickKind == 0) && m.a && a == "Met Date")
         {
             const std::string now = PokemonHub::MetDateText(*m.a, m.nickBox, m.nickSlot);
             if (now.empty()) { m.msg = "Could not change it. This game keeps no met date"; return ""; }
             keyboard(19, now); return "";
         }
-        if (m.pickKind == 5 && m.a && (a == "Trainer Name" || a == "Met Level"))
+        if ((m.pickKind == 5 || m.pickKind == 0) && m.a && (a == "Trainer Name" || a == "Met Level"))
         {
             const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, "en");
             keyboard(a == "Trainer Name" ? 16 : 17, a == "Trainer Name" ? d.trainer : std::to_string(d.metLevel)); return "";
         }
-        if (m.pickKind == 5 && m.a && HubEditing() && (a == "Make It Shiny" || a == "Make It Not Shiny" || a == "Next Ball" || a.rfind("Give Pok", 0) == 0 || a.rfind("Remove Pok", 0) == 0))
+        if ((m.pickKind == 5 || m.pickKind == 0) && m.a && HubEditing() && (a == "Make It Shiny" || a == "Make It Not Shiny" || a == "Next Ball" || a == "Toggle Shiny" || a == "Toggle Pokerus" || a.rfind("Give Pok", 0) == 0 || a.rfind("Remove Pok", 0) == 0))
         {
-            const int what = a == "Next Ball" ? 1 : a.rfind("Give Pok", 0) == 0 ? 2 : a.rfind("Remove Pok", 0) == 0 ? 3 : 0;
+            const int what = a == "Next Ball" ? 1 : a.rfind("Give Pok", 0) == 0 ? 2 : a.rfind("Remove Pok", 0) == 0 ? 3
+                           : a == "Toggle Pokerus" ? (PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, "en").pokerus ? 3 : 2) : 0;
             std::string err;
             std::vector<std::string> backups;
             if (!PokemonHub::EditDetail(*m.a, m.nickBox, m.nickSlot, what, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
@@ -5245,7 +5317,7 @@ inline std::string MoverDo(int row, int act)
             Hub().version++;
             return "";
         }
-        if (m.pickKind && a == "Back") { m.pickKind = m.pickKind == 2 ? 1 : m.pickKind == 6 ? 5 : 0; m.pickList.clear(); Focus().pact = 0; return ""; }
+        if (m.pickKind && a == "Back") { m.pickKind = 0; m.pickList.clear(); Focus().pact = 0; return ""; } // (back to the sheet)
         if (m.pickKind == 1) { m.pickIndex = act; keyboard(11, ""); return ""; }
         if ((m.pickKind == 2 || m.pickKind == 3 || m.pickKind == 6) && a == "Search Again") { keyboard(m.pickKind == 2 ? 11 : m.pickKind == 6 ? 18 : 12, m.pickQuery); return ""; }
         if (m.pickKind == 2 || m.pickKind == 3 || m.pickKind == 6)
@@ -5261,7 +5333,7 @@ inline std::string MoverDo(int row, int act)
             if (!ok || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
             else m.msg = m.a->IsBank() ? "Changed." : "Changed. The save was backed up first.";
             fprintf(stderr, "[hub] edit: %s %d -> %s\n", m.pickKind == 2 ? "move" : m.pickKind == 6 ? "place" : "item", id, m.msg.c_str());
-            m.pickKind = m.pickKind == 6 ? 5 : 0; // (a place: back to Shiny, Ball And More)
+            m.pickKind = 0; // (back to the sheet)
             m.pickList.clear();
             Focus().pact = 0;
             MoverOpenSaves(true);
@@ -7317,6 +7389,7 @@ inline bool PageMove(int dir)
         if (F.page == SIDE_HUB && HubTop() && F.side < 0 && HubTileMove(dir)) return true; // (the Hub's tiles)
         const int n = F.page == SIDE_HUB ? HubRows() : (int)RomList().size();
         const int na = F.page == SIDE_HUB ? (int)HubActions(F.prow).size() : RomActions();
+        if (F.page == SIDE_HUB && F.pact >= 0 && SheetMode() && !Mover().sheet.empty()) { SheetMove(dir); return true; } // (the editor sheet: a grid)
         if (F.pact >= 0)
         {
             if (dir == 3) F.pact = std::max(0, F.pact - 1);
@@ -7432,6 +7505,15 @@ inline int RomActionAt(int x, int y)
 {
     const GlassFocus& f = Focus();
     if (f.page == SIDE_HUB && HubMode() == 3 && !Mover().open) return SavesSlotAt(x, y); // (Manage Saves' slots)
+    if (f.page == SIDE_HUB && SheetMode() && !Mover().sheet.empty())
+    {
+        for (int k = 0; k < (int)Mover().sheet.size(); k++)
+        {
+            const auto& r = Mover().sheet[k];
+            if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return k;
+        }
+        return -1;
+    }
     if ((f.page != SIDE_ROMS && f.page != SIDE_HUB) || f.aW <= 0 || f.aRow <= 0 || x < f.aX || x >= f.aX + f.aW || y < f.aY) return -1;
     const int i = (y - f.aY) / f.aRow;
     return i < (f.page == SIDE_HUB ? (int)HubActions(f.prow).size() : RomActions()) ? i : -1;
@@ -7926,6 +8008,66 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
     }
     (void)H;
 }
+// THE EDITOR SHEET'S SECOND SCREEN: while the main screen holds every field, this one explains the chosen field
+// (what it holds, what A does) and lists everything the check found in full, not only the first.
+inline const char* SheetHelp(const std::string& a)
+{
+    const std::string k = EditKey(a);
+    if (k == "Nickname") return "Type a new nickname.";
+    if (k == "Set Level" || k == "Set IVs" || k == "Set EVs" || k == "Met Level" || k == "Met Date" || k == "Trainer Name") return "Type a new value. What it can be is shown beside the box.";
+    if (k == "Next Nature") return "The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.";
+    if (k == "Other Ability") return "Its other ability, from Gen 5 on.";
+    if (k == "Held Item" || k == "Met Place" || (a.rfind("Move ", 0) == 0 && a.find(": ") == 6)) return "Search by part of its name, then choose one of those found.";
+    if (k == "Max Friendship") return "Sets friendship to the most, 255.";
+    if (k == "Toggle Shiny") return "Turns shininess on or off, keeping its nature, gender and ability.";
+    if (k == "Toggle Pokerus") return "Gives Pokérus or takes it away.";
+    if (k == "Next Ball") return "The next ball its game has.";
+    if (k == "Max IVs") return "Every IV to 31.";
+    if (k == "Clear EVs") return "Every EV to 0.";
+    if (k == "Fix It") return "Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.";
+    if (k == "Turn Off Editing") return "Stops changes until you turn editing on again.";
+    return "Back to the Summary.";
+}
+inline void DrawSecondSheet(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu;
+    SecondBackdrop(c, main);
+    const int ix = (int)(12 * u), iw = W - 2 * ix, p = (int)(10 * u);
+    PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
+    AddMoveProblems(s, mon.box, mon.slot, d);
+    int y = (int)(12 * u);
+    std::vector<uint32_t> big;
+    const int bs = (int)(44 * u);
+    if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix, y, bs);
+    GTFit(c, ix + bs + p, y + 14 * u, Shown(d.nickname, d.species), 17 * u, iw - bs - p, text, true);
+    GTFit(c, ix + bs + p, y + 33 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level), 12 * u, iw - bs - p, hint, true);
+    y += bs + (int)(10 * u);
+    // The chosen field.
+    const std::vector<std::string> acts = MoverActions(Focus().prow);
+    const int pa = Focus().pact;
+    if (pa >= 0 && pa < (int)acts.size())
+    {
+        const std::string a = acts[pa];
+        const size_t cp = a.find(": ");
+        const std::vector<std::string> help = WrapLines(SheetHelp(a), 12 * u, iw - 2 * p);
+        const int bh = (int)(40 * u) + (int)help.size() * (int)(16 * u);
+        Menu::FrostBox(c, false, ix, y, iw, bh, 12 * u);
+        GTFit(c, ix + p, y + 14 * u, cp == std::string::npos ? a : a.substr(0, cp), 11 * u, iw / 2, hint, true);
+        if (cp != std::string::npos) GTFit(c, ix + p, y + 30 * u, a.substr(cp + 2), 15 * u, iw - 2 * p, text, true);
+        int hy = y + (int)(46 * u);
+        for (const std::string& line : help) { GT(c, ix + p, hy, line, 12 * u, hint, true); hy += (int)(16 * u); }
+        y += bh + (int)(8 * u);
+    }
+    // Everything the check found.
+    const int lines = std::max(1, (int)d.problems.size());
+    Menu::FrostBox(c, false, ix, y, iw, (int)(26 * u) + lines * (int)(17 * u), 12 * u);
+    GT(c, ix + p, y + 12 * u, d.problems.empty() ? "Looks Right" : "Check It", 11 * u, d.problems.empty() ? okCol : noCol, true);
+    int py = y + (int)(30 * u);
+    if (d.problems.empty()) GT(c, ix + p, py, "Nothing Looks Wrong", 12 * u, okCol, true);
+    for (const std::string& pr : d.problems) { if (py > H - (int)(10 * u)) break; GTFit(c, ix + p, py, pr, 12 * u, iw - 2 * p, noCol, true); py += (int)(17 * u); }
+}
 // THE BOX, on the second screen while the Summary fills the main one (as PKForge flips them): the box the
 // Pokemon is in, the Pokemon lit, to see the others.
 inline void DrawSecondBox(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon, const Canvas* main)
@@ -7996,6 +8138,8 @@ inline std::string SecondScreenKey(const Game* g, bool idle, unsigned now)
     int sp = 0;
     if (DexInspected(sp)) return "dex|" + std::to_string(sp);
     const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+    if (MoverInspected(s, mo) && SheetMode())
+        return "sheet|" + std::to_string((uintptr_t)s) + "|" + std::to_string(mo.box) + "|" + std::to_string(mo.slot) + "|" + std::to_string(Focus().pact) + "|" + std::to_string(Hub().version);
     if (MoverInspected(s, mo))
         return std::string(Mover().summary ? "box|" : "mon|") + std::to_string((uintptr_t)s) + "|" + std::to_string(mo.box) + "|" + std::to_string(mo.slot) + "|"
              + std::to_string(mo.species) + "|" + std::to_string(now / 1000);
@@ -8010,7 +8154,7 @@ inline void DrawSecondScreen(Canvas& c, const Game* g, const Canvas* main, bool 
     int sp = 0;
     if (DexInspected(sp)) { DrawSecondDex(c, sp, main); return; }
     const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
-    if (MoverInspected(s, mo)) { if (Mover().summary) DrawSecondBox(c, *s, mo, main); else DrawMonInspector(c, *s, mo, main); return; }
+    if (MoverInspected(s, mo)) { if (SheetMode()) DrawSecondSheet(c, *s, mo, main); else if (Mover().summary) DrawSecondBox(c, *s, mo, main); else DrawMonInspector(c, *s, mo, main); return; }
 #endif
     DrawSecondGameCard(c, g, main);
 }
@@ -9719,6 +9863,82 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         }
 #else
         para("Moving Pok\xC3\xA9mon is not in this build of Fulldex.", hint, 14 * u);
+#endif
+#ifdef SSR_POKEMON_HUB
+        m.sheet.clear();
+        if (SheetMode() && !acts.empty())
+        {
+            // THE EDITOR SHEET: every field with its value, two to a row in groups; A (or a tap) changes the one chosen.
+            // A field the check flags is drawn in the check's colour.
+            const std::vector<PokemonHub::Mon> sms = MoverList();
+            const int sk = F.prow - MOVER_FIRST;
+            PokemonHub::MonDetails sd;
+            if (sk >= 0 && sk < (int)sms.size()) { sd = PokemonHub::Details(*m.a, sms[sk].box, sms[sk].slot, HubLangCode()); AddMoveProblems(*m.a, sms[sk].box, sms[sk].slot, sd); }
+            auto has = [&](const std::string& p) { return std::find(sd.problems.begin(), sd.problems.end(), p) != sd.problems.end(); };
+            auto flagged = [&](const std::string& a) {
+                const std::string k = a.substr(0, a.find(": "));
+                if (k.rfind("Move ", 0) == 0 && k.size() == 6) { const int j = k[5] - '1'; return j >= 0 && j < 4 && has("No way found to learn " + sd.moves[j]); }
+                if (k == "Ability") return has("An ability this Pok\xC3\xA9mon cannot have");
+                if (k == "Ball") return has("A ball its game does not have");
+                if (k == "Met Place") return has("A met place its game does not have");
+                if (k == "Level") return has("A level below the one it was met at");
+                if (k == "IVs") return has("An IV above 31");
+                if (k == "EVs") return has("An EV above 255") || has("More than 510 EVs in all");
+                return false;
+            };
+            static const char* const heads[5] = { "About It", "Moves", "Stats", "Where It Came From", "" };
+            const int ns = (int)acts.size(), sg = (int)(6 * u), cw = (iw - sg) / 2;
+            int rows = 0, headsN = 0;
+            for (int k = 0, col = 0; k < ns; k++)
+            {
+                const bool newGroup = k == 0 || SheetGroup(acts[k]) != SheetGroup(acts[k - 1]);
+                if (newGroup) { if (col) rows++; col = 0; if (heads[SheetGroup(acts[k])][0]) headsN++; }
+                if (col == 0) rows++;
+                col ^= 1;
+            }
+            int sy = y + (int)(4 * u);
+            if (!m.msg.empty())
+            {
+                for (const std::string& line : WrapLines(m.msg, 12 * u, iw)) { GT(c, ix, sy + 8 * u, line, 12 * u, swapCol, true); sy += (int)(17 * u); }
+                sy += (int)(4 * u);
+            }
+            const int hh = (int)(17 * u), room = bottom - (int)(12 * u) - sy;
+            const int th = std::max((int)(22 * u), std::min((int)(34 * u), (room - headsN * hh) / std::max(1, rows) - sg));
+            for (int k = 0, col = 0; k < ns; k++)
+            {
+                const int g = SheetGroup(acts[k]);
+                if (k == 0 || g != SheetGroup(acts[k - 1]))
+                {
+                    if (col) { sy += th + sg; col = 0; }
+                    if (heads[g][0]) { GT(c, ix + (int)(4 * u), sy + hh * 0.5f, heads[g], 11 * u, hint, true); sy += hh; }
+                }
+                const int x = col ? ix + cw + sg : ix;
+                const bool chosen = k == F.pact, bad = flagged(acts[k]);
+                if (chosen)
+                {
+                    if (F.side < 0) Glass::Glow(c, x, sy, cw, th, 10 * u, u);
+                    Glass::Round(c, x, sy, cw, th, 10 * u, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u);
+                }
+                else Glass::Round(c, x, sy, cw, th, 10 * u, SettingsArt::Row, bad ? noCol : 0x3DFFFFFFu, (bad ? 1.4f : 1.0f) * u);
+                const size_t cpos = acts[k].find(": ");
+                const float tp = std::min(13.0f * u, th * 0.42f);
+                if (cpos == std::string::npos) GT(c, x + (int)(10 * u), sy + th * 0.5f, fit(acts[k], tp, true, cw - (int)(16 * u)), tp, text, true);
+                else
+                {
+                    std::string key = acts[k].substr(0, cpos);
+                    if (key.rfind("Move ", 0) == 0) key = "Move " + key.substr(5);
+                    const std::string kt = LauncherText::Tr(key);
+                    const int kw = std::min(GW(kt, tp * 0.85f, true) + (int)(8 * u), cw / 2);
+                    GT(c, x + (int)(10 * u), sy + th * 0.5f, fit(kt, tp * 0.85f, true, kw - (int)(6 * u)), tp * 0.85f, hint, true);
+                    GT(c, x + (int)(10 * u) + kw, sy + th * 0.5f, fit(acts[k].substr(cpos + 2), tp, true, cw - kw - (int)(18 * u)), tp, bad ? noCol : text, true);
+                }
+                m.sheet.push_back({ x, sy, cw, th });
+                col ^= 1;
+                if (!col) sy += th + sg;
+            }
+            F.aX = ix; F.aY = 0; F.aW = 0; F.aRow = 0;
+            return;
+        }
 #endif
         const int na = (int)acts.size();
         int ah = (int)(44 * u), ag = (int)(6 * u);

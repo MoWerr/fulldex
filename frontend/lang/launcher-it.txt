@@ -1271,3 +1271,29 @@ Fix It	Correggi
 Fixed 1 thing.	Corretta 1 cosa.
 Fixed {} things.	Corrette {} cose.
 Nothing here can be fixed for you	Qui non c'è nulla da correggere per te
+About It	Generale
+Where It Came From	Origine
+Friendship	Amicizia
+Pokérus	Pokérus
+Move 1	Mossa 1
+Move 2	Mossa 2
+Move 3	Mossa 3
+Move 4	Mossa 4
+Yes	Sì
+No	No
+Type a new nickname.	Scrivi un nuovo soprannome.
+Type a new value. What it can be is shown beside the box.	Scrivi un nuovo valore. Cosa può essere è indicato accanto alla casella.
+Type a new value.	Scrivi un nuovo valore.
+What it can be is shown beside the box.	Cosa può essere è indicato accanto alla casella.
+The next nature. In Gen 3 and 4 the nature comes from the personality value, so it is not changed there.	La natura successiva. Nella 3ª e 4ª generazione deriva dal valore di personalità, quindi non si cambia.
+Its other ability, from Gen 5 on.	La sua altra abilità, dalla 5ª generazione.
+Search by part of its name, then choose one of those found.	Cerca per parte del nome, poi scegli tra quelli trovati.
+Sets friendship to the most, 255.	Porta l'amicizia al massimo, 255.
+Turns shininess on or off, keeping its nature, gender and ability.	Attiva o toglie il cromatico, mantenendo natura, sesso e abilità.
+Gives Pokérus or takes it away.	Dà o toglie il Pokérus.
+The next ball its game has.	La Ball successiva del suo gioco.
+Every IV to 31.	Tutti gli IV a 31.
+Every EV to 0.	Tutti gli EV a 0.
+Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Corregge abilità, sesso e Ball. Le mosse e il resto li decidi tu.
+Stops changes until you turn editing on again.	Ferma le modifiche finché non riattivi la modifica.
+Back to the Summary.	Torna al riepilogo.
