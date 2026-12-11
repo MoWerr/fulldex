@@ -1165,3 +1165,4 @@ Next Wallpaper	Próximo papel de parede
 Previous Wallpaper	Papel de parede anterior
 Wallpaper {} of {}. The save was backed up first.	Papel de parede {} de {}. Antes foi feito backup do save.
 Could not change the wallpaper. {}	Não foi possível mudar o papel de parede. {}
+Choose A Game On The Main Screen	Escolha um jogo na tela principal

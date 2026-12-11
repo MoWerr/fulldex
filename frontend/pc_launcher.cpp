@@ -4907,23 +4907,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #endif
             {
             const Launcher::Game* g=selected>=0&&selected<(int)games.size()?&games[selected]:nullptr;
-            const std::string key=g?g->rom+std::to_string(g->favourite)+std::to_string(g->lastPlayed):"empty";
-            if(key!=libraryCardKey)
-            {
-                libraryCardKey=key;libraryCard.Clear();libraryCard.Fill(0,0,640,480,0xFF101722);
-                libraryCard.Text(18,16,"POKEMON FULLDEX",3,0xFFFFD75E);
-                if(g)
-                {
-                    auto picture=Launcher::GamePicture(*g,320);
-                    if(picture.size()==320*320)for(int y=0;y<320;y++)for(int x=0;x<320;x++)
-                        libraryCard.px[(size_t)(y+66)*640+x+160]=picture[(size_t)y*320+x]|0xFF000000;
-                    std::string title=g->name;if(title.size()>48)title=title.substr(0,47)+".";
-                    libraryCard.Text(18,400,title,2,0xFFFFFFFF);
-                    libraryCard.Text(18,432,g->comingSoon?(g->addRom?"ADD ROM":"COMING SOON"):g->hasSave?"SAVE FOUND":"READY TO PLAY",2,0xFFB9C9DD);
-                    if(g->favourite)libraryCard.Text(500,432,"FAVOURITE",1,0xFFFFD75E);
-                }
-                else libraryCard.Text(18,100,"CHOOSE A GAME ON THE MAIN SCREEN",2,0xFFFFFFFF);
-            }
+            // (Redrawn when another game is chosen, and every few seconds: its backdrop, save and time played.)
+            const std::string key=(g?g->rom+"|"+std::to_string(g->favourite)+"|"+std::to_string(g->lastPlayed)+"|"+std::to_string(g->hasSave):std::string("empty"))+"|"+std::to_string(SDL_GetTicks()/3000);
+            if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawSecondGameCard(libraryCard,g,&canvas);}
             }
             libraryDisplay->Submit(libraryCard.px.data(),640,480);
         }
@@ -5070,6 +5056,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
                 Canvas card; card.Resize(640, 480);
                 if (Launcher::MoverInspected(s, mo)) Launcher::DrawMonInspector(card, *s, mo, &canvas);
+                else Launcher::DrawSecondGameCard(card, selected >= 0 && selected < (int)games.size() ? &games[selected] : nullptr, &canvas);
                 if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(card.px.data(), card.w, card.h, 32, card.w * 4, SDL_PIXELFORMAT_ARGB8888)) { SDL_SaveBMP(sf, is); SDL_FreeSurface(sf); }
             }
 #endif

@@ -1180,3 +1180,4 @@ Next Wallpaper	下一个壁纸
 Previous Wallpaper	上一个壁纸
 Wallpaper {} of {}. The save was backed up first.	壁纸 {}/{}。存档已先备份。
 Could not change the wallpaper. {}	无法更换壁纸。{}
+Choose A Game On The Main Screen	在主屏幕上选择一个游戏

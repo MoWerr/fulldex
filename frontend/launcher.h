@@ -7256,6 +7256,122 @@ inline int DrawLayoutPreviews(Canvas& c, int x, int y, int width, float u, int c
     return rows * rowH + (rows - 1) * gap;
 }
 
+// SECOND SCREEN GAME CARD: the game chosen on the main screen, in FullDex's glass on the second screen: its cover,
+// name, platform, save and favourite, when it was last played, and its trainer, Pokedex and time played.
+inline void SecondBackdrop(Canvas& c, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    if (main && main->w > 0 && main->h > 0 && main->backdrop.size() == (size_t)main->w * main->h)
+    {
+        // (the main screen's backdrop, cropped to this screen's shape and scaled)
+        const float sc = std::max((float)W / main->w, (float)H / main->h);
+        const float ox = (main->w - W / sc) * 0.5f, oy = (main->h - H / sc) * 0.5f;
+        for (int yy = 0; yy < H; yy++)
+        {
+            const int sy = std::min(main->h - 1, std::max(0, (int)(oy + yy / sc)));
+            for (int xx = 0; xx < W; xx++)
+            {
+                const int sx = std::min(main->w - 1, std::max(0, (int)(ox + xx / sc)));
+                c.px[(size_t)yy * W + xx] = main->backdrop[(size_t)sy * main->w + sx] | 0xFF000000u;
+            }
+        }
+    }
+    else c.Fill(0, 0, W, H, 0xFF101722);
+    c.backdrop = c.px;
+}
+inline void DrawSecondGameCard(Canvas& c, const Game* gp, const Canvas* main)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, favCol = 0xFFF2C46Bu;
+    SecondBackdrop(c, main);
+    const int ix = (int)(12 * u), iw = W - 2 * ix;
+    GT(c, ix + (int)(4 * u), 17 * u, "FullDex", 17 * u, text, true);
+    if (!gp)
+    {
+        const int bw = iw, bh = (int)(70 * u), by = (H - bh) / 2;
+        Menu::FrostBox(c, false, ix, by, bw, bh, 14 * u);
+        const std::string m = "Choose A Game On The Main Screen";
+        GTFit(c, ix + std::max((int)(14 * u), (bw - GW(m, 16 * u, true)) / 2), by + bh * 0.5f, m, 16 * u, bw - (int)(28 * u), text, true);
+        return;
+    }
+    const Game& g = *gp;
+    // The cover and what the game is.
+    // (With a save, a second card for its trainer and Pokedex; without one, the first fills the screen.)
+    const GameFacts facts = !g.comingSoon && g.hasSave ? FactsOf(g) : GameFacts();
+    const bool factsCard = !g.comingSoon && g.hasSave && (!facts.trainer.empty() || facts.caught >= 0);
+    int y = (int)(30 * u);
+    const int ph = factsCard ? (int)(190 * u) : H - y - (int)(14 * u);
+    Menu::FrostBox(c, false, ix, y, iw, ph, 14 * u);
+    const int cov = std::min(ph - (int)(20 * u), (int)(iw * 0.52f)), cx = ix + (int)(10 * u), cy = y + (ph - cov) / 2;
+    DrawCover(c, g, cx, cy, cov, cov, 12 * u);
+    if (g.comingSoon)
+    {
+        Glass::Round(c, cx, cy, cov, cov, 12 * u, 0x99000000u);
+        DrawComingSoon(c, g, cx + cov / 2, cy + cov * 0.5f, 13 * u, text);
+    }
+    const int tx = cx + cov + (int)(14 * u), tw = ix + iw - (int)(12 * u) - tx;
+    const int ty0b = cy + std::max(0, (cov - (int)(150 * u)) / 2) - y;
+    GTFit(c, tx, y + ty0b + 24 * u, ShortName(g), 22 * u, tw, text, true);
+    std::string saveS = g.needsSetup ? std::string("Needs A One-Time Setup") : HubCloudOf(g) == 2 ? "Cloud: Changed On Both" : HubCloudOf(g) ? "Cloud Save" : g.hasSave ? "Save Found" : "New Game";
+    int chx = tx;
+    const int ty0 = cy + std::max(0, (cov - (int)(150 * u)) / 2) - y; // (the words centred beside the cover)
+    const int chy = y + ty0 + (int)(42 * u), chh = (int)(20 * u);
+    auto chip = [&](const std::string& t, uint32_t col) {
+        const int cw = std::min(GW(t, 11 * u, true) + (int)(18 * u), ix + iw - (int)(10 * u) - chx);
+        if (cw < (int)(24 * u)) return;
+        Glass::Round(c, chx, chy, cw, chh, chh * 0.5f, 0x24FFFFFFu, col ? col : 0x3DFFFFFFu, 1.1f * u);
+        GTFit(c, chx + (int)(9 * u), chy + chh * 0.5f, t, 11 * u, cw - (int)(16 * u), col ? col : text, true);
+        chx += cw + (int)(5 * u);
+    };
+    if (g.comingSoon) chip(g.addRom ? "Add ROM" : "Coming Soon", 0);
+    else
+    {
+        chip(PlatformName(g.platform), 0);
+        chip(saveS, g.hasSave ? okCol : 0);
+        if (g.favourite) chip("Favourite", favCol);
+    }
+    // When it was last played, and how long.
+    std::string last = "Never";
+    if (g.lastPlayed > 0)
+    {
+        const long long days = ((long long)std::time(nullptr) - g.lastPlayed) / 86400;
+        last = days <= 0 ? std::string("Today") : days == 1 ? std::string("Yesterday") : std::to_string(days) + " Days Ago";
+    }
+    const long long secs = g.comingSoon ? 0 : PlayTime::GameSeconds(HubDir(), g.rom);
+    const std::string played = secs >= 3600 ? (secs < 7200 ? std::string("1 Hour") : std::to_string(secs / 3600) + " Hours") : secs >= 60 ? std::to_string(secs / 60) + " Minutes" : std::string();
+    if (!g.comingSoon)
+    {
+        GT(c, tx, y + ty0 + 84 * u, "Last Played", 11 * u, hint, true);
+        GTFit(c, tx, y + ty0 + 102 * u, last, 16 * u, tw, text, true);
+        if (!played.empty())
+        {
+            GT(c, tx, y + ty0 + 126 * u, "Time Played", 11 * u, hint, true);
+            GTFit(c, tx, y + ty0 + 144 * u, played, 16 * u, tw, text, true);
+        }
+    }
+    // Its save: the trainer and the Pokedex.
+    if (factsCard)
+    {
+        const GameFacts& f = facts;
+        const std::string lab[2] = { "Trainer", "Pok\xC3\xA9" "dex" };
+        const std::string val[2] = { f.trainer, f.caught >= 0 ? std::to_string(f.caught) + " Caught" : std::string() };
+        if (!val[0].empty() || !val[1].empty())
+        {
+            y += ph + (int)(8 * u);
+            const int bh = (int)(56 * u);
+            Menu::FrostBox(c, false, ix, y, iw, bh, 14 * u);
+            for (int k = 0, col = 0; k < 2; k++)
+            {
+                if (val[k].empty()) continue;
+                const int kx = ix + (int)(14 * u) + col * (iw / 2);
+                GT(c, kx, y + 18 * u, lab[k], 11 * u, hint, true);
+                GTFit(c, kx, y + 38 * u, val[k], 17 * u, iw / 2 - (int)(24 * u), text, true);
+                col++;
+            }
+        }
+    }
+}
 #ifdef SSR_POKEMON_HUB
 // SECOND SCREEN INSPECTOR (PKForge's): on a device with two screens, the Pokemon chosen in Move Pokemon, large, with its
 // stats, moves and check, on the second screen while the main one keeps the boxes. (pc_launcher.cpp sends it.)
@@ -7277,23 +7393,7 @@ inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const Pokemon
     const int W = c.w, H = c.h;
     const float u = std::min(W / 400.0f, H / 300.0f);
     const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu, ivCol = 0xFF8CC8FFu;
-    if (main && main->w > 0 && main->h > 0 && main->backdrop.size() == (size_t)main->w * main->h)
-    {
-        // (the main screen's backdrop, cropped to this screen's shape and scaled)
-        const float sc = std::max((float)W / main->w, (float)H / main->h);
-        const float ox = (main->w - W / sc) * 0.5f, oy = (main->h - H / sc) * 0.5f;
-        for (int yy = 0; yy < H; yy++)
-        {
-            const int sy = std::min(main->h - 1, std::max(0, (int)(oy + yy / sc)));
-            for (int xx = 0; xx < W; xx++)
-            {
-                const int sx = std::min(main->w - 1, std::max(0, (int)(ox + xx / sc)));
-                c.px[(size_t)yy * W + xx] = main->backdrop[(size_t)sy * main->w + sx] | 0xFF000000u;
-            }
-        }
-    }
-    else c.Fill(0, 0, W, H, 0xFF101722);
-    c.backdrop = c.px;
+    SecondBackdrop(c, main);
     const PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
     const int ix = (int)(12 * u), iw = W - 2 * ix, p = (int)(10 * u);
     // Header: "Summary", and where the Pokemon is.
