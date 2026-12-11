@@ -1361,3 +1361,8 @@ Missing {}: {}.	缺少{}种：{}。
 Could not lay it out.	无法排列。
 The Bank is empty	银行是空的
 The move check reads a GBA, DS or 3DS game for now.	招式检查目前只读取GBA、DS或3DS游戏。
+Missing {}: {} and more.	缺少{}种：{}等。
+The save was backed up first.	已先备份存档。
+Both saves were backed up first.	已先备份两个存档。
+The saves were backed up first.	已先备份存档。
+The game's save was backed up first.	已先备份游戏存档。

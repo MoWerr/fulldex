@@ -1361,3 +1361,8 @@ Missing {}: {}.	Faltan {}: {}.
 Could not lay it out.	No se pudo ordenar.
 The Bank is empty	El Banco está vacío
 The move check reads a GBA, DS or 3DS game for now.	Por ahora la revisión de movimientos lee un juego de GBA, DS o 3DS.
+Missing {}: {} and more.	Faltan {}: {} y más.
+The save was backed up first.	Antes se hizo una copia de la partida.
+Both saves were backed up first.	Antes se hizo una copia de ambas partidas.
+The saves were backed up first.	Antes se hizo una copia de las partidas.
+The game's save was backed up first.	Antes se hizo una copia de la partida del juego.

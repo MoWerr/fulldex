@@ -1361,3 +1361,8 @@ Missing {}: {}.	足りない{}種：{}。
 Could not lay it out.	並べられませんでした。
 The Bank is empty	バンクは空です
 The move check reads a GBA, DS or 3DS game for now.	わざのチェックは今のところGBA・DS・3DSのゲームだけです。
+Missing {}: {} and more.	足りない{}種：{}など。
+The save was backed up first.	先にセーブをバックアップしました。
+Both saves were backed up first.	先に両方のセーブをバックアップしました。
+The saves were backed up first.	先にセーブをバックアップしました。
+The game's save was backed up first.	先にゲームのセーブをバックアップしました。

@@ -1361,3 +1361,8 @@ Missing {}: {}.	Es fehlen {}: {}.
 Could not lay it out.	Konnte nicht angelegt werden.
 The Bank is empty	Die Bank ist leer
 The move check reads a GBA, DS or 3DS game for now.	Die Attackenprüfung liest vorerst ein GBA-, DS- oder 3DS-Spiel.
+Missing {}: {} and more.	Es fehlen {}: {} und weitere.
+The save was backed up first.	Der Spielstand wurde vorher gesichert.
+Both saves were backed up first.	Beide Spielstände wurden vorher gesichert.
+The saves were backed up first.	Die Spielstände wurden vorher gesichert.
+The game's save was backed up first.	Der Spielstand wurde vorher gesichert.

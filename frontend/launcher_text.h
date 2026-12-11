@@ -125,6 +125,35 @@ inline std::string Look(Table& t, const std::string& s, int depth)
             }
             return out + p.out.substr(k);
         }
+    // (Sentences one after another, "Changed 28 Pokemon. The save was backed up first.": each looked up on its own.)
+    if (depth == 0)
+    {
+        std::vector<std::string> parts;
+        size_t st = 0;
+        for (size_t i = 0; i + 1 < s.size(); i++)
+            if ((s[i] == '.' || s[i] == '!' || s[i] == '?') && s[i + 1] == ' ' && i > st)
+            {
+                parts.push_back(s.substr(st, i + 1 - st));
+                st = i + 1;
+                while (st < s.size() && s[st] == ' ') st++;
+                i = st - 1;
+            }
+        if (!parts.empty() && st < s.size())
+        {
+            parts.push_back(s.substr(st));
+            std::string out;
+            bool changed = false;
+            for (size_t k = 0; k < parts.size(); k++)
+            {
+                const std::string tr = Look(t, parts[k], 1);
+                changed |= tr != parts[k];
+                // (no gap after a full-width stop: Japanese and Chinese put none)
+                const bool wide = out.size() >= 3 && (out.compare(out.size() - 3, 3, "\xE3\x80\x82") == 0 || out.compare(out.size() - 3, 3, "\xEF\xBC\x81") == 0 || out.compare(out.size() - 3, 3, "\xEF\xBC\x9F") == 0);
+                out += (k && !wide ? " " : "") + tr;
+            }
+            if (changed) return out;
+        }
+    }
     // (Words joined with gaps or dots, "Continue Playing   ·   GBA", "Custom  40%": each looked up on its own.)
     if (depth == 0)
     {

@@ -5479,7 +5479,7 @@ inline std::string MoverDo(int row, int act)
             {
                 std::string names;
                 for (size_t k = 0; k < missing.size() && k < 5; k++) names += (k ? ", " : "") + MonName(PokemonHub::DexSpeciesInfo(missing[k]).name);
-                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? ", ..." : "."))
+                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? " and more." : "."))
                       + (extra ? " " + std::to_string(extra) + " more after them." : std::string());
             }
             m.box = 0;
@@ -10284,7 +10284,14 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             const std::string tip = m.held ? "Enter: put it here   \xC2\xB7   Esc: put it back" : "Enter: pick up   \xC2\xB7   Right: more";
             GT(c, L + lw2 - pad - GW(tip, 12 * u, false), gy0 + 5 * cellS + (int)(12 * u), tip, 12 * u, hint, false);
             // (what was last done: under the boxes, where there is always room)
-            if (!m.msg.empty()) GT(c, L + pad, gy0 + 5 * cellS + (int)(36 * u), fit(LauncherText::Tr(m.msg), 13 * u, true, lw2 - 2 * pad), 13 * u, swapCol, true);
+            if (!m.msg.empty())
+            {
+                // (up to three lines, so a long result is read whole)
+                std::vector<std::string> ml = WrapLines(m.msg, 13 * u, lw2 - 2 * pad);
+                if (ml.size() > 3) { ml.resize(3); ml[2] = fit(ml[2] + " ...", 13 * u, true, lw2 - 2 * pad); }
+                int my = gy0 + 5 * cellS + (int)(36 * u);
+                for (const std::string& line : ml) { GT(c, L + pad, my, line, 13 * u, swapCol, true); my += (int)(19 * u); }
+            }
 #endif
         }
         else for (int i = F.rScroll; i < n && i < F.rScroll + vis; i++)

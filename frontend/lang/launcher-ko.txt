@@ -1361,3 +1361,8 @@ Missing {}: {}.	빠진 {}종: {}.
 Could not lay it out.	정리하지 못했습니다.
 The Bank is empty	뱅크가 비어 있습니다
 The move check reads a GBA, DS or 3DS game for now.	기술 확인은 지금은 GBA, DS, 3DS 게임만 읽습니다.
+Missing {}: {} and more.	빠진 {}종: {} 등.
+The save was backed up first.	먼저 세이브를 백업했습니다.
+Both saves were backed up first.	먼저 두 세이브를 모두 백업했습니다.
+The saves were backed up first.	먼저 세이브들을 백업했습니다.
+The game's save was backed up first.	먼저 게임 세이브를 백업했습니다.
