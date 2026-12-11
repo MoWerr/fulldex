@@ -5232,7 +5232,16 @@ struct CtrMoves
         int64_t t = gen == 7 ? findSeq({ 526, 337, 473, 347 }) : findSeq({ 468, 337, 473, 347 });
         if (t < 0) return false;
         for (int i = 0; i < 107; i++) tm.push_back(G16(code, (size_t)t + 2 * i));
-        const int64_t tu = findSeq({ 450, 343, 162, 530 });
+        int64_t tu = findSeq({ 450, 343, 162, 530 });
+        if (gen == 7)
+        {
+            // (Ultra Sun / Ultra Moon have two such lists: Omega Ruby's grouped one, kept in the code, and their own,
+            // one run ending in the four new tutors; the personal bits follow their own.)
+            const int64_t usum = findSeq({ 710, 707, 675, 673, 0xFFFF });
+            tu = -1;
+            for (int64_t o = usum; o >= 2 && usum - o < 2 * 80; o -= 2)
+                if (G16(code, (size_t)o) == 450 && G16(code, (size_t)o + 2) == 343) { tu = o; break; }
+        }
         if (tu >= 0)
         {
             int g = 0;
@@ -5292,8 +5301,10 @@ struct CtrMoves
                         const uint32_t bits = U32(p.data() + tutorAt + 4 * g);
                         for (size_t i = 0; i < tutorGroups[g].size() && i < 32; i++) if (bits >> i & 1) can.insert(tutorGroups[g][i]);
                     }
-                if (tutorAt && personalSize == 84 && (U32(p.data() + 0x3C) | U32(p.data() + 0x40) | U32(p.data() + 0x44)))
-                    for (int m : tutorAll) can.insert(m);
+                // (Ultra Sun / Ultra Moon's move tutors: one bit each, in the order of the game's own list.)
+                if (tutorAt && personalSize == 84)
+                    for (size_t i = 0; i < tutorAll.size() && i < 96; i++)
+                        if (p[0x3C + i / 8] >> (i % 8) & 1) can.insert(tutorAll[i]);
             }
         }
         return can;
@@ -5920,63 +5931,81 @@ inline bool ItemsBankSave(const std::map<int, int>& b)
     std::filesystem::rename(std::filesystem::u8path(path + ".tmp"), std::filesystem::u8path(path), ec);
     return !ec;
 }
-// ITEM ICONS, from the player's own HeartGold / SoulSilver ROM (or a hack of it), as the box icons come from their
-// DS ROM: its item_icon NARC (a/0/1/8) and the ARM9's table of each item's icon and palette, found by its look
-// (entries of four numbers: data, icon, palette, Gen 3 number; the data number is the item's own for the first 99).
-// Read once; an item with none (newer than HeartGold, or no such ROM): no icon.
+// ITEM ICONS, from the player's own ROMs, as the box icons come from their DS ROMs. HeartGold / SoulSilver (or a hack
+// of it): its item_icon NARC (a/0/1/8) and the ARM9's table of each item's data, icon and palette (four numbers an
+// item). Black 2 / White 2 or Black / White, for the items Gen 4 does not have: their NARC (a/0/2/5) and the ARM9's
+// table of icon and palette (two numbers an item). Each table is found by its look: the first items' icons in order,
+// every number in it a file of the NARC. Read once; an item none of them has: no icon.
 #ifdef SSR_POKEMON_HUB
-struct ItemIconSet { bool tried = false; std::vector<std::vector<uint8_t>> narc; std::vector<uint8_t> arm; size_t table = 0; int count = 0; std::map<int, std::vector<uint32_t>> done; };
-inline ItemIconSet& ItemIcons() { static ItemIconSet s; return s; }
+struct ItemIconSet
+{
+    bool tried = false;
+    std::vector<std::vector<uint8_t>> narc;
+    std::vector<uint8_t> arm;
+    size_t table = 0, stride = 0, at = 0;
+    int count = 0;
+};
+inline bool ItemIconLoad(ItemIconSet& I, bool gen5)
+{
+    I.tried = true;
+    for (int hacks = 0; hacks < 2 && !I.count; hacks++)
+        for (const Game& g : RomList())
+        {
+            if (!g.known || g.platform != DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+            const bool hg = g.code.rfind("IPK", 0) == 0 || g.code.rfind("IPG", 0) == 0, five = g.code[0] == 'I' && g.code[1] == 'R';
+            if (gen5 ? !five : !hg) continue;
+            FILE* f = fopen(g.rom.c_str(), "rb");
+            if (!f) continue;
+            std::vector<std::vector<uint8_t>> narc = Companion::Narc(RomFileFrom(f, gen5 ? "a/0/2/5" : "a/0/1/8"));
+            std::vector<uint8_t> h, head, arm;
+            if (!narc.empty() && RomPart(f, 0, 0x200, h))
+            {
+                const uint32_t off = h[0x20] | h[0x21] << 8 | h[0x22] << 16 | (uint32_t)h[0x23] << 24;
+                const uint32_t size = h[0x2C] | h[0x2D] << 8 | h[0x2E] << 16 | (uint32_t)h[0x2F] << 24;
+                if (size <= 0x400000 && off <= 0x100000 && RomPart(f, 0, off + size, head)) arm = Companion::RomArm9(head);
+            }
+            fclose(f);
+            const int nc = (int)narc.size();
+            const size_t st = gen5 ? 4 : 8, ic = gen5 ? 0 : 2;
+            auto at = [&](size_t o) { return (int)(arm[o] | arm[o + 1] << 8); };
+            for (size_t o = 0; nc > 0 && o + st * 620 <= arm.size() && !I.count; o += 2)
+            {
+                bool ok = true;
+                if (gen5) for (int i = 1; i <= 4 && ok; i++) ok = at(o + st * i) == 2 * i && at(o + st * i + 2) == 2 * i + 1;
+                else for (int i = 1; i < 100 && ok; i++) { const size_t e = o + st * (size_t)i; ok = at(e) == i && at(e + 2) < nc && at(e + 4) < nc; }
+                if (!ok) continue;
+                int n = 0;
+                while (n < 1000 && o + st * (size_t)(n + 1) <= arm.size() && at(o + st * n + ic) < nc && at(o + st * n + ic + 2) < nc) n++;
+                if (n < (gen5 ? 600 : 400)) continue;
+                I.table = o; I.count = n; I.stride = st; I.at = ic;
+            }
+            if (I.count)
+            {
+                I.narc = std::move(narc); I.arm = std::move(arm);
+                fprintf(stderr, "[hub] item icons (gen %d) from %s: %d\n", gen5 ? 5 : 4, g.rom.c_str(), I.count);
+                break;
+            }
+        }
+    return I.count > 0;
+}
 inline bool ItemIcon(int id, std::vector<uint32_t>& out)
 {
-    ItemIconSet& I = ItemIcons();
-    if (!I.tried)
-    {
-        I.tried = true;
-        for (int hacks = 0; hacks < 2 && !I.count; hacks++)
-            for (const Game& g : RomList())
-            {
-                if (!g.known || g.platform != DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
-                if (g.code.rfind("IPK", 0) != 0 && g.code.rfind("IPG", 0) != 0) continue;
-                FILE* f = fopen(g.rom.c_str(), "rb");
-                if (!f) continue;
-                std::vector<std::vector<uint8_t>> narc = Companion::Narc(RomFileFrom(f, "a/0/1/8"));
-                std::vector<uint8_t> h, head, arm;
-                if (!narc.empty() && RomPart(f, 0, 0x200, h))
-                {
-                    const uint32_t off = h[0x20] | h[0x21] << 8 | h[0x22] << 16 | (uint32_t)h[0x23] << 24;
-                    const uint32_t size = h[0x2C] | h[0x2D] << 8 | h[0x2E] << 16 | (uint32_t)h[0x2F] << 24;
-                    if (size <= 0x400000 && off <= 0x100000 && RomPart(f, 0, off + size, head)) arm = Companion::RomArm9(head);
-                }
-                fclose(f);
-                const int nc = (int)narc.size();
-                auto at = [&](size_t o) { return (int)(arm[o] | arm[o + 1] << 8); };
-                for (size_t o = 0; nc > 0 && o + 8 * 120 <= arm.size() && !I.count; o += 2)
-                {
-                    bool ok = true;
-                    for (int i = 1; i < 100 && ok; i++) { const size_t e = o + 8 * (size_t)i; ok = at(e) == i && at(e + 2) < nc && at(e + 4) < nc; }
-                    if (!ok) continue;
-                    int n = 0;
-                    while (n < 1000 && o + 8 * (size_t)(n + 1) <= arm.size() && at(o + 8 * n + 2) < nc && at(o + 8 * n + 4) < nc) n++;
-                    I.table = o; I.count = n;
-                }
-                if (I.count)
-                {
-                    I.narc = std::move(narc); I.arm = std::move(arm);
-                    fprintf(stderr, "[hub] item icons from %s: %d\n", g.rom.c_str(), I.count);
-                    break;
-                }
-            }
-    }
-    if (id <= 0 || id >= I.count) return false;
-    const auto it = I.done.find(id);
-    if (it != I.done.end()) { out = it->second; return !out.empty(); }
+    static ItemIconSet four, five;
+    static std::map<int, std::vector<uint32_t>> done;
+    const auto it = done.find(id);
+    if (it != done.end()) { out = it->second; return !out.empty(); }
+    if (!four.tried) ItemIconLoad(four, false);
+    const ItemIconSet* use = id > 0 && id < four.count ? &four : nullptr;
+    if (!use && id > 0) { if (!five.tried) ItemIconLoad(five, true); if (id < five.count) use = &five; }
     std::vector<uint32_t> px;
-    const size_t e = I.table + 8 * (size_t)id;
-    const int icon = I.arm[e + 2] | I.arm[e + 3] << 8, pal = I.arm[e + 4] | I.arm[e + 5] << 8;
-    const std::vector<std::vector<uint32_t>> pals = CompanionIcons::Palettes(I.narc[pal]);
-    if (!pals.empty()) CompanionIcons::Icon(I.narc[icon], pals[0], px);
-    I.done[id] = px;
+    if (use)
+    {
+        const size_t e = use->table + use->stride * (size_t)id + use->at;
+        const int icon = use->arm[e] | use->arm[e + 1] << 8, pal = use->arm[e + 2] | use->arm[e + 3] << 8;
+        const std::vector<std::vector<uint32_t>> pals = CompanionIcons::Palettes(use->narc[pal]);
+        if (!pals.empty()) CompanionIcons::Icon(use->narc[icon], pals[0], px);
+    }
+    done[id] = px;
     out = px;
     return !px.empty();
 }
