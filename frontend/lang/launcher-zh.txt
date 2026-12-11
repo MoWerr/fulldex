@@ -1219,3 +1219,4 @@ Each number is at most 255	每个数字最多为255
 Each number is at most 252	每个数字最多为252
 The six add up to at most 510	六个数字之和最多为510
 IVs And EVs	个体值和努力值
+Space	空格

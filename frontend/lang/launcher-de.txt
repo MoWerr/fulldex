@@ -1219,3 +1219,4 @@ Each number is at most 255	Jede Zahl ist höchstens 255
 Each number is at most 252	Jede Zahl ist höchstens 252
 The six add up to at most 510	Die sechs ergeben zusammen höchstens 510
 IVs And EVs	DV und FP
+Space	Leerzeichen

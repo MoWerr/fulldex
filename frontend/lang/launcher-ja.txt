@@ -1219,3 +1219,4 @@ Each number is at most 255	各数字は最大255です
 Each number is at most 252	各数字は最大252です
 The six add up to at most 510	6つの合計は最大510です
 IVs And EVs	個体値と努力値
+Space	スペース

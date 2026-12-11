@@ -1219,3 +1219,4 @@ Each number is at most 255	Chaque nombre vaut au plus 255
 Each number is at most 252	Chaque nombre vaut au plus 252
 The six add up to at most 510	Les six totalisent au plus 510
 IVs And EVs	IV et EV
+Space	Espace

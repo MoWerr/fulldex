@@ -1219,3 +1219,4 @@ Each number is at most 255	각 숫자는 최대 255입니다
 Each number is at most 252	각 숫자는 최대 252입니다
 The six add up to at most 510	6개의 합은 최대 510입니다
 IVs And EVs	개체값과 노력치
+Space	스페이스

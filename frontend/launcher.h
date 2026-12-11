@@ -482,9 +482,9 @@ inline void BuildKeyboard(Menu& m, std::vector<int>& ids, const std::string& tex
     }
     key(KB_LAYER, layer == 0 ? "abc" : "ABC", 4, 0, 3);
     key(KB_SYMBOLS, layer == 2 ? "abc" : "#+=", 4, 3, 3);
-    key(KB_SPACE, "Space", 4, 6, 6);
-    key(KB_DEL, "Delete", 4, 12, 4);
-    key(KB_DONE, done, 4, 16, 4);
+    key(KB_SPACE, LauncherText::Tr("Space"), 4, 6, 6); // (in the player's language)
+    key(KB_DEL, LauncherText::Tr("Delete"), 4, 12, 4);
+    key(KB_DONE, LauncherText::Tr(done), 4, 16, 4);
     m.selected = keep > 0 && keep < (int)m.items.size() ? keep : 1;
 }
 inline int DialogAt(int x, int y)
