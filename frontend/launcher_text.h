@@ -83,6 +83,15 @@ inline bool ShortWordBefore(const std::string& s, size_t dot)
     while (b > 0 && isalnum((unsigned char)s[b - 1])) b--;
     return dot - b <= 3 && dot > b && isupper((unsigned char)s[b]);
 }
+// (A pattern's {} that took in a whole sentence and the start of the next, "Imported {}." over "Imported x.sav. Your
+// save...": not that pattern; the sentences are looked up one by one instead.)
+inline bool SentenceInside(const std::vector<std::string>& caps)
+{
+    for (const std::string& c : caps)
+        for (size_t i = 0; i + 2 < c.size(); i++)
+            if ((c[i] == '.' || c[i] == '!' || c[i] == '?') && c[i + 1] == ' ' && isupper((unsigned char)c[i + 2]) && !(c[i] == '.' && ShortWordBefore(c, i))) return true;
+    return false;
+}
 inline std::string Look(Table& t, const std::string& s, int depth);
 inline bool Match(const Pattern& p, const std::string& low, const std::string& s, std::vector<std::string>& caps)
 {
@@ -121,7 +130,7 @@ inline std::string Look(Table& t, const std::string& s, int depth)
     if (depth > 2) return s;
     std::vector<std::string> caps;
     for (const Pattern& p : t.patterns)
-        if (Match(p, low, s, caps))
+        if (Match(p, low, s, caps) && !(depth == 0 && SentenceInside(caps)))
         {
             std::string out;
             size_t k = 0, c = 0;

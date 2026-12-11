@@ -1394,3 +1394,4 @@ Choose the save to bring in.	取り込むセーブを選んでください。
 Your save as it is now is backed up first.	今のセーブは先にバックアップされます。
 Your save as it is now is backed up first, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、新しいセーブはクラウドに送られます。
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav（またはDeSmuMEの.dsv）をセーブの横のインポートフォルダーに入れて、ここで選んでください。
+Your save before it is in the backups.	前のセーブはバックアップにあります。

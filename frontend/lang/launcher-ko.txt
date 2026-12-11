@@ -1394,3 +1394,4 @@ Choose the save to bring in.	가져올 세이브를 고르세요.
 Your save as it is now is backed up first.	지금 세이브는 먼저 백업됩니다.
 Your save as it is now is backed up first, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되고, 새 세이브는 클라우드에 올라갑니다.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav(또는 DeSmuME의 .dsv)를 세이브 옆의 가져오기 폴더에 넣고 여기서 고르세요.
+Your save before it is in the backups.	이전 세이브는 백업에 있습니다.

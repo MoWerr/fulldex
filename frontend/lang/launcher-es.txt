@@ -1394,3 +1394,4 @@ Choose the save to bring in.	Elige la partida que quieres traer.
 Your save as it is now is backed up first.	Tu partida actual se copia antes.
 Your save as it is now is backed up first, and the new one goes up to the cloud.	Tu partida actual se copia antes, y la nueva se sube a la nube.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Pon un .sav (o un .dsv de DeSmuME) en la carpeta de importación junto a tus partidas y elígelo aquí.
+Your save before it is in the backups.	Tu partida anterior está en las copias.

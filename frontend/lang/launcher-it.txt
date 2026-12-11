@@ -1394,3 +1394,4 @@ Choose the save to bring in.	Scegli il salvataggio da portare.
 Your save as it is now is backed up first.	Il tuo salvataggio attuale viene salvato prima.
 Your save as it is now is backed up first, and the new one goes up to the cloud.	Il tuo salvataggio attuale viene salvato prima, e il nuovo va nel cloud.
 Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Metti un .sav (o un .dsv di DeSmuME) nella cartella di importazione accanto ai salvataggi, poi sceglilo qui.
+Your save before it is in the backups.	Il salvataggio di prima è nei backup.
