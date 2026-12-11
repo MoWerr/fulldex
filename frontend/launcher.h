@@ -4070,12 +4070,231 @@ inline bool GbaWallpapers(const std::string& romPath, std::vector<WallpaperArt>&
     fprintf(stderr, "[hub] GBA wallpapers from %s: %d at 0x%zX\n", romPath.c_str(), count, at);
     return true;
 }
+// GENERATIONS 6 AND 7: the wallpapers are 220x210 ETC1 pictures in the player's own decrypted .3ds (the RomFS's
+// GARCs, read as the 3DS box icons are): X and Y's in a/1/0/4 and Omega Ruby and Alpha Sapphire's in a/1/0/3 (CLIM
+// pictures, in the wallpapers' order; the last one there is not a wallpaper), Ultra Sun and Ultra Moon's in a/1/3/9
+// (a layout's SARC naming them box_wp01 to box_wp16; stored across, so turned back).
+inline void Etc1Block(uint64_t v, uint32_t out[16])
+{
+    static const int tab[8][4] = { { 2, 8, -2, -8 }, { 5, 17, -5, -17 }, { 9, 29, -9, -29 }, { 13, 42, -13, -42 },
+                                   { 18, 60, -18, -60 }, { 24, 80, -24, -80 }, { 33, 106, -33, -106 }, { 47, 183, -47, -183 } };
+    const uint32_t hi = (uint32_t)(v >> 32), lo = (uint32_t)v;
+    const bool diff = hi >> 1 & 1, flip = hi & 1;
+    const int t1 = hi >> 5 & 7, t2 = hi >> 2 & 7;
+    int c1[3], c2[3];
+    if (diff)
+    {
+        const int b1[3] = { (int)(hi >> 27 & 31), (int)(hi >> 19 & 31), (int)(hi >> 11 & 31) };
+        const int d[3] = { (int)(hi >> 24 & 7), (int)(hi >> 16 & 7), (int)(hi >> 8 & 7) };
+        for (int k = 0; k < 3; k++)
+        {
+            const int b2 = (b1[k] + (d[k] >= 4 ? d[k] - 8 : d[k])) & 31;
+            c1[k] = b1[k] << 3 | b1[k] >> 2;
+            c2[k] = b2 << 3 | b2 >> 2;
+        }
+    }
+    else
+        for (int k = 0; k < 3; k++) { c1[k] = (int)(hi >> (28 - 8 * k) & 15) * 17; c2[k] = (int)(hi >> (24 - 8 * k) & 15) * 17; }
+    for (int x = 0; x < 4; x++)
+        for (int y = 0; y < 4; y++)
+        {
+            const int i = x * 4 + y, idx = (lo >> i & 1) | (lo >> (i + 16) & 1) << 1;
+            const bool second = flip ? y >= 2 : x >= 2;
+            const int* c = second ? c2 : c1;
+            const int m = tab[second ? t2 : t1][idx];
+            uint32_t p = 0xFF000000u;
+            for (int k = 0; k < 3; k++) p |= (uint32_t)std::min(255, std::max(0, c[k] + m)) << (16 - 8 * k);
+            out[y * 4 + x] = p;
+        }
+}
+// (An ETC1 picture of w x h, stored in 8x8 tiles of four 4x4 blocks in the texture's power-of-two size; turned: x for y.)
+inline bool Etc1Picture(const uint8_t* d, size_t n, int w, int h, bool turned, WallpaperArt& a, bool alpha = false)
+{
+    int W = 8, H = 8;
+    while (W < (turned ? h : w)) W <<= 1;
+    while (H < (turned ? w : h)) H <<= 1;
+    if ((size_t)W * H / (alpha ? 1 : 2) > n) return false; // (ETC1A4: each block's 8 bytes of alpha first, not used here)
+    std::vector<uint32_t> tex((size_t)W * H);
+    size_t p = 0;
+    uint32_t blk[16];
+    for (int ty = 0; ty < H; ty += 8)
+        for (int tx = 0; tx < W; tx += 8)
+            for (int b = 0; b < 4; b++, p += alpha ? 16 : 8)
+            {
+                uint64_t v = 0;
+                for (int k = 7; k >= 0; k--) v = v << 8 | d[p + (alpha ? 8 : 0) + k];
+                Etc1Block(v, blk);
+                const int bx = tx + (b & 1) * 4, by = ty + (b >> 1) * 4;
+                for (int y = 0; y < 4; y++)
+                    for (int x = 0; x < 4; x++) tex[(size_t)(by + y) * W + bx + x] = blk[y * 4 + x];
+            }
+    a.w = w; a.h = h; a.px.assign((size_t)w * h, 0xFF000000u);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) a.px[(size_t)y * w + x] = turned ? tex[(size_t)x * W + y] : tex[(size_t)y * W + x];
+    return true;
+}
+// (A GARC's files by each one's start and end: Omega Ruby and Alpha Sapphire's give a length past the archive's end.)
+inline std::vector<std::vector<uint8_t>> GarcFiles(const std::vector<uint8_t>& b)
+{
+    using namespace Icons3ds;
+    std::vector<std::vector<uint8_t>> out;
+    if (b.size() < 0x1C || memcmp(b.data(), "CRAG", 4)) return out;
+    const uint32_t hs = U32(b.data() + 4), dataOff = U32(b.data() + 0x10);
+    if (hs + 12 > b.size() || memcmp(b.data() + hs, "OTAF", 4)) return out;
+    const uint32_t fatoSize = U32(b.data() + hs + 4), count = U16(b.data() + hs + 8), fb = hs + fatoSize;
+    if (hs + 12 + count * 4 > b.size() || fb + 12 > b.size() || memcmp(b.data() + fb, "BTAF", 4)) return out;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const size_t e = fb + 12 + U32(b.data() + hs + 12 + i * 4);
+        if (e + 16 > b.size()) break;
+        std::vector<uint8_t> file;
+        if (U32(b.data() + e) & 1)
+        {
+            const uint64_t st = (uint64_t)dataOff + U32(b.data() + e + 4), en = std::min<uint64_t>((uint64_t)dataOff + U32(b.data() + e + 8), b.size());
+            if (st < en) file.assign(b.begin() + (size_t)st, b.begin() + (size_t)en);
+        }
+        out.push_back(std::move(file));
+    }
+    return out;
+}
+// (LZ11, as Icons3ds::Lz11 but up to 16 MB: Omega Ruby and Alpha Sapphire's wallpapers come in one file of over 1 MB.)
+inline std::vector<uint8_t> Lz11Big(const std::vector<uint8_t>& b)
+{
+    std::vector<uint8_t> out;
+    if (b.size() < 4 || b[0] != 0x11) return out;
+    size_t size = b[1] | b[2] << 8 | b[3] << 16, i = 4;
+    if (!size) { if (b.size() < 8) return out; size = Icons3ds::U32(b.data() + 4); i = 8; }
+    if (size > (16u << 20)) return {};
+    out.reserve(size);
+    while (out.size() < size && i < b.size())
+    {
+        const int flags = b[i++];
+        for (int k = 0; k < 8 && out.size() < size; k++)
+        {
+            if (!(flags & (0x80 >> k))) { if (i >= b.size()) return {}; out.push_back(b[i++]); continue; }
+            if (i + 1 >= b.size()) return {};
+            size_t len, disp;
+            const int t = b[i] >> 4;
+            if (t == 0) { if (i + 2 >= b.size()) return {}; len = (((b[i] & 0xF) << 4) | (b[i + 1] >> 4)) + 0x11; disp = (((b[i + 1] & 0xF) << 8) | b[i + 2]) + 1; i += 3; }
+            else if (t == 1) { if (i + 3 >= b.size()) return {}; len = (((b[i] & 0xF) << 12) | (b[i + 1] << 4) | (b[i + 2] >> 4)) + 0x111; disp = (((b[i + 2] & 0xF) << 8) | b[i + 3]) + 1; i += 4; }
+            else { len = t + 1; disp = (((b[i] & 0xF) << 8) | b[i + 1]) + 1; i += 2; }
+            if (disp > out.size()) return {};
+            for (size_t n = 0; n < len; n++) out.push_back(out[out.size() - disp]);
+        }
+    }
+    return out;
+}
+inline bool Wallpapers3ds(const std::string& romPath, int family, std::vector<WallpaperArt>& arts)
+{
+    using namespace Icons3ds;
+    FILE* f = fopen(romPath.c_str(), "rb");
+    if (!f) return false;
+    std::vector<uint8_t> h, n, iv, l3, all;
+    RomFs fs;
+    fs.f = f;
+    bool ok = false;
+    do
+    {
+        if (!ReadAt(f, 0, 0x200, h) || memcmp(h.data() + 0x100, "NCSD", 4)) break;
+        const uint64_t p0 = (uint64_t)U32(h.data() + 0x120) * 0x200;
+        if (!ReadAt(f, p0, 0x200, n) || memcmp(n.data() + 0x100, "NCCH", 4)) break;
+        const uint64_t rfo = p0 + (uint64_t)U32(n.data() + 0x1B0) * 0x200;
+        if (!ReadAt(f, rfo, 0x60, iv) || memcmp(iv.data(), "IVFC", 4)) break;
+        const uint32_t master = U32(iv.data() + 8), bs = U32(iv.data() + 0x4C);
+        if (bs > 20) break;
+        const uint64_t l3o = rfo + ((0x60 + master + (1u << bs) - 1) & ~(uint64_t)((1u << bs) - 1));
+        if (!ReadAt(f, l3o, 0x28, l3)) break;
+        const uint32_t dmo = U32(l3.data() + 0xC), dms = U32(l3.data() + 0x10), fmo = U32(l3.data() + 0x1C), fms = U32(l3.data() + 0x20), fdo = U32(l3.data() + 0x24);
+        if (dms > (8u << 20) || fms > (8u << 20) || !ReadAt(f, l3o + dmo, dms, fs.dirs) || !ReadAt(f, l3o + fmo, fms, fs.files)) break;
+        fs.data = l3o + fdo;
+        uint64_t off = 0, size = 0;
+        if (!fs.Find(family == 2 ? "a/1/3/9" : family == 1 ? "a/1/0/3" : "a/1/0/4", off, size) || size > (32u << 20) || !ReadAt(f, off, (size_t)size, all)) break;
+        ok = true;
+    } while (false);
+    fclose(f);
+    if (!ok) return false;
+    for (const std::vector<uint8_t>& packed : GarcFiles(all))
+    {
+        const std::vector<uint8_t> b = !packed.empty() && packed[0] == 0x11 ? Lz11Big(packed) : packed;
+        if (family == 2)
+        {
+            // (SARC: its SFAT's entries (name, start, end) and SFNT's names; box_wpNN.bflim, the picture before its footer.)
+            const size_t at = std::string(b.begin(), b.end()).find("SARC");
+            if (at == std::string::npos || at + 0x20 > b.size()) continue;
+            const size_t fat = at + U16(b.data() + at + 4), dstart = at + U32(b.data() + at + 0xC);
+            const int cnt = U16(b.data() + fat + 6);
+            const size_t ent = fat + 0xC, fnt = ent + (size_t)cnt * 16 + 8;
+            std::vector<WallpaperArt> found(16);
+            for (int i = 0; i < cnt && ent + (size_t)i * 16 + 16 <= b.size(); i++)
+            {
+                const uint32_t attr = U32(b.data() + ent + i * 16 + 4), st = U32(b.data() + ent + i * 16 + 8), en = U32(b.data() + ent + i * 16 + 12);
+                if (!(attr >> 24)) continue;
+                const size_t k = fnt + (attr & 0xFFFFFF) * 4;
+                if (k + 16 > b.size()) continue;
+                const std::string nm((const char*)b.data() + k, strnlen((const char*)b.data() + k, std::min<size_t>(64, b.size() - k)));
+                const size_t wp = nm.find("box_wp");
+                if (wp == std::string::npos || nm.size() < wp + 8) continue;
+                const int num = atoi(nm.c_str() + wp + 6);
+                if (num < 1 || num > 16 || dstart + en > b.size() || en < st + 0x28) continue;
+                const uint8_t* foot = b.data() + dstart + en - 0x28;
+                if (memcmp(foot, "FLIM", 4) || memcmp(foot + 0x14, "imag", 4)) continue;
+                const int w = U16(foot + 0x14 + 8), hh = U16(foot + 0x14 + 10);
+                if (foot[0x14 + 0xE] != 10 && foot[0x14 + 0xE] != 11) continue;
+                Etc1Picture(b.data() + dstart + st, en - 0x28 - st, w, hh, (foot[0x14 + 0xF] & 8) != 0, found[num - 1], foot[0x14 + 0xE] == 11);
+            }
+            if (!found[0].px.empty()) { arts = std::move(found); break; }
+        }
+        else
+        {
+            // (Every CLIM footer, in order: 'CLIM', then 'imag' with width, height and format; ETC1 220x210.)
+            std::vector<WallpaperArt> found;
+            for (size_t i = 0; i + 0x28 <= b.size(); i++)
+            {
+                if (memcmp(b.data() + i, "CLIM", 4)) continue;
+                const size_t j = i + U16(b.data() + i + 6);
+                if (j + 0x10 > b.size() || memcmp(b.data() + j, "imag", 4)) continue;
+                const int w = U16(b.data() + j + 8), hh = U16(b.data() + j + 10);
+                const uint32_t fmt = U32(b.data() + j + 0xC);
+                if (w != 220 || hh != 210 || (fmt != 10 && fmt != 11)) continue;
+                const size_t need = fmt == 11 ? 256 * 256 : 256 * 256 / 2;
+                WallpaperArt a;
+                if (i >= need && Etc1Picture(b.data() + i - need, need, w, hh, false, a, fmt == 11)) found.push_back(std::move(a));
+            }
+            if (found.size() > 16) { found.pop_back(); arts = std::move(found); break; }
+        }
+    }
+    fprintf(stderr, "[hub] 3DS wallpapers from %s: %zu\n", romPath.c_str(), arts.size());
+    return !arts.empty();
+}
 inline const WallpaperArt* BoxWallpaperArt(const PokemonHub::Save* s, int box)
 {
-    if (!s || box < 0 || s->Generation() < 3 || s->Generation() > 5) return nullptr;
+    if (!s || box < 0 || s->Generation() < 3 || s->Generation() > 7) return nullptr;
     const int v = s->Wallpaper(box);
     if (v < 0) return nullptr;
     const std::string n = s->GameName();
+    if (s->Generation() >= 6)
+    {
+        // (Families: 0 X and Y, 1 Omega Ruby and Alpha Sapphire, 2 Ultra Sun and Ultra Moon (Sun and Moon's own not
+        // found yet: theirs from Ultra Sun / Ultra Moon); the game's own first, then another's first 16.)
+        static std::map<std::string, std::vector<WallpaperArt>> roms;
+        const int fam = s->Generation() == 7 ? 2 : (n.find("Ruby") != std::string::npos || n.find("Sapphire") != std::string::npos) ? 1 : 0;
+        static const char* const codes[3][2] = { { "EKJ", "EK2" }, { "ECR", "ECL" }, { "A2A", "A2B" } };
+        for (int pass = 0; pass < 2; pass++)
+            for (int f = 0; f < 3; f++)
+            {
+                if ((pass == 0) != (f == fam) || (pass == 1 && v >= 16)) continue;
+                for (int hacks = 0; hacks < 2; hacks++)
+                    for (const Game& g : RomList())
+                    {
+                        if (!g.known || g.platform != N3DS || g.code.size() < 4 || IsHack(g) != (hacks == 1)) continue;
+                        if (g.code.rfind(codes[f][0], 0) != 0 && g.code.rfind(codes[f][1], 0) != 0) continue;
+                        auto it = roms.find(g.rom);
+                        if (it == roms.end()) { it = roms.emplace(g.rom, std::vector<WallpaperArt>()).first; Wallpapers3ds(g.rom, f, it->second); }
+                        if (v < (int)it->second.size() && !it->second[v].px.empty()) return &it->second[v];
+                    }
+            }
+        return nullptr;
+    }
     if (s->Generation() == 3)
     {
         // (The game's own ROM first (Emerald, FireRed / LeafGreen, Ruby / Sapphire), then any; the games before hacks.)
@@ -4136,7 +4355,9 @@ inline const WallpaperArt* BoxWallpaperArt(const PokemonHub::Save* s, int box)
 }
 inline int BoxWallpaperCount(const PokemonHub::Save* s)
 {
-    if (!s || s->Generation() < 3 || s->Generation() > 5 || s->Wallpaper(0) < 0) return 0;
+    if (!s || s->Generation() < 3 || s->Generation() > 7 || s->Wallpaper(0) < 0) return 0;
+    if (s->Generation() == 7) return 16;
+    if (s->Generation() == 6) { const std::string g6 = s->GameName(); return g6.find("Ruby") != std::string::npos || g6.find("Sapphire") != std::string::npos ? 20 : 24; }
     if (s->Generation() == 5) return 24;
     if (s->Generation() == 3) return 16;
     const std::string n = s->GameName();
