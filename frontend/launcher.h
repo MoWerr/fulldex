@@ -7256,6 +7256,92 @@ inline int DrawLayoutPreviews(Canvas& c, int x, int y, int width, float u, int c
     return rows * rowH + (rows - 1) * gap;
 }
 
+#ifdef SSR_POKEMON_HUB
+// SECOND SCREEN INSPECTOR (PKForge's): on a device with two screens, the Pokemon chosen in Move Pokemon, large, with its
+// stats, moves and check, on the second screen while the main one keeps the boxes. (pc_launcher.cpp sends it.)
+inline bool MoverInspected(const PokemonHub::Save*& s, PokemonHub::Mon& mon)
+{
+    MoverState& m = Mover();
+    const int row = Focus().prow;
+    if (!m.open || m.swapping || row < MOVER_FIRST) return false;
+    const std::vector<PokemonHub::Mon> mons = MoverList();
+    if (row - MOVER_FIRST >= (int)mons.size() || !mons[row - MOVER_FIRST].species) return false;
+    mon = mons[row - MOVER_FIRST];
+    s = MoverRight(row) ? m.b.get() : m.a.get();
+    return s != nullptr;
+}
+inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon)
+{
+    const int W = c.w, H = c.h;
+    const float u = std::min(W / 400.0f, H / 300.0f);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu;
+    c.Fill(0, 0, W, H, 0xFF101722);
+    const PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
+    const int ix = (int)(16 * u), iw = W - 2 * ix;
+    int y = (int)(14 * u);
+    const int bs = (int)(88 * u);
+    Glass::Round(c, ix, y, bs, bs, bs * 0.5f, 0xFF1A2433u);
+    Glass::Rim(c, ix, y, bs, bs, bs * 0.5f, std::max(1.0f, 1.3f * u), 0x80, 0x18);
+    std::vector<uint32_t> big;
+    if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + (int)(6 * u), y + (int)(4 * u), bs - (int)(12 * u));
+    const int tx = ix + bs + (int)(12 * u), tw = iw - bs - (int)(12 * u);
+    GTFit(c, tx, y + 14 * u, Shown(d.nickname, d.species), 20 * u, tw, text, true);
+    GTFit(c, tx, y + 36 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 13 * u, tw, d.shiny ? noCol : hint, true);
+    const PokemonHub::DexSpecies sp = PokemonHub::DexSpeciesInfo(mon.species);
+    int chx = tx;
+    const int chy = y + (int)(50 * u), chh = (int)(22 * u);
+    for (int k = 0; k < 2 && !mon.egg; k++)
+    {
+        const int t = k ? sp.type2 : sp.type1;
+        if (t < 0 || (k && t == sp.type1)) continue;
+        std::string tn = LauncherText::Tr(std::string("type:") + DexTypeName(t));
+        if (!tn.compare(0, 5, "type:")) tn = DexTypeName(t);
+        const int cw = GW(tn, 12 * u, true) + (int)(20 * u);
+        Glass::Round(c, chx, chy, cw, chh, 11 * u, DexTypeColour(t));
+        GT(c, chx + (int)(10 * u), chy + chh / 2, tn, 12 * u, 0xFFFFFFFFu, true);
+        chx += cw + (int)(6 * u);
+    }
+    {
+        const std::string ck = d.problems.empty() ? "Looks Right" : "Check It";
+        const int cw = GW(ck, 12 * u, true) + (int)(20 * u);
+        Glass::Round(c, chx, chy, cw, chh, 11 * u, 0x24FFFFFFu, d.problems.empty() ? okCol : noCol, 1.2f * u);
+        GT(c, chx + (int)(10 * u), chy + chh / 2, ck, 12 * u, d.problems.empty() ? okCol : noCol, true);
+    }
+    GTFit(c, tx, y + 84 * u, Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 12 * u, tw, hint, true);
+    y += bs + (int)(14 * u);
+    auto line = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
+        const int lw = (int)(cw * 0.34f);
+        GTFit(c, cx, cy + 7 * u, k, 12 * u, lw - (int)(4 * u), hint, true);
+        GTFit(c, cx + lw, cy + 7 * u, v.empty() ? std::string("-") : v, 13 * u, cw - lw - (int)(8 * u), text, true);
+    };
+    line(ix, y, iw / 2, "Nature", d.nature);
+    line(ix + iw / 2, y, iw / 2, "Ability", d.ability);
+    y += (int)(19 * u);
+    line(ix, y, iw / 2, "Item", d.item);
+    line(ix + iw / 2, y, iw / 2, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+    y += (int)(27 * u);
+    GT(c, ix, y + 6 * u, "Stats   \xC2\xB7   IVs / EVs", 12 * u, hint, true);
+    GTFit(c, ix + iw / 2, y + 6 * u, d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()),
+          12 * u, iw / 2, d.problems.empty() ? okCol : noCol, true);
+    y += (int)(18 * u);
+    const char* sn[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
+    for (int k = 0; k < 6; k++)
+    {
+        const int cx = ix + (k / 3) * (iw / 2), cy = y + (k % 3) * (int)(17 * u);
+        GT(c, cx, cy + 7 * u, sn[k], 13 * u, hint, true);
+        GT(c, cx + (int)(40 * u), cy + 7 * u, std::to_string(d.stats[k]), 13 * u, text, true);
+        GT(c, cx + (int)(82 * u), cy + 7 * u, std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]), 13 * u, d.ivs[k] == 31 ? okCol : hint, true);
+    }
+    y += (int)(58 * u);
+    for (int k = 0; k < 4; k++)
+    {
+        const int cx = ix + (k % 2) * (iw / 2), cy = y + (k / 2) * (int)(26 * u), cw = iw / 2 - (int)(8 * u);
+        Glass::Round(c, cx, cy, cw, (int)(22 * u), 11 * u, 0x24FFFFFFu);
+        GTFit(c, cx + (int)(12 * u), cy + 11 * u, d.moves[k].empty() ? std::string("-") : d.moves[k], 13 * u, cw - (int)(20 * u), text, true);
+    }
+    (void)H;
+}
+#endif
 inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 {
     LayoutPreviews().clear();

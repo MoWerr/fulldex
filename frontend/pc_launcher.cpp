@@ -4880,13 +4880,32 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         if(SDL_GetTicks()-libraryDisplayCheck>=500 || libraryDisplayCheck==0)
         {
             libraryDisplayCheck=SDL_GetTicks();
-            const bool enabled=Launcher::ConfigValue(fo.cfg,"extra_second_artwork")=="1";
+            // (Second screen: the game's artwork when that is turned on; with two screens chosen, the Pokemon
+            // inspector while Move Pokemon is open.)
+#ifdef SSR_POKEMON_HUB
+            const bool inspector=Launcher::ConfigValue(fo.cfg,"view")=="top"&&Launcher::Mover().open;
+#else
+            const bool inspector=false;
+#endif
+            const bool enabled=Launcher::ConfigValue(fo.cfg,"extra_second_artwork")=="1"||inspector;
             if(enabled&&!libraryDisplay)libraryDisplay=std::make_unique<AndroidSecondScreen>(true);
             else if(!enabled&&libraryDisplay)libraryDisplay.reset();
         }
         const uint64_t libraryState=libraryDisplay?libraryDisplay->State():0;
         if(libraryState & DsDisplayState::AcceptingFrames)
         {
+#ifdef SSR_POKEMON_HUB
+            const PokemonHub::Save* inspectSave=nullptr;PokemonHub::Mon inspectMon;
+            if(Launcher::MoverInspected(inspectSave,inspectMon))
+            {
+                // (Redrawn when another is chosen, and each second for edits.)
+                const std::string key="mon|"+std::to_string((uintptr_t)inspectSave)+"|"+std::to_string(inspectMon.box)+"|"+std::to_string(inspectMon.slot)+"|"
+                    +std::to_string(inspectMon.species)+"|"+std::to_string(SDL_GetTicks()/1000);
+                if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawMonInspector(libraryCard,*inspectSave,inspectMon);}
+            }
+            else
+#endif
+            {
             const Launcher::Game* g=selected>=0&&selected<(int)games.size()?&games[selected]:nullptr;
             const std::string key=g?g->rom+std::to_string(g->favourite)+std::to_string(g->lastPlayed):"empty";
             if(key!=libraryCardKey)
@@ -4904,6 +4923,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     if(g->favourite)libraryCard.Text(500,432,"FAVOURITE",1,0xFFFFD75E);
                 }
                 else libraryCard.Text(18,100,"CHOOSE A GAME ON THE MAIN SCREEN",2,0xFFFFFFFF);
+            }
             }
             libraryDisplay->Submit(libraryCard.px.data(),640,480);
         }
@@ -5043,6 +5063,16 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #endif
         if (testShot && *testShot && !preparing && (keysAge < 0 || keysAge >= 4) && (!shotWait || std::chrono::steady_clock::now() - shotStart >= std::chrono::seconds(atoi(shotWait))))
         {
+#ifdef SSR_POKEMON_HUB
+            // (SSR_INSPECT_SHOT=file.bmp: the second screen's Pokemon inspector as it would be sent, for the tests.)
+            if (const char* is = getenv("SSR_INSPECT_SHOT"))
+            {
+                const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
+                Canvas card; card.Resize(640, 480);
+                if (Launcher::MoverInspected(s, mo)) Launcher::DrawMonInspector(card, *s, mo);
+                if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(card.px.data(), card.w, card.h, 32, card.w * 4, SDL_PIXELFORMAT_ARGB8888)) { SDL_SaveBMP(sf, is); SDL_FreeSurface(sf); }
+            }
+#endif
             if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(canvas.px.data(), canvas.w, canvas.h, 32, canvas.w * 4, SDL_PIXELFORMAT_ARGB8888))
             {
                 SDL_SaveBMP(sf, testShot);
