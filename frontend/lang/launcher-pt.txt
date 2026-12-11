@@ -1193,3 +1193,14 @@ It already knows that move	Já conhece esse golpe
 A level is 1 to 100	O nível vai de 1 a 100
 That move is not in this game	Esse golpe não existe neste jogo
 That item is not in this game	Esse item não existe neste jogo
+Set IVs	Definir IVs
+Set EVs	Definir EVs
+IVs	IVs
+EVs	EVs
+Six Numbers In Stat Order, Or One For All	Seis números na ordem dos atributos, ou um para todos
+Type one number or six	Digite um número ou seis
+Each number is 0 to 31	Cada número vai de 0 a 31
+Each number is at most 255	Cada número é no máximo 255
+Each number is at most 252	Cada número é no máximo 252
+The six add up to at most 510	Os seis somam no máximo 510
+IVs And EVs	IVs e EVs

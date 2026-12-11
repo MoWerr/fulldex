@@ -3689,6 +3689,30 @@ bool SetLevel(Save& save, int box, int slot, int level, std::string& error)
     return true;
 }
 
+bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& values, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    std::vector<int> v = values;
+    if (v.size() == 1) v.assign(6, values[0]);
+    if (v.size() != 6) { error = "TYPE ONE NUMBER OR SIX"; return false; }
+    const int most = evs ? (GenNumber(pk->generation()) >= 6 ? 252 : 255) : 31;
+    int total = 0;
+    for (int x : v)
+    {
+        if (x < 0 || x > most) { error = !evs ? "EACH NUMBER IS 0 TO 31" : most == 252 ? "EACH NUMBER IS AT MOST 252" : "EACH NUMBER IS AT MOST 255"; return false; }
+        total += x;
+    }
+    if (evs && total > 510) { error = "THE SIX ADD UP TO AT MOST 510"; return false; }
+    for (int k = 0; k < 6; k++)
+    {
+        if (evs) pk->ev(kStats[k], (u16)v[k]);
+        else pk->iv(kStats[k], (u8)v[k]);
+    }
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
 std::string Showdown(const Save& save, int box, int slot)
 {
     const MonDetails d = Details(save, box, slot, "en");

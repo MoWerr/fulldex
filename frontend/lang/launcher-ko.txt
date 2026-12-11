@@ -1208,3 +1208,14 @@ It already knows that move	이미 그 기술을 알고 있습니다
 A level is 1 to 100	레벨은 1에서 100입니다
 That move is not in this game	그 기술은 이 게임에 없습니다
 That item is not in this game	그 물건은 이 게임에 없습니다
+Set IVs	개체값 설정
+Set EVs	노력치 설정
+IVs	개체값
+EVs	노력치
+Six Numbers In Stat Order, Or One For All	능력치 순서대로 숫자 6개, 또는 모두에 하나
+Type one number or six	숫자를 1개 또는 6개 입력하세요
+Each number is 0 to 31	각 숫자는 0에서 31입니다
+Each number is at most 255	각 숫자는 최대 255입니다
+Each number is at most 252	각 숫자는 최대 252입니다
+The six add up to at most 510	6개의 합은 최대 510입니다
+IVs And EVs	개체값과 노력치

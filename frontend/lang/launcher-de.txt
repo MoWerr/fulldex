@@ -1208,3 +1208,14 @@ It already knows that move	Es kennt diese Attacke schon
 A level is 1 to 100	Ein Level liegt zwischen 1 und 100
 That move is not in this game	Diese Attacke gibt es in diesem Spiel nicht
 That item is not in this game	Dieses Item gibt es in diesem Spiel nicht
+Set IVs	DV festlegen
+Set EVs	FP festlegen
+IVs	DV
+EVs	FP
+Six Numbers In Stat Order, Or One For All	Sechs Zahlen in Statuswert-Reihenfolge oder eine für alle
+Type one number or six	Geben Sie eine Zahl oder sechs ein
+Each number is 0 to 31	Jede Zahl liegt zwischen 0 und 31
+Each number is at most 255	Jede Zahl ist höchstens 255
+Each number is at most 252	Jede Zahl ist höchstens 252
+The six add up to at most 510	Die sechs ergeben zusammen höchstens 510
+IVs And EVs	DV und FP

@@ -1208,3 +1208,14 @@ It already knows that move	Il connaît déjà cette capacité
 A level is 1 to 100	Le niveau va de 1 à 100
 That move is not in this game	Cette capacité n'existe pas dans ce jeu
 That item is not in this game	Cet objet n'existe pas dans ce jeu
+Set IVs	Définir les IV
+Set EVs	Définir les EV
+IVs	IV
+EVs	EV
+Six Numbers In Stat Order, Or One For All	Six nombres dans l'ordre des stats, ou un seul pour toutes
+Type one number or six	Saisissez un nombre ou six
+Each number is 0 to 31	Chaque nombre va de 0 à 31
+Each number is at most 255	Chaque nombre vaut au plus 255
+Each number is at most 252	Chaque nombre vaut au plus 252
+The six add up to at most 510	Les six totalisent au plus 510
+IVs And EVs	IV et EV

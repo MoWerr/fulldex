@@ -1208,3 +1208,14 @@ It already knows that move	そのわざはもう覚えています
 A level is 1 to 100	レベルは1から100です
 That move is not in this game	そのわざはこのゲームにありません
 That item is not in this game	その道具はこのゲームにありません
+Set IVs	個体値を決める
+Set EVs	努力値を決める
+IVs	個体値
+EVs	努力値
+Six Numbers In Stat Order, Or One For All	能力の順に6つの数字、または全部に1つ
+Type one number or six	数字を1つか6つ入力してください
+Each number is 0 to 31	各数字は0から31です
+Each number is at most 255	各数字は最大255です
+Each number is at most 252	各数字は最大252です
+The six add up to at most 510	6つの合計は最大510です
+IVs And EVs	個体値と努力値

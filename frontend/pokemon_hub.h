@@ -201,6 +201,9 @@ std::vector<std::pair<int, std::string>> EditChoices(const Save& save, int box, 
 bool SetMove(Save& save, int box, int slot, int index, int move, std::string& error);
 bool SetHeldItem(Save& save, int box, int slot, int item, std::string& error);
 bool SetLevel(Save& save, int box, int slot, int level, std::string& error);
+// Typed IVs (0 to 31) or EVs (at most 255 each in Gen 3 to 5, 252 from Gen 6, 510 in all): six numbers in the order
+// HP, Attack, Defense, Sp. Atk, Sp. Def, Speed, or one number for all six.
+bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& values, std::string& error);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).

@@ -1208,3 +1208,14 @@ It already knows that move	它已经会这个招式了
 A level is 1 to 100	等级为1到100
 That move is not in this game	本游戏中没有这个招式
 That item is not in this game	本游戏中没有这个物品
+Set IVs	设置个体值
+Set EVs	设置努力值
+IVs	个体值
+EVs	努力值
+Six Numbers In Stat Order, Or One For All	按能力顺序输入六个数字，或输入一个用于全部
+Type one number or six	请输入一个或六个数字
+Each number is 0 to 31	每个数字为0到31
+Each number is at most 255	每个数字最多为255
+Each number is at most 252	每个数字最多为252
+The six add up to at most 510	六个数字之和最多为510
+IVs And EVs	个体值和努力值

@@ -1208,3 +1208,14 @@ It already knows that move	Ya conoce ese movimiento
 A level is 1 to 100	El nivel va del 1 al 100
 That move is not in this game	Ese movimiento no está en este juego
 That item is not in this game	Ese objeto no está en este juego
+Set IVs	Elegir IVs
+Set EVs	Elegir EVs
+IVs	IVs
+EVs	EVs
+Six Numbers In Stat Order, Or One For All	Seis números en orden de estadísticas, o uno para todas
+Type one number or six	Escribe un número o seis
+Each number is 0 to 31	Cada número va del 0 al 31
+Each number is at most 255	Cada número es como máximo 255
+Each number is at most 252	Cada número es como máximo 252
+The six add up to at most 510	Los seis suman como máximo 510
+IVs And EVs	IVs y EVs
