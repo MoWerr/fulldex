@@ -1122,3 +1122,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	Para mudar di
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Aqui o save de um hack só pode ser visto: os Pokémon não podem ser pegos.
 The save did not read back as written, so it was put back as it was	O save não foi lido como foi gravado, então foi devolvido como estava
 The save did not read back as written: restore its backup	O save não foi lido como foi gravado: restaure o backup dele
+Snapshots	Instantâneos
+None yet: copies you keep until you delete them	Nenhum ainda: cópias que você guarda até apagá-las
+1 kept	1 guardado
+{} kept	{} guardados
+Take A Snapshot	Tirar um instantâneo
+Go Back To {}	Voltar a {}
+Go Back To {}?	Voltar a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Um instantâneo é uma cópia deste save que fica até você apagá-la, enquanto os backups vêm e vão. Tire um antes de uma grande escolha e volte a ele quando quiser.
+There is no save to take a snapshot of yet.	Ainda não há save para tirar um instantâneo.
+Could not take a snapshot.	Não foi possível tirar o instantâneo.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantâneo tirado. Ele fica na pasta snapshots ao lado dos seus saves até você apagá-lo.
+That snapshot is not there any more.	Esse instantâneo não está mais lá.
+The snapshot cannot be read.	Não é possível ler o instantâneo.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Seu save atual vai primeiro para os backups, então Restaurar um backup pode trazê-lo de volta.
+Not restored: your save could not be backed up first.	Não restaurado: não foi possível fazer backup do seu save antes.
+Not restored: {}	Não restaurado: {}
+Back to the snapshot from {}. Your save before it is in the backups.	De volta ao instantâneo de {}. Seu save anterior está nos backups.

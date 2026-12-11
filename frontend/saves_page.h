@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER, SV_SNAPSHOT };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -164,6 +164,46 @@ inline std::string SavesBackUp(const std::string& save)
     return "";
 }
 
+// SNAPSHOTS (PKForge's idea): copies of the save the player takes and keeps, in snapshots/ beside the saves, named
+// <save>-YYYYMMDD-HHMMSS.sav. Backups come and go; a snapshot stays until the player deletes it. Newest first,
+// with when it was taken as SvBackupWhen reads it ("YYYY-MM-DD HH:MM:SS").
+struct SvSnapshot { std::string path, label; };
+inline std::string SavesSnapshotDir(const std::string& save) { return SvDir(save) + "/snapshots"; }
+inline std::vector<SvSnapshot> SavesSnapshots(const std::string& save)
+{
+    namespace fs = std::filesystem;
+    std::vector<SvSnapshot> out;
+    const std::string stem = fs::u8path(save).stem().u8string() + "-";
+    std::error_code ec;
+    for (const auto& e : fs::directory_iterator(fs::u8path(SavesSnapshotDir(save)), ec))
+    {
+        const std::string n = e.path().filename().u8string();
+        if (n.size() != stem.size() + 19 || n.compare(0, stem.size(), stem) || n.compare(n.size() - 4, 4, ".sav")) continue;
+        const std::string t = n.substr(stem.size(), 15); // YYYYMMDD-HHMMSS
+        if (t[8] != '-') continue;
+        out.push_back({ e.path().u8string(), t.substr(0, 4) + "-" + t.substr(4, 2) + "-" + t.substr(6, 2) + " " + t.substr(9, 2) + ":" + t.substr(11, 2) + ":" + t.substr(13, 2) });
+    }
+    std::sort(out.begin(), out.end(), [](const SvSnapshot& a, const SvSnapshot& b) { return a.label > b.label; });
+    return out;
+}
+inline std::string SavesTakeSnapshot(const std::string& save)
+{
+    namespace fs = std::filesystem;
+    const std::vector<unsigned char> d = SaveBackups::Read(save);
+    if (d.empty()) return "";
+    std::error_code ec;
+    fs::create_directories(fs::u8path(SavesSnapshotDir(save)), ec);
+    const time_t t = time(nullptr);
+    std::tm lt{};
+    if (const std::tm* p = std::localtime(&t)) lt = *p;
+    char when[32];
+    strftime(when, sizeof when, "%Y%m%d-%H%M%S", &lt);
+    const std::string out = SavesSnapshotDir(save) + "/" + fs::u8path(save).stem().u8string() + "-" + when + ".sav";
+    if (SvExists(out)) return out;
+    std::string error;
+    return SaveBackups::Replace(out, d, error) ? out : "";
+}
+
 // The cloud, for this game's save: 0 off, 1 synced, 2 different from the cloud's, 3 not synced
 // yet (or not reached), 4 syncing.
 inline int SavesCloud(std::string& label)
@@ -251,7 +291,7 @@ inline void OpenSaves(const Game& g, const std::string& save)
 inline std::vector<int> SavesRowIds()
 {
     const SavesState& s = Saves();
-    std::vector<int> r = { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT };
+    std::vector<int> r = { SV_SAVE, SV_RESTORE, SV_SNAPSHOT, SV_EXPORT, SV_IMPORT };
     if (s.link) r.push_back(SV_LINK);
 #ifdef SSR_POKEMON_HUB
     // (MYSTERY GIFT: the Gen 4 and Gen 5 DS games, whose Wonder Cards the Hub can give.)
@@ -445,6 +485,16 @@ inline bool SavesEnter(int row)
         }
         items.push_back("Close"); paths.push_back("#close");
         SavesDialog(17, "Restore A Backup", "Fulldex backs up this save every time the game starts, and before anything here changes it. Choose one to go back to it.", items, paths, 0);
+    }
+    else if (id == SV_SNAPSHOT)
+    {
+        const std::vector<SvSnapshot> list = SavesSnapshots(s.save);
+        std::vector<std::string> items, paths;
+        if (has) { items.push_back("Take A Snapshot"); paths.push_back("#snap"); }
+        for (size_t k = 0; k < list.size() && k < 6; k++) { items.push_back("Go Back To " + SvBackupWhen(list[k].label)); paths.push_back("#snapback:" + list[k].path); }
+        if (items.empty()) { SavesSay("There is no save to take a snapshot of yet."); return true; }
+        items.push_back("Close"); paths.push_back("#close");
+        SavesDialog(17, "Snapshots", "A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.", items, paths, 0);
     }
     else if (id == SV_EXPORT)
     {
@@ -646,6 +696,38 @@ inline void SavesPick(const std::string& pick)
         fprintf(stderr, "[launcher] restore %s from %s: %s\n", s.save.c_str(), b.c_str(), ok ? "done" : error.c_str());
         if (ok) after("Save restored. The one before is kept as a .before-restore copy.");
         else { close(); SavesSay("Not restored: " + error); }
+        return;
+    }
+    if (pick == "#snap")
+    {
+        const std::string out = SavesTakeSnapshot(s.save);
+        fprintf(stderr, "[launcher] snapshot of %s: %s\n", s.save.c_str(), out.empty() ? "not made" : out.c_str());
+        close();
+        SavesSay(out.empty() ? "Could not take a snapshot." : "Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.");
+        return;
+    }
+    if (pick.rfind("#snapback:", 0) == 0 || pick.rfind("#dosnapback:", 0) == 0)
+    {
+        const bool now = pick[1] == 'd';
+        const std::string asked = pick.substr(now ? 12 : 10);
+        std::string when, f;
+        for (const SvSnapshot& e : SavesSnapshots(s.save))
+            if (fs::u8path(e.path).filename() == fs::u8path(asked).filename()) { when = SvBackupWhen(e.label); f = e.path; }
+        if (when.empty()) { close(); SavesSay("That snapshot is not there any more."); return; }
+        const std::vector<unsigned char> d = SaveBackups::Read(f);
+        const SaveHealth ih = SaveHealthOfData(d, s.ds, true, SavesWant(s));
+        if (ih.state != 1) { close(); SavesSay("Not restored: " + (ih.why.empty() ? std::string("The snapshot cannot be read.") : ih.why)); return; }
+        if (!now)
+        {
+            SavesDialog(18, "Go Back To " + when + "?", "Your save as it is now goes to the backups first, so Restore A Backup can bring it back.",
+                        { "Go Back", "Cancel" }, { "#dosnapback:" + f, "#close" }, 1);
+            return;
+        }
+        std::string error;
+        if (SvExists(s.save) && SavesBackUp(s.save).empty()) { close(); SavesSay("Not restored: your save could not be backed up first."); return; }
+        if (!SaveBackups::Replace(s.save, d, error)) { close(); SavesSay("Not restored: " + error); return; }
+        fprintf(stderr, "[launcher] %s back to the snapshot %s\n", s.save.c_str(), f.c_str());
+        after("Back to the snapshot from " + when + ". Your save before it is in the backups.");
         return;
     }
     if (pick.rfind("#import:", 0) == 0)
@@ -972,6 +1054,13 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         {
         case SV_SAVE: name = "Game Save"; sub = SvExists(s.save) ? "Saved " + StateSlots::Friendly(s.save) + "   \xC2\xB7   " + SvKB(SvSize(s.save)) : "None yet: the game makes it"; break;
         case SV_RESTORE: name = "Restore A Backup"; icon = Glass::I_REWIND; sub = backups.empty() ? "None yet: one is made each time the game starts" : std::to_string(backups.size()) + (backups.size() == 1 ? " backup" : " backups") + "   \xC2\xB7   newest " + SvBackupWhen(backups[0].label); break;
+        case SV_SNAPSHOT:
+        {
+            const size_t k = SavesSnapshots(s.save).size();
+            name = "Snapshots"; icon = Glass::I_LAYERS;
+            sub = k == 0 ? "None yet: copies you keep until you delete them" : k == 1 ? std::string("1 kept") : std::to_string(k) + " kept";
+            break;
+        }
         case SV_EXPORT: name = "Export Save"; icon = Glass::I_CHEVRON_U; sub = "A copy in the exports folder"; break;
         case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, or from the import folder" : "From the import folder beside your saves"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;

@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	要更改金�
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	这里只能查看改版ROM的存档：无法拿起其中的宝可梦。
 The save did not read back as written, so it was put back as it was	存档无法按写入的内容读回，因此已恢复原样
 The save did not read back as written: restore its backup	存档无法按写入的内容读回：请恢复其备份
+Snapshots	快照
+None yet: copies you keep until you delete them	暂无：保留到你删除为止的副本
+1 kept	已保留 1 个
+{} kept	已保留 {} 个
+Take A Snapshot	创建快照
+Go Back To {}	回到 {}
+Go Back To {}?	回到 {}？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	快照是此存档的副本，会一直保留到你删除为止，而备份会不断更替。在重大选择前创建一个，随时都可以回到它。
+There is no save to take a snapshot of yet.	还没有可以创建快照的存档。
+Could not take a snapshot.	无法创建快照。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	已创建快照。它会保存在存档旁的 snapshots 文件夹中，直到你删除它。
+That snapshot is not there any more.	该快照已不存在。
+The snapshot cannot be read.	无法读取快照。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	当前存档会先放入备份，因此可以用“恢复备份”找回。
+Not restored: your save could not be backed up first.	未恢复：无法先备份你的存档。
+Not restored: {}	未恢复：{}
+Back to the snapshot from {}. Your save before it is in the backups.	已回到 {} 的快照。之前的存档在备份中。

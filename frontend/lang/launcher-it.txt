@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	Per cambiare 
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Qui il salvataggio di un hack si può solo guardare: i suoi Pokémon non si possono prendere.
 The save did not read back as written, so it was put back as it was	Il salvataggio non si rileggeva come scritto, quindi è stato rimesso com'era
 The save did not read back as written: restore its backup	Il salvataggio non si rileggeva come scritto: ripristina il suo backup
+Snapshots	Istantanee
+None yet: copies you keep until you delete them	Nessuna per ora: copie che tieni finché non le elimini
+1 kept	1 conservata
+{} kept	{} conservate
+Take A Snapshot	Crea un'istantanea
+Go Back To {}	Torna a {}
+Go Back To {}?	Tornare a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Un'istantanea è una copia di questo salvataggio che resta finché non la elimini, mentre i backup vanno e vengono. Creane una prima di una scelta importante e tornaci quando vuoi.
+There is no save to take a snapshot of yet.	Non c'è ancora un salvataggio di cui creare un'istantanea.
+Could not take a snapshot.	Impossibile creare l'istantanea.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Istantanea creata. Resta nella cartella snapshots accanto ai salvataggi finché non la elimini.
+That snapshot is not there any more.	Quell'istantanea non c'è più.
+The snapshot cannot be read.	Impossibile leggere l'istantanea.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Il salvataggio attuale va prima nei backup, così Ripristina un backup può riportarlo.
+Not restored: your save could not be backed up first.	Non ripristinato: prima non è stato possibile fare il backup del salvataggio.
+Not restored: {}	Non ripristinato: {}
+Back to the snapshot from {}. Your save before it is in the backups.	Tornato all'istantanea del {}. Il salvataggio precedente è nei backup.

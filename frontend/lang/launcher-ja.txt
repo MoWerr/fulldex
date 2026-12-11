@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	おこづか�
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	改造ROMのセーブはここでは見るだけです。ポケモンはつかめません。
 The save did not read back as written, so it was put back as it was	セーブデータが書いたとおりに読み戻せなかったため、元に戻しました
 The save did not read back as written: restore its backup	セーブデータが書いたとおりに読み戻せませんでした。バックアップを復元してください
+Snapshots	スナップショット
+None yet: copies you keep until you delete them	まだありません：削除するまで残るコピー
+1 kept	1 件保存
+{} kept	{} 件保存
+Take A Snapshot	スナップショットを作る
+Go Back To {}	{} に戻る
+Go Back To {}?	{} に戻りますか？
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	スナップショットは、削除するまで残るこのセーブデータのコピーです。バックアップは入れ替わっていきます。大きな選択の前に作っておけば、いつでもそこに戻れます。
+There is no save to take a snapshot of yet.	スナップショットを作るセーブデータがまだありません。
+Could not take a snapshot.	スナップショットを作れませんでした。
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	スナップショットを作りました。削除するまで、セーブフォルダの snapshots に残ります。
+That snapshot is not there any more.	そのスナップショットはもうありません。
+The snapshot cannot be read.	スナップショットを読み込めません。
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	今のセーブデータは先にバックアップに入るので、「バックアップを復元」で戻せます。
+Not restored: your save could not be backed up first.	復元していません：先にセーブデータをバックアップできませんでした。
+Not restored: {}	復元していません：{}
+Back to the snapshot from {}. Your save before it is in the backups.	{} のスナップショットに戻しました。それまでのセーブデータはバックアップにあります。

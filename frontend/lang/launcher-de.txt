@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	Um Geld oder 
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Der Spielstand eines ROM-Hacks wird hier nur angesehen: seine Pokémon können nicht aufgenommen werden.
 The save did not read back as written, so it was put back as it was	Der Spielstand ließ sich nicht wie geschrieben zurücklesen und wurde deshalb wiederhergestellt
 The save did not read back as written: restore its backup	Der Spielstand ließ sich nicht wie geschrieben zurücklesen: Stelle seine Sicherung wieder her
+Snapshots	Schnappschüsse
+None yet: copies you keep until you delete them	Noch keine: Kopien, die bleiben, bis du sie löschst
+1 kept	1 behalten
+{} kept	{} behalten
+Take A Snapshot	Schnappschuss machen
+Go Back To {}	Zurück zu {}
+Go Back To {}?	Zurück zu {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Ein Schnappschuss ist eine Kopie dieses Spielstands, die bleibt, bis du sie löschst, während Sicherungen kommen und gehen. Mach einen vor einer großen Entscheidung und kehre jederzeit dahin zurück.
+There is no save to take a snapshot of yet.	Es gibt noch keinen Spielstand für einen Schnappschuss.
+Could not take a snapshot.	Schnappschuss nicht möglich.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Schnappschuss gemacht. Er bleibt im Ordner snapshots neben deinen Spielständen, bis du ihn löschst.
+That snapshot is not there any more.	Dieser Schnappschuss ist nicht mehr da.
+The snapshot cannot be read.	Der Schnappschuss kann nicht gelesen werden.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Dein jetziger Spielstand kommt zuerst in die Sicherungen, damit „Sicherung wiederherstellen“ ihn zurückholen kann.
+Not restored: your save could not be backed up first.	Nicht wiederhergestellt: Dein Spielstand konnte vorher nicht gesichert werden.
+Not restored: {}	Nicht wiederhergestellt: {}
+Back to the snapshot from {}. Your save before it is in the backups.	Zurück beim Schnappschuss vom {}. Dein Spielstand davor ist in den Sicherungen.

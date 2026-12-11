@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	Para cambiar 
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Aquí la partida de un hack solo se mira: sus Pokémon no se pueden coger.
 The save did not read back as written, so it was put back as it was	El guardado no se leyó igual que se escribió, así que se dejó como estaba
 The save did not read back as written: restore its backup	El guardado no se leyó igual que se escribió: restaura su copia de seguridad
+Snapshots	Instantáneas
+None yet: copies you keep until you delete them	Ninguna aún: copias que guardas hasta que las borres
+1 kept	1 guardada
+{} kept	{} guardadas
+Take A Snapshot	Tomar una instantánea
+Go Back To {}	Volver a {}
+Go Back To {}?	¿Volver a {}?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Una instantánea es una copia de este guardado que se queda hasta que la borres, mientras las copias de seguridad van y vienen. Toma una antes de una gran decisión y vuelve a ella cuando quieras.
+There is no save to take a snapshot of yet.	Aún no hay guardado del que tomar una instantánea.
+Could not take a snapshot.	No se pudo tomar la instantánea.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantánea tomada. Se queda en la carpeta snapshots junto a tus guardados hasta que la borres.
+That snapshot is not there any more.	Esa instantánea ya no está.
+The snapshot cannot be read.	No se puede leer la instantánea.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Tu guardado actual va primero a las copias de seguridad, así que Restaurar una copia puede recuperarlo.
+Not restored: your save could not be backed up first.	No restaurado: no se pudo hacer copia de tu guardado antes.
+Not restored: {}	No restaurado: {}
+Back to the snapshot from {}. Your save before it is in the backups.	De vuelta a la instantánea del {}. Tu guardado anterior está en las copias de seguridad.

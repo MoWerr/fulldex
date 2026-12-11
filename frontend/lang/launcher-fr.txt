@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	Pour changer 
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Ici, la sauvegarde d'un hack se consulte seulement : ses Pokémon ne peuvent pas être pris.
 The save did not read back as written, so it was put back as it was	La sauvegarde ne se relisait pas comme écrite, elle a donc été remise comme avant
 The save did not read back as written: restore its backup	La sauvegarde ne se relisait pas comme écrite : restaurez sa copie
+Snapshots	Instantanés
+None yet: copies you keep until you delete them	Aucun pour l'instant : des copies gardées jusqu'à ce que vous les supprimiez
+1 kept	1 gardé
+{} kept	{} gardés
+Take A Snapshot	Prendre un instantané
+Go Back To {}	Revenir au {}
+Go Back To {}?	Revenir au {} ?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	Un instantané est une copie de cette sauvegarde qui reste jusqu'à ce que vous la supprimiez, alors que les copies de secours vont et viennent. Prenez-en un avant un grand choix et revenez-y quand vous voulez.
+There is no save to take a snapshot of yet.	Il n'y a pas encore de sauvegarde à prendre en instantané.
+Could not take a snapshot.	Impossible de prendre l'instantané.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	Instantané pris. Il reste dans le dossier snapshots à côté de vos sauvegardes jusqu'à ce que vous le supprimiez.
+That snapshot is not there any more.	Cet instantané n'est plus là.
+The snapshot cannot be read.	L'instantané ne peut pas être lu.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	Votre sauvegarde actuelle part d'abord dans les copies de secours, donc Restaurer une copie peut la ramener.
+Not restored: your save could not be backed up first.	Non restauré : votre sauvegarde n'a pas pu être copiée d'abord.
+Not restored: {}	Non restauré : {}
+Back to the snapshot from {}. Your save before it is in the backups.	Retour à l'instantané du {}. Votre sauvegarde d'avant est dans les copies de secours.

@@ -1137,3 +1137,20 @@ To change money or items, turn on editing: Bank, a Pokémon, Edit.	돈이나 도
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	롬핵 세이브는 여기서 보기만 합니다. 포켓몬을 집을 수 없습니다.
 The save did not read back as written, so it was put back as it was	세이브 파일을 쓴 그대로 다시 읽을 수 없어 원래대로 되돌렸습니다
 The save did not read back as written: restore its backup	세이브 파일을 쓴 그대로 다시 읽을 수 없습니다. 백업을 복원하세요
+Snapshots	스냅샷
+None yet: copies you keep until you delete them	아직 없음: 삭제할 때까지 보관되는 사본
+1 kept	1개 보관
+{} kept	{}개 보관
+Take A Snapshot	스냅샷 만들기
+Go Back To {}	{}(으)로 돌아가기
+Go Back To {}?	{}(으)로 돌아갈까요?
+A snapshot is a copy of this save that stays until you delete it, while backups come and go. Take one before a big choice and go back to it at any time.	스냅샷은 삭제할 때까지 남는 이 세이브 파일의 사본입니다. 백업은 생겼다 사라집니다. 중요한 선택 전에 만들어 두고 언제든 돌아가세요.
+There is no save to take a snapshot of yet.	스냅샷을 만들 세이브 파일이 아직 없습니다.
+Could not take a snapshot.	스냅샷을 만들 수 없습니다.
+Snapshot taken. It stays in the snapshots folder beside your saves until you delete it.	스냅샷을 만들었습니다. 삭제할 때까지 세이브 옆 snapshots 폴더에 남습니다.
+That snapshot is not there any more.	그 스냅샷은 더 이상 없습니다.
+The snapshot cannot be read.	스냅샷을 읽을 수 없습니다.
+Your save as it is now goes to the backups first, so Restore A Backup can bring it back.	지금의 세이브 파일은 먼저 백업에 들어가므로 백업 복원으로 되돌릴 수 있습니다.
+Not restored: your save could not be backed up first.	복원하지 않음: 먼저 세이브 파일을 백업할 수 없었습니다.
+Not restored: {}	복원하지 않음: {}
+Back to the snapshot from {}. Your save before it is in the backups.	{} 스냅샷으로 돌아갔습니다. 이전 세이브 파일은 백업에 있습니다.
