@@ -1297,3 +1297,15 @@ Every EV to 0.	Alle FP auf 0.
 Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Behebt Fähigkeit, Geschlecht und Ball. Attacken und den Rest entscheiden Sie.
 Stops changes until you turn editing on again.	Sperrt Änderungen, bis Sie das Bearbeiten wieder einschalten.
 Back to the Summary.	Zurück zur Übersicht.
+Change Many	Mehrere ändern
+Max IVs For Each	DV für alle maximieren
+Clear EVs For Each	FP aller zurücksetzen
+Max Friendship For Each	Freundschaft aller maximieren
+Set Level For Each	Level für alle festlegen
+Fix Each One It Can	Alles Behebbare beheben
+Changes go to every Pokémon in this box.	Die Änderungen gelten für alle Pokémon in dieser Box.
+Changes go to the {} selected.	Die Änderungen gelten für die {} ausgewählten.
+Changed 1 Pokémon.	1 Pokémon geändert.
+Changed {} Pokémon.	{} Pokémon geändert.
+Nothing needed changing.	Nichts musste geändert werden.
+{} could not change.	{} konnten nicht geändert werden.

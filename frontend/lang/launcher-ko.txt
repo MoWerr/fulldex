@@ -1297,3 +1297,15 @@ Every EV to 0.	노력치를 모두 0으로 합니다.
 Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	특성, 성별, 볼을 고칩니다. 기술과 나머지는 직접 정합니다.
 Stops changes until you turn editing on again.	편집을 다시 켤 때까지 변경을 막습니다.
 Back to the Summary.	요약으로 돌아갑니다.
+Change Many	한꺼번에 바꾸기
+Max IVs For Each	모두 개체값 최대
+Clear EVs For Each	모두 노력치 초기화
+Max Friendship For Each	모두 친밀도 최대
+Set Level For Each	모두 레벨 설정
+Fix Each One It Can	고칠 수 있는 것 모두 고치기
+Changes go to every Pokémon in this box.	이 박스의 모든 포켓몬을 바꿉니다.
+Changes go to the {} selected.	선택한 {}마리를 바꿉니다.
+Changed 1 Pokémon.	1마리를 바꿨습니다.
+Changed {} Pokémon.	{}마리를 바꿨습니다.
+Nothing needed changing.	바꿀 것이 없었습니다.
+{} could not change.	{}마리는 바꾸지 못했습니다.

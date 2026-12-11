@@ -1282,3 +1282,15 @@ Every EV to 0.	Todos os EVs para 0.
 Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	Corrige a habilidade, o gênero e a Bola. Os golpes e o resto você decide.
 Stops changes until you turn editing on again.	Impede mudanças até você ligar a edição de novo.
 Back to the Summary.	Voltar ao resumo.
+Change Many	Mudar vários
+Max IVs For Each	IVs no máximo para todos
+Clear EVs For Each	Zerar EVs de todos
+Max Friendship For Each	Amizade no máximo para todos
+Set Level For Each	Nível para todos
+Fix Each One It Can	Corrigir o que puder
+Changes go to every Pokémon in this box.	As mudanças valem para todos os Pokémon desta caixa.
+Changes go to the {} selected.	As mudanças valem para os {} selecionados.
+Changed 1 Pokémon.	1 Pokémon alterado.
+Changed {} Pokémon.	{} Pokémon alterados.
+Nothing needed changing.	Nada precisava mudar.
+{} could not change.	{} não puderam mudar.

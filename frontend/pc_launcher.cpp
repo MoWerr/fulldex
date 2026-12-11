@@ -1507,6 +1507,29 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movebatch", 9))
+            {
+                // (Change Many on the game's first box: SSR_EDIT_DO the change, SSR_EDIT_QUERY a level.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Mover().box = 0;
+                Launcher::Focus().prow = 1; // (the box's row, for the picture)
+                auto act = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(1);
+                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(1, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str()); return false; };
+                const char* dd = getenv("SSR_EDIT_DO");
+                const char* q = getenv("SSR_EDIT_QUERY");
+                if (act("Change Many") && dd && act(dd) && Launcher::Focus().kbFor == 20) Launcher::MoverBatch(dd, q ? q : "");
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0;
+                if (Launcher::Mover().a)
+                    for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(0))
+                    {
+                        const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                        fprintf(stderr, "[hub] test: %s Lv %d IVs %d %d %d EVs %d friend %d, %zu problems\n", d.species.c_str(), d.level, d.ivs[0], d.ivs[1], d.ivs[5], d.evs[0], d.friendship, d.problems.size());
+                    }
+            }
             if (!strncmp(hb, "movelegal", 9))
             {
                 // (Every Pokemon of one game: how many the table check flags, by problem, for false alarms.)
@@ -1520,6 +1543,15 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                         {
                             all++;
                             const PokemonHub::MonDetails d = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                            if (getenv("SSR_LEGAL_FIX") && !d.problems.empty())
+                            {
+                                // (Fix It on the copy in memory only: nothing is written to the save.)
+                                int fixed = 0; std::string err;
+                                const bool ok = PokemonHub::FixLegal(*Launcher::Mover().a, mo.box, mo.slot, fixed, err);
+                                const PokemonHub::MonDetails after = PokemonHub::Details(*Launcher::Mover().a, mo.box, mo.slot, "en");
+                                fprintf(stderr, "[hub] legal fix: %s: %zu problems, fix %d (%d) %s, after %zu: %s, %s, %s\n", d.species.c_str(), d.problems.size(), (int)ok, fixed, err.c_str(),
+                                        after.problems.size(), after.problems.empty() ? "-" : after.problems[0].c_str(), after.ability.c_str(), after.nature.c_str());
+                            }
                             for (const std::string& p : d.problems) { count[p]++; if (!example.count(p)) example[p] = d.species + " (box " + std::to_string(b + 1) + ", " + d.ball + ", " + d.met + ", " + d.ability + ", OT " + d.trainer + ")"; }
                         }
                 fprintf(stderr, "[hub] legal sweep: %d Pokemon\n", all);
@@ -1536,6 +1568,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 Launcher::Mover().summary = true;
                 int row = Launcher::MOVER_FIRST;
                 { const auto ms = Launcher::MoverList(); for (size_t k = 0; k < ms.size(); k++) if (ms[k].species) { row = Launcher::MOVER_FIRST + (int)k; break; } }
+                if (const char* er = getenv("SSR_EDIT_ROW")) row = Launcher::MOVER_FIRST + atoi(er); // (a chosen place in the box)
                 Launcher::Focus().prow = row;
                 auto doAct = [&](const std::string& want) {
                     const auto acts = Launcher::MoverActions(row);

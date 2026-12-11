@@ -1297,3 +1297,15 @@ Every EV to 0.	努力値をすべて0にします。
 Fixes the ability, the gender and the ball. Moves and the rest stay for you to decide.	特性・性別・ボールを直します。わざなどはあなたが決めます。
 Stops changes until you turn editing on again.	編集をもう一度オンにするまで変更できなくします。
 Back to the Summary.	サマリーに戻ります。
+Change Many	まとめて変更
+Max IVs For Each	全員の個体値を最大に
+Clear EVs For Each	全員の努力値をリセット
+Max Friendship For Each	全員のなつき度を最大に
+Set Level For Each	全員のレベルを決める
+Fix Each One It Can	直せるものをすべて直す
+Changes go to every Pokémon in this box.	このボックスのすべてのポケモンを変更します。
+Changes go to the {} selected.	選んだ{}匹を変更します。
+Changed 1 Pokémon.	1匹を変更しました。
+Changed {} Pokémon.	{}匹を変更しました。
+Nothing needed changing.	変更が必要なものはありませんでした。
+{} could not change.	{}匹は変更できませんでした。
