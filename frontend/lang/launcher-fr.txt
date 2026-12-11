@@ -1220,3 +1220,17 @@ Each number is at most 252	Chaque nombre vaut au plus 252
 The six add up to at most 510	Les six totalisent au plus 510
 IVs And EVs	IV et EV
 Space	Espace
+Shiny, Ball And More	Chromatique, Ball et plus
+Make It Shiny	Le rendre chromatique
+Make It Not Shiny	Retirer chromatique
+Next Ball	Ball suivante
+Give Pokérus	Donner le Pokérus
+Remove Pokérus	Retirer le Pokérus
+Trainer Name	Nom du Dresseur
+Met Level	Niveau de rencontre
+The Original Trainer's Name	Le nom du Dresseur d'origine
+The Level It Was Met At, 0 To 100	Le niveau de rencontre, de 0 à 100
+A name is 1 to 7 letters	Un nom compte de 1 à 7 lettres
+A name is 1 to 12 letters	Un nom compte de 1 à 12 lettres
+A met level is 0 to 100	Le niveau de rencontre va de 0 à 100
+This game has no balls to choose	Ce jeu n'a pas de Ball à choisir

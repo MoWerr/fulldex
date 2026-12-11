@@ -3175,8 +3175,8 @@ inline int ToolAt(int x, int y)
     return 0;
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
-inline const char* KbTitle() { const int k = Focus().kbFor; return k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 14 || k == 15 ? "Six Numbers In Stat Order, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbTitle() { const int k = Focus().kbFor; return k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "Six Numbers In Stat Order, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
 inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
@@ -3431,6 +3431,7 @@ inline void MoverNicknamed(const std::string& name); // (Move Pokemon: a nicknam
 inline void MoverPickSearch(const std::string& query); // (Move Pokemon's editor: the moves or items found, below)
 inline void MoverLevelTyped(const std::string& level); // (Move Pokemon's editor: a level, below)
 inline void MoverStatsTyped(const std::string& text, bool evs); // (and typed IVs or EVs)
+inline void MoverDetailTyped(const std::string& text, int kb); // (and the trainer's name or met level)
 inline void KeyboardDone(int& tab, std::string& note)
 {
     GlassFocus& F = Focus();
@@ -3459,6 +3460,7 @@ inline void KeyboardDone(int& tab, std::string& note)
     else if (F.kbFor == 11 || F.kbFor == 12) MoverPickSearch(t);
     else if (F.kbFor == 13) MoverLevelTyped(t);
     else if (F.kbFor == 14 || F.kbFor == 15) MoverStatsTyped(t, F.kbFor == 15);
+    else if (F.kbFor == 16 || F.kbFor == 17) MoverDetailTyped(t, F.kbFor);
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {
@@ -4506,6 +4508,11 @@ inline std::vector<std::string> EditActionList()
         return v;
     }
     if (m.pickKind == 4) return { "Set IVs", "Set EVs", "Max IVs", "Clear EVs", "Back" };
+    if (m.pickKind == 5 && m.a)
+    {
+        const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, "en");
+        return { d.shiny ? "Make It Not Shiny" : "Make It Shiny", "Next Ball", d.pokerus ? "Remove Pok\xC3\xA9rus" : "Give Pok\xC3\xA9rus", "Trainer Name", "Met Level", "Back" };
+    }
     if (m.pickKind == 2 || m.pickKind == 3)
     {
         if (m.pickKind == 3) v.push_back("No Held Item");
@@ -4515,7 +4522,7 @@ inline std::vector<std::string> EditActionList()
         return v;
     }
 #endif
-    return { "Nickname", "Change A Move", "Held Item", "Set Level", "IVs And EVs", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
+    return { "Nickname", "Change A Move", "Held Item", "Set Level", "IVs And EVs", "Shiny, Ball And More", "Level 100", "Max Friendship", "Next Nature", "Other Ability", "Turn Off Editing", "Done" };
 }
 // The Showdown text files the player has: in the saves folder's showdown folder and the game's own (where Copy As
 // Showdown Text keeps them), newest first, by their names without .txt (a name once).
@@ -5042,6 +5049,23 @@ inline std::string MoverDo(int row, int act)
             m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; keyboard(evs ? 15 : 14, now); return ""; // (stays in IVs And EVs)
         }
         if (a == "IVs And EVs") { m.pickKind = 4; Focus().pact = 0; return ""; }
+        if (a == "Shiny, Ball And More") { m.nickBox = mons[i].box; m.nickSlot = mons[i].slot; m.pickKind = 5; Focus().pact = 0; return ""; }
+        if (m.pickKind == 5 && m.a && (a == "Trainer Name" || a == "Met Level"))
+        {
+            const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, m.nickBox, m.nickSlot, "en");
+            keyboard(a == "Trainer Name" ? 16 : 17, a == "Trainer Name" ? d.trainer : std::to_string(d.metLevel)); return "";
+        }
+        if (m.pickKind == 5 && m.a && HubEditing() && (a == "Make It Shiny" || a == "Make It Not Shiny" || a == "Next Ball" || a.rfind("Give Pok", 0) == 0 || a.rfind("Remove Pok", 0) == 0))
+        {
+            const int what = a == "Next Ball" ? 1 : a.rfind("Give Pok", 0) == 0 ? 2 : a.rfind("Remove Pok", 0) == 0 ? 3 : 0;
+            std::string err;
+            std::vector<std::string> backups;
+            if (!PokemonHub::EditDetail(*m.a, m.nickBox, m.nickSlot, what, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
+            else m.msg = m.a->IsBank() ? "Changed." : "Changed. The save was backed up first.";
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
         if (m.pickKind && a == "Back") { m.pickKind = m.pickKind == 2 ? 1 : 0; m.pickList.clear(); Focus().pact = 0; return ""; }
         if (m.pickKind == 1) { m.pickIndex = act; keyboard(11, ""); return ""; }
         if ((m.pickKind == 2 || m.pickKind == 3) && a == "Search Again") { keyboard(m.pickKind == 2 ? 11 : 12, m.pickQuery); return ""; }
@@ -5189,6 +5213,21 @@ inline void MoverPickSearch(const std::string& query)
     m.pickKind = items ? 3 : 2;
     m.msg = m.pickList.empty() ? "Nothing matches " + query + "." : "";
     Focus().pact = 0;
+    Hub().version++;
+#endif
+}
+inline void MoverDetailTyped(const std::string& text, int kb)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    MoverOpenSaves();
+    std::string err;
+    std::vector<std::string> backups;
+    const bool ok = m.a && (kb == 16 ? PokemonHub::SetTrainerName(*m.a, m.nickBox, m.nickSlot, text, err)
+                                     : PokemonHub::SetMetLevel(*m.a, m.nickBox, m.nickSlot, text.empty() ? -1 : atoi(text.c_str()), err));
+    if (!ok || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
+    else m.msg = m.a->IsBank() ? "Changed." : "Changed. The save was backed up first.";
+    MoverOpenSaves(true);
     Hub().version++;
 #endif
 }

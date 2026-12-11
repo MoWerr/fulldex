@@ -1205,3 +1205,17 @@ Each number is at most 252	Cada número é no máximo 252
 The six add up to at most 510	Os seis somam no máximo 510
 IVs And EVs	IVs e EVs
 Space	Espaço
+Shiny, Ball And More	Brilhante, Bola e mais
+Make It Shiny	Torná-lo brilhante
+Make It Not Shiny	Tirar brilhante
+Next Ball	Próxima Bola
+Give Pokérus	Dar Pokérus
+Remove Pokérus	Remover Pokérus
+Trainer Name	Nome do Treinador
+Met Level	Nível de encontro
+The Original Trainer's Name	O nome do Treinador original
+The Level It Was Met At, 0 To 100	O nível em que foi encontrado, de 0 a 100
+A name is 1 to 7 letters	Um nome tem de 1 a 7 letras
+A name is 1 to 12 letters	Um nome tem de 1 a 12 letras
+A met level is 0 to 100	O nível de encontro vai de 0 a 100
+This game has no balls to choose	Este jogo não tem Bolas para escolher

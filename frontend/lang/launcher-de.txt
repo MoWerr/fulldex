@@ -1220,3 +1220,17 @@ Each number is at most 252	Jede Zahl ist höchstens 252
 The six add up to at most 510	Die sechs ergeben zusammen höchstens 510
 IVs And EVs	DV und FP
 Space	Leerzeichen
+Shiny, Ball And More	Schillernd, Ball und mehr
+Make It Shiny	Schillernd machen
+Make It Not Shiny	Nicht schillernd machen
+Next Ball	Nächster Ball
+Give Pokérus	Pokérus geben
+Remove Pokérus	Pokérus entfernen
+Trainer Name	Trainername
+Met Level	Fanglevel
+The Original Trainer's Name	Der Name des ursprünglichen Trainers
+The Level It Was Met At, 0 To 100	Das Level beim Fang, 0 bis 100
+A name is 1 to 7 letters	Ein Name hat 1 bis 7 Zeichen
+A name is 1 to 12 letters	Ein Name hat 1 bis 12 Zeichen
+A met level is 0 to 100	Das Fanglevel liegt zwischen 0 und 100
+This game has no balls to choose	Dieses Spiel hat keine Bälle zur Auswahl

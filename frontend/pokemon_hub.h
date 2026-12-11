@@ -204,6 +204,12 @@ bool SetLevel(Save& save, int box, int slot, int level, std::string& error);
 // Typed IVs (0 to 31) or EVs (at most 255 each in Gen 3 to 5, 252 from Gen 6, 510 in all): six numbers in the order
 // HP, Attack, Defense, Sp. Atk, Sp. Def, Speed, or one number for all six.
 bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& values, std::string& error);
+// PKHeX's editor ideas, the next ones: 0 shiny on or off (the personality value made again with the same nature,
+// gender, ability and form), 1 the next ball the game has, 2 give Pokerus, 3 take it away. Then the original trainer's
+// name (1 to 7 letters to Gen 5, 12 after) and the level it was met at (0 to 100; 0 for a hatched egg).
+bool EditDetail(Save& save, int box, int slot, int what, std::string& error);
+bool SetTrainerName(Save& save, int box, int slot, const std::string& name, std::string& error);
+bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).

@@ -3689,6 +3689,54 @@ bool SetLevel(Save& save, int box, int slot, int level, std::string& error)
     return true;
 }
 
+bool EditDetail(Save& save, int box, int slot, int what, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (what == 0) pk->shiny(!pk->shiny());
+    else if (what == 1)
+    {
+        const std::set<pksm::Ball>& balls = pksm::VersionTables::availableBalls(EditVersion(save, *pk));
+        if (balls.empty()) { error = "THIS GAME HAS NO BALLS TO CHOOSE"; return false; }
+        auto it = balls.upper_bound(pk->ball());
+        pk->ball(it == balls.end() ? *balls.begin() : *it);
+    }
+    else if (what == 2)
+    {
+        static std::mt19937 rng{ std::random_device{}() };
+        const u8 strain = (u8)(1 + rng() % 15);
+        pk->pkrsStrain(strain);
+        pk->pkrsDays((u8)(strain % 4 + 1));
+    }
+    else if (what == 3) { pk->pkrsStrain(0); pk->pkrsDays(0); }
+    else { error = "THERE IS NO SUCH CHANGE"; return false; }
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+bool SetTrainerName(Save& save, int box, int slot, const std::string& name, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    size_t letters = 0;
+    for (unsigned char ch : name) if ((ch & 0xC0) != 0x80) letters++;
+    const size_t most = GenNumber(pk->generation()) <= 5 ? 7 : 12;
+    if (letters < 1 || letters > most) { error = most == 7 ? "A NAME IS 1 TO 7 LETTERS" : "A NAME IS 1 TO 12 LETTERS"; return false; }
+    pk->otName(name);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
+bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error)
+{
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (level < 0 || level > 100) { error = "A MET LEVEL IS 0 TO 100"; return false; }
+    pk->metLevel((u8)level);
+    EditPut(save, *pk, box, slot);
+    return true;
+}
+
 bool SetStats(Save& save, int box, int slot, bool evs, const std::vector<int>& values, std::string& error)
 {
     auto pk = EditTarget(save, box, slot, error);

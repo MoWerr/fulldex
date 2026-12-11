@@ -1220,3 +1220,17 @@ Each number is at most 252	每个数字最多为252
 The six add up to at most 510	六个数字之和最多为510
 IVs And EVs	个体值和努力值
 Space	空格
+Shiny, Ball And More	异色、球等
+Make It Shiny	设为异色
+Make It Not Shiny	取消异色
+Next Ball	下一种球
+Give Pokérus	感染宝可病毒
+Remove Pokérus	移除宝可病毒
+Trainer Name	初训家名字
+Met Level	相遇等级
+The Original Trainer's Name	初训家的名字
+The Level It Was Met At, 0 To 100	相遇时的等级，0到100
+A name is 1 to 7 letters	名字为1到7个字
+A name is 1 to 12 letters	名字为1到12个字
+A met level is 0 to 100	相遇等级为0到100
+This game has no balls to choose	本游戏没有可选的球

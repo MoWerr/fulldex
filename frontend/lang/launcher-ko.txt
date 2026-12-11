@@ -1220,3 +1220,17 @@ Each number is at most 252	각 숫자는 최대 252입니다
 The six add up to at most 510	6개의 합은 최대 510입니다
 IVs And EVs	개체값과 노력치
 Space	스페이스
+Shiny, Ball And More	이로치, 볼 등
+Make It Shiny	이로치로 만들기
+Make It Not Shiny	이로치 해제
+Next Ball	다음 볼
+Give Pokérus	포켓러스 감염
+Remove Pokérus	포켓러스 제거
+Trainer Name	어버이 이름
+Met Level	만난 레벨
+The Original Trainer's Name	어버이의 이름
+The Level It Was Met At, 0 To 100	만났을 때의 레벨, 0에서 100
+A name is 1 to 7 letters	이름은 1에서 7글자입니다
+A name is 1 to 12 letters	이름은 1에서 12글자입니다
+A met level is 0 to 100	만난 레벨은 0에서 100입니다
+This game has no balls to choose	이 게임에는 고를 수 있는 볼이 없습니다

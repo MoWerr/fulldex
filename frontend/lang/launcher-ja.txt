@@ -1220,3 +1220,17 @@ Each number is at most 252	各数字は最大252です
 The six add up to at most 510	6つの合計は最大510です
 IVs And EVs	個体値と努力値
 Space	スペース
+Shiny, Ball And More	色違い・ボールなど
+Make It Shiny	色違いにする
+Make It Not Shiny	色違いをやめる
+Next Ball	次のボール
+Give Pokérus	ポケルスにする
+Remove Pokérus	ポケルスを消す
+Trainer Name	おやの名前
+Met Level	出会ったレベル
+The Original Trainer's Name	おやの名前
+The Level It Was Met At, 0 To 100	出会ったときのレベル（0から100）
+A name is 1 to 7 letters	名前は1から7文字です
+A name is 1 to 12 letters	名前は1から12文字です
+A met level is 0 to 100	出会ったレベルは0から100です
+This game has no balls to choose	このゲームには選べるボールがありません
