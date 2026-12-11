@@ -4983,10 +4983,124 @@ inline std::vector<int> LegalUnexplained(const Companion::Metadata& m, int speci
     for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
     return out;
 }
+// GEN 3 (GBA): the same check on the game's own tables, found in the ROM by what they hold rather than at fixed
+// places (so other languages and revisions work too): moves by level (Bulbasaur's list, and the table pointing to
+// it), the TMs and HMs (Focus Punch, Dragon Claw, Water Pulse, Calm Mind; who learns them: Mew all, Caterpie none),
+// the tutors (Emerald 30, FireRed and LeafGreen 15), egg moves and evolutions. Species by the games' own numbers.
+struct Gen3Moves
+{
+    std::string rom;
+    bool ok = false;
+    std::vector<uint8_t> b;
+    uint32_t learn = 0, tmList = 0, tmCompat = 0, egg = 0, tutor = 0, evo = 0;
+    int tutors = 0;
+    uint16_t U16(uint32_t o) const { return o + 2 <= b.size() ? (uint16_t)(b[o] | b[o + 1] << 8) : 0xFFFF; }
+    uint32_t U32(uint32_t o) const { return o + 4 <= b.size() ? (uint32_t)(b[o] | b[o + 1] << 8 | b[o + 2] << 16 | (uint32_t)b[o + 3] << 24) : 0; }
+    uint32_t Find(const std::vector<uint8_t>& pat, uint32_t from = 0) const
+    {
+        auto it = std::search(b.begin() + std::min<size_t>(from, b.size()), b.end(), pat.begin(), pat.end());
+        return it == b.end() ? 0xFFFFFFFFu : (uint32_t)(it - b.begin());
+    }
+    bool Load(const std::string& path)
+    {
+        rom = path; ok = false; b.clear();
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f) return false;
+        fseek(f, 0, SEEK_END); const long n = ftell(f); fseek(f, 0, SEEK_SET);
+        if (n < 0x100000 || n > 64L * 1024 * 1024) { fclose(f); return false; }
+        b.resize((size_t)n);
+        const bool read = fread(b.data(), 1, b.size(), f) == b.size();
+        fclose(f);
+        if (!read) return false;
+        auto le = [](std::initializer_list<int> v) { std::vector<uint8_t> o; for (int x : v) { o.push_back((uint8_t)(x & 255)); o.push_back((uint8_t)(x >> 8)); } return o; };
+        const uint32_t bulba = Find({ 0x21, 0x02, 0x2D, 0x08, 0x49, 0x0E, 0x16, 0x14 });
+        if (bulba == 0xFFFFFFFFu) return false;
+        const uint32_t want = 0x08000000u + bulba;
+        for (uint32_t i = 4; i + 8 <= b.size(); i += 4)
+            if (U32(i) == want && (U32(i - 4) >> 24) == 8 && (U32(i + 4) >> 24) == 8) { learn = i - 4; break; }
+        tmList = Find(le({ 264, 337, 352, 347 }));
+        for (uint32_t o = 0; o + 412 * 8 <= b.size(); o += 4)
+        {
+            if (U32(o + 151 * 8) != 0xFFFFFFFFu || (U32(o + 151 * 8 + 4) & 0x3FFFF) != 0x3FFFF) continue;
+            bool none = true;
+            for (int s : { 0, 10, 129, 132 }) if (U32(o + s * 8) || U32(o + s * 8 + 4)) none = false;
+            if (none && (U32(o + 8) || U32(o + 12))) { tmCompat = o; break; }
+        }
+        for (uint32_t i = Find({ 0x21, 0x4E }); i != 0xFFFFFFFFu; i = Find({ 0x21, 0x4E }, i + 1))
+        {
+            uint32_t j = i + 2;
+            bool good = true;
+            while (j < i + 40 && U16(j) != 20004) { if (!U16(j) || U16(j) > 354) { good = false; break; } j += 2; }
+            if (good && U16(j) == 20004) { egg = i; break; }
+        }
+        const uint32_t tl = Find(le({ 5, 14, 25, 34 }));
+        if (tl != 0xFFFFFFFFu) { tutor = tl; tutors = U16(tl + 30) == 223 ? 30 : 15; } // (Emerald's 16th is Dynamic Punch)
+        const uint32_t ev = Find([] { std::vector<uint8_t> v = { 4, 0, 16, 0, 2, 0, 0, 0 }; v.resize(40, 0); v.insert(v.end(), { 4, 0, 32, 0, 3, 0, 0, 0 }); return v; }());
+        if (ev != 0xFFFFFFFFu && ev >= 40) evo = ev - 40;
+        ok = learn && tmList != 0xFFFFFFFFu && tmCompat;
+        fprintf(stderr, "[hub] gen3 tables: learn %x tm %x/%x egg %x tutor %x (%d) evo %x\n", learn, tmList, tmCompat, egg, tutor, tutors, evo);
+        return ok;
+    }
+    // Every move the species (the game's own number) or an earlier form can learn, up to a level.
+    std::set<int> Learnable(int sp, int level) const
+    {
+        std::set<int> can;
+        std::vector<int> line{ sp };
+        for (int round = 0; round < 3 && evo; round++)
+        {
+            int parent = -1;
+            for (int s = 1; s < 412 && parent < 0; s++)
+                for (int e = 0; e < 5; e++)
+                {
+                    const uint32_t o = evo + s * 40 + e * 8;
+                    if (U16(o) && U16(o + 4) == line.back() && s != line.back()) { parent = s; break; }
+                }
+            if (parent <= 0) break;
+            line.push_back(parent);
+        }
+        for (int s : line)
+        {
+            uint32_t p = U32(learn + 4 * s) - 0x08000000u;
+            for (int k = 0; k < 40 && p + 2 <= b.size() && U16(p) != 0xFFFF; k++, p += 2)
+                if ((U16(p) >> 9) <= level) can.insert(U16(p) & 511);
+            const uint64_t bits = (uint64_t)U32(tmCompat + s * 8) | (uint64_t)U32(tmCompat + s * 8 + 4) << 32;
+            for (int i = 0; i < 58; i++) if (bits >> i & 1) can.insert(U16(tmList + 2 * i));
+            if (tutor)
+            {
+                const uint32_t tb = tutors == 30 ? U32(tutor + 60 + 4 * s) : U16(tutor + 30 + 2 * s);
+                for (int i = 0; i < tutors; i++) if (tb >> i & 1) can.insert(U16(tutor + 2 * i));
+            }
+            if (egg)
+                for (uint32_t o = egg; o + 2 <= b.size() && U16(o) != 0xFFFF; o += 2)
+                    if (U16(o) == 20000 + s)
+                    {
+                        for (o += 2; o + 2 <= b.size() && U16(o) < 20000; o += 2) can.insert(U16(o));
+                        break;
+                    }
+        }
+        return can;
+    }
+};
+inline Gen3Moves& Gen3Cache() { static Gen3Moves g; return g; }
+inline const Gen3Moves* Gen3For(const Game& g, bool load)
+{
+    Gen3Moves& c = Gen3Cache();
+    if (c.rom == g.rom) return c.ok ? &c : nullptr;
+    if (!load) return nullptr;
+    c.Load(g.rom);
+    return c.ok ? &c : nullptr;
+}
+inline std::vector<int> Gen3Unexplained(const Gen3Moves& t, int nationalSpecies, int level, const int moves[4])
+{
+    const std::set<int> can = t.Learnable(PokemonHub::Gen3Species(nationalSpecies), level);
+    std::vector<int> out;
+    for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
+    return out;
+}
 inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, PokemonHub::MonDetails& d)
 {
     MoverState& m = Mover();
-    if (s.IsBank() || !LegalCache().ok) return;
+    if (s.IsBank() || (!LegalCache().ok && !Gen3Cache().ok)) return;
     static std::string key;
     static std::vector<int> bad;
     const int idx = &s == m.a.get() ? m.from : &s == m.b.get() ? m.to : -1;
@@ -5000,8 +5114,11 @@ inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, Pokemo
         for (const HubGame& h : HubGames()) if (h.path == path) game = h.g;
         int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
         bool egg = false;
-        if (game && game->rom == LegalCache().rom && PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) && !egg && (gen == 4 || gen == 5))
-            bad = LegalUnexplained(LegalCache().meta, species, level, mv);
+        if (game && PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) && !egg)
+        {
+            if (game->rom == LegalCache().rom && LegalCache().ok && (gen == 4 || gen == 5)) bad = LegalUnexplained(LegalCache().meta, species, level, mv);
+            else if (gen == 3 && game->platform == GBA) if (const Gen3Moves* t = Gen3For(*game, false)) bad = Gen3Unexplained(*t, species, level, mv);
+        }
     }
     for (int b : bad) if (b >= 0 && b < 4) d.problems.push_back("No way found to learn " + d.moves[b]);
 }
@@ -5017,10 +5134,20 @@ inline std::string MoverCheckMoves(int box, int slot)
     int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
     bool egg = false;
     if (!PokemonHub::Basics(*m.a, box, slot, species, form, level, mv, gen, egg) || egg) return "";
-    if (!game || game->platform != DS || (gen != 4 && gen != 5)) return "The move check reads a DS game of Gen 4 or 5 for now.";
-    const Companion::Metadata* meta = LegalMeta(*game);
-    if (!meta) return "Could not read the game's data from its ROM.";
-    const std::vector<int> bad = LegalUnexplained(*meta, species, level, mv);
+    std::vector<int> bad;
+    if (game && game->platform == GBA && gen == 3)
+    {
+        const Gen3Moves* t = Gen3For(*game, true);
+        if (!t) return "Could not read the game's data from its ROM.";
+        bad = Gen3Unexplained(*t, species, level, mv);
+    }
+    else
+    {
+        if (!game || game->platform != DS || (gen != 4 && gen != 5)) return "The move check reads a GBA or DS game for now.";
+        const Companion::Metadata* meta = LegalMeta(*game);
+        if (!meta) return "Could not read the game's data from its ROM.";
+        bad = LegalUnexplained(*meta, species, level, mv);
+    }
     fprintf(stderr, "[hub] moves check: species %d Lv %d: %zu not found\n", species, level, bad.size());
     if (bad.empty()) return "Every move it knows can be learned in this game.";
     const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, box, slot, HubLangCode());

@@ -1309,3 +1309,4 @@ Changed 1 Pokémon.	Se cambió 1 Pokémon.
 Changed {} Pokémon.	Se cambiaron {} Pokémon.
 Nothing needed changing.	No hacía falta cambiar nada.
 {} could not change.	{} no se pudieron cambiar.
+The move check reads a GBA or DS game for now.	Por ahora la revisión de movimientos lee un juego de GBA o DS.

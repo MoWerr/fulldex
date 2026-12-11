@@ -1309,3 +1309,4 @@ Changed 1 Pokémon.	1匹を変更しました。
 Changed {} Pokémon.	{}匹を変更しました。
 Nothing needed changing.	変更が必要なものはありませんでした。
 {} could not change.	{}匹は変更できませんでした。
+The move check reads a GBA or DS game for now.	わざのチェックは今のところGBAとDSのゲームだけです。

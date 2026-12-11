@@ -1309,3 +1309,4 @@ Changed 1 Pokémon.	已修改1只宝可梦。
 Changed {} Pokémon.	已修改{}只宝可梦。
 Nothing needed changing.	没有需要修改的。
 {} could not change.	{}只无法修改。
+The move check reads a GBA or DS game for now.	招式检查目前只读取GBA或DS游戏。

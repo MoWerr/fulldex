@@ -1309,3 +1309,4 @@ Changed 1 Pokémon.	1마리를 바꿨습니다.
 Changed {} Pokémon.	{}마리를 바꿨습니다.
 Nothing needed changing.	바꿀 것이 없었습니다.
 {} could not change.	{}마리는 바꾸지 못했습니다.
+The move check reads a GBA or DS game for now.	기술 확인은 지금은 GBA와 DS 게임만 읽습니다.

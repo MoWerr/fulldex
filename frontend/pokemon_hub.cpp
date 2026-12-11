@@ -1,6 +1,7 @@
 // The Pokémon hub (pokemon_hub.h) on PKSM-Core.
 #include <random>
 #include "pokemon_hub.h"
+#include "utils/ValueConverter.hpp"
 #include <set>
 #include "pkx/PK9.hpp"
 #include "pkx/PK7.hpp"
@@ -3785,6 +3786,8 @@ bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::str
     EditPut(save, *pk, box, slot);
     return true;
 }
+
+int Gen3Species(int national) { return (int)pksm::SpeciesConverter::nationalToG3(pksm::Species{ (u16)national }); }
 
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg)
 {

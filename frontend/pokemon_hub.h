@@ -222,6 +222,8 @@ std::string MetDateText(const Save& save, int box, int slot);
 // does not have becomes a Poke Ball. Moves, met places and the rest are left for the player. Box Pokemon only.
 // fixed: how many things changed (0: nothing to fix).
 bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error);
+// (A national species number as the GBA games number them inside: Treecko 277, Bulbasaur 1.)
+int Gen3Species(int national);
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
