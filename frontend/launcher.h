@@ -7270,74 +7270,118 @@ inline bool MoverInspected(const PokemonHub::Save*& s, PokemonHub::Mon& mon)
     s = MoverRight(row) ? m.b.get() : m.a.get();
     return s != nullptr;
 }
-inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon)
+inline void DrawMonInspector(Canvas& c, const PokemonHub::Save& s, const PokemonHub::Mon& mon, const Canvas* main = nullptr)
 {
+    // (In FullDex's glass: the main screen's blurred backdrop, frosted cards with lit rims, a header as the
+    // pages have, and a bar under each stat for its IVs.)
     const int W = c.w, H = c.h;
     const float u = std::min(W / 400.0f, H / 300.0f);
-    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu;
-    c.Fill(0, 0, W, H, 0xFF101722);
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, okCol = 0xFF8FE3A2u, noCol = 0xFFF2C46Bu, ivCol = 0xFF8CC8FFu;
+    if (main && main->w > 0 && main->h > 0 && main->backdrop.size() == (size_t)main->w * main->h)
+    {
+        // (the main screen's backdrop, cropped to this screen's shape and scaled)
+        const float sc = std::max((float)W / main->w, (float)H / main->h);
+        const float ox = (main->w - W / sc) * 0.5f, oy = (main->h - H / sc) * 0.5f;
+        for (int yy = 0; yy < H; yy++)
+        {
+            const int sy = std::min(main->h - 1, std::max(0, (int)(oy + yy / sc)));
+            for (int xx = 0; xx < W; xx++)
+            {
+                const int sx = std::min(main->w - 1, std::max(0, (int)(ox + xx / sc)));
+                c.px[(size_t)yy * W + xx] = main->backdrop[(size_t)sy * main->w + sx] | 0xFF000000u;
+            }
+        }
+    }
+    else c.Fill(0, 0, W, H, 0xFF101722);
+    c.backdrop = c.px;
     const PokemonHub::MonDetails d = PokemonHub::Details(s, mon.box, mon.slot, HubLangCode());
-    const int ix = (int)(16 * u), iw = W - 2 * ix;
-    int y = (int)(14 * u);
-    const int bs = (int)(88 * u);
-    Glass::Round(c, ix, y, bs, bs, bs * 0.5f, 0xFF1A2433u);
-    Glass::Rim(c, ix, y, bs, bs, bs * 0.5f, std::max(1.0f, 1.3f * u), 0x80, 0x18);
+    const int ix = (int)(12 * u), iw = W - 2 * ix, p = (int)(10 * u);
+    // Header: "Summary", and where the Pokemon is.
+    {
+        MoverState& m = Mover();
+        const auto gl = MoverGames();
+        const int gi = &s == m.b.get() ? m.to : m.from;
+        std::string where = gi >= 0 && gi < (int)gl.size() ? gl[gi].name : std::string();
+        const std::string bl = BoxLabel(&s, mon.box);
+        where = where.empty() ? bl : where + "   \xC2\xB7   " + LauncherText::Tr(bl);
+        GT(c, ix + (int)(4 * u), 17 * u, "Summary", 17 * u, text, true);
+        const int ww = std::min(GW(where, 12 * u, true), iw / 2);
+        GTFit(c, ix + iw - ww - (int)(4 * u), 17 * u, where, 12 * u, ww, hint, true);
+    }
+    // The Pokemon: large in a glass circle, its name, types and check, and its trainer.
+    int y = (int)(30 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(86 * u), 14 * u);
+    const int bs = (int)(68 * u), bx = ix + (int)(9 * u), by = y + (int)(9 * u);
+    Glass::Round(c, bx, by, bs, bs, bs * 0.5f, 0x400A111Cu);
+    Glass::Rim(c, bx, by, bs, bs, bs * 0.5f, std::max(1.0f, 1.3f * u), 0x80, 0x18);
     std::vector<uint32_t> big;
-    if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, ix + (int)(6 * u), y + (int)(4 * u), bs - (int)(12 * u));
-    const int tx = ix + bs + (int)(12 * u), tw = iw - bs - (int)(12 * u);
-    GTFit(c, tx, y + 14 * u, Shown(d.nickname, d.species), 20 * u, tw, text, true);
-    GTFit(c, tx, y + 36 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 13 * u, tw, d.shiny ? noCol : hint, true);
+    if (MonIcon(mon.species, mon.egg, big)) DrawMonIcon(c, big, bx + (int)(4 * u), by + (int)(3 * u), bs - (int)(8 * u));
+    const int tx = bx + bs + (int)(12 * u), tw = ix + iw - p - tx;
+    GTFit(c, tx, y + 18 * u, Shown(d.nickname, d.species), 19 * u, tw, text, true);
+    GTFit(c, tx, y + 36 * u, d.species + "   \xC2\xB7   Lv " + std::to_string(d.level) + (d.shiny ? "   \xC2\xB7   Shiny" : ""), 12 * u, tw, d.shiny ? noCol : hint, true);
     const PokemonHub::DexSpecies sp = PokemonHub::DexSpeciesInfo(mon.species);
     int chx = tx;
-    const int chy = y + (int)(50 * u), chh = (int)(22 * u);
+    const int chy = y + (int)(46 * u), chh = (int)(19 * u);
     for (int k = 0; k < 2 && !mon.egg; k++)
     {
         const int t = k ? sp.type2 : sp.type1;
         if (t < 0 || (k && t == sp.type1)) continue;
         std::string tn = LauncherText::Tr(std::string("type:") + DexTypeName(t));
         if (!tn.compare(0, 5, "type:")) tn = DexTypeName(t);
-        const int cw = GW(tn, 12 * u, true) + (int)(20 * u);
-        Glass::Round(c, chx, chy, cw, chh, 11 * u, DexTypeColour(t));
-        GT(c, chx + (int)(10 * u), chy + chh / 2, tn, 12 * u, 0xFFFFFFFFu, true);
-        chx += cw + (int)(6 * u);
+        const int cw = GW(tn, 11 * u, true) + (int)(18 * u);
+        Glass::Round(c, chx, chy, cw, chh, chh * 0.5f, DexTypeColour(t));
+        GT(c, chx + (int)(9 * u), chy + chh / 2, tn, 11 * u, 0xFFFFFFFFu, true);
+        chx += cw + (int)(5 * u);
     }
     {
         const std::string ck = d.problems.empty() ? "Looks Right" : "Check It";
-        const int cw = GW(ck, 12 * u, true) + (int)(20 * u);
-        Glass::Round(c, chx, chy, cw, chh, 11 * u, 0x24FFFFFFu, d.problems.empty() ? okCol : noCol, 1.2f * u);
-        GT(c, chx + (int)(10 * u), chy + chh / 2, ck, 12 * u, d.problems.empty() ? okCol : noCol, true);
+        const int cw = GW(ck, 11 * u, true) + (int)(18 * u);
+        Glass::Round(c, chx, chy, cw, chh, chh * 0.5f, 0x24FFFFFFu, d.problems.empty() ? okCol : noCol, 1.2f * u);
+        GT(c, chx + (int)(9 * u), chy + chh / 2, ck, 11 * u, d.problems.empty() ? okCol : noCol, true);
     }
-    GTFit(c, tx, y + 84 * u, Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 12 * u, tw, hint, true);
-    y += bs + (int)(14 * u);
+    GTFit(c, tx, y + 75 * u, Shown(d.trainer, "-") + "   \xC2\xB7   ID " + std::to_string(d.tid), 11 * u, tw, hint, true);
+    // Nature, ability, item, where it was met.
+    y += (int)(92 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(42 * u), 12 * u);
     auto line = [&](int cx, int cy, int cw, const std::string& k, const std::string& v) {
         const int lw = (int)(cw * 0.34f);
-        GTFit(c, cx, cy + 7 * u, k, 12 * u, lw - (int)(4 * u), hint, true);
-        GTFit(c, cx + lw, cy + 7 * u, v.empty() ? std::string("-") : v, 13 * u, cw - lw - (int)(8 * u), text, true);
+        GTFit(c, cx, cy, k, 11 * u, lw - (int)(4 * u), hint, true);
+        GTFit(c, cx + lw, cy, v.empty() ? std::string("-") : v, 12 * u, cw - lw - (int)(6 * u), text, true);
     };
-    line(ix, y, iw / 2, "Nature", d.nature);
-    line(ix + iw / 2, y, iw / 2, "Ability", d.ability);
-    y += (int)(19 * u);
-    line(ix, y, iw / 2, "Item", d.item);
-    line(ix + iw / 2, y, iw / 2, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
-    y += (int)(27 * u);
-    GT(c, ix, y + 6 * u, "Stats   \xC2\xB7   IVs / EVs", 12 * u, hint, true);
-    GTFit(c, ix + iw / 2, y + 6 * u, d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()),
-          12 * u, iw / 2, d.problems.empty() ? okCol : noCol, true);
-    y += (int)(18 * u);
+    const int hw = iw / 2;
+    line(ix + p, y + 13 * u, hw - p, "Nature", d.nature);
+    line(ix + hw + p / 2, y + 13 * u, hw - p, "Ability", d.ability);
+    line(ix + p, y + 30 * u, hw - p, "Item", d.item);
+    line(ix + hw + p / 2, y + 30 * u, hw - p, "Met", d.met + (d.metLevel ? "   \xC2\xB7   Lv " + std::to_string(d.metLevel) : std::string()));
+    // Stats, IVs and EVs, a bar under each for its IVs; the check beside the heading.
+    y += (int)(48 * u);
+    Menu::FrostBox(c, false, ix, y, iw, (int)(72 * u), 12 * u);
+    GT(c, ix + p, y + 11 * u, "Stats   \xC2\xB7   IVs / EVs", 11 * u, hint, true);
+    GTFit(c, ix + hw + p / 2, y + 11 * u, d.problems.empty() ? std::string("Nothing Looks Wrong") : d.problems[0] + (d.problems.size() > 1 ? "   \xC2\xB7   +" + std::to_string(d.problems.size() - 1) : std::string()),
+          11 * u, hw - p, d.problems.empty() ? okCol : noCol, true);
     const char* sn[6] = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
     for (int k = 0; k < 6; k++)
     {
-        const int cx = ix + (k / 3) * (iw / 2), cy = y + (k % 3) * (int)(17 * u);
-        GT(c, cx, cy + 7 * u, sn[k], 13 * u, hint, true);
-        GT(c, cx + (int)(40 * u), cy + 7 * u, std::to_string(d.stats[k]), 13 * u, text, true);
-        GT(c, cx + (int)(82 * u), cy + 7 * u, std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]), 13 * u, d.ivs[k] == 31 ? okCol : hint, true);
+        const int cx = k < 3 ? ix + p : ix + hw + p / 2, cw = hw - p - p / 2, cy = y + (int)(26 * u) + (k % 3) * (int)(16 * u);
+        GT(c, cx, cy, sn[k], 12 * u, hint, true);
+        GT(c, cx + (int)(34 * u), cy, std::to_string(d.stats[k]), 12 * u, text, true);
+        const std::string ie = std::to_string(d.ivs[k]) + " / " + std::to_string(d.evs[k]);
+        GT(c, cx + cw - GW(ie, 11 * u, true), cy, ie, 11 * u, d.ivs[k] == 31 ? okCol : hint, true);
+        const int barX = cx + (int)(68 * u), barW = cw - (int)(68 * u) - GW("31 / 255", 11 * u, true) - (int)(8 * u), barH = std::max(2, (int)(4 * u));
+        if (barW > 4)
+        {
+            Glass::Round(c, barX, cy - barH / 2, barW, barH, barH * 0.5f, 0x30FFFFFFu);
+            const int fw = std::max(barH, barW * std::min(31, std::max(0, d.ivs[k])) / 31);
+            Glass::Round(c, barX, cy - barH / 2, fw, barH, barH * 0.5f, d.ivs[k] == 31 ? okCol : ivCol);
+        }
     }
-    y += (int)(58 * u);
+    // Moves, as glass chips.
+    y += (int)(78 * u);
     for (int k = 0; k < 4; k++)
     {
-        const int cx = ix + (k % 2) * (iw / 2), cy = y + (k / 2) * (int)(26 * u), cw = iw / 2 - (int)(8 * u);
-        Glass::Round(c, cx, cy, cw, (int)(22 * u), 11 * u, 0x24FFFFFFu);
-        GTFit(c, cx + (int)(12 * u), cy + 11 * u, d.moves[k].empty() ? std::string("-") : d.moves[k], 13 * u, cw - (int)(20 * u), text, true);
+        const int cw = hw - (int)(3 * u), cx = ix + (k % 2) * (hw + (int)(3 * u)), cy = y + (k / 2) * (int)(25 * u), ch = (int)(21 * u);
+        Menu::FrostBox(c, false, cx, cy, cw, ch, ch * 0.5f);
+        GTFit(c, cx + (int)(12 * u), cy + ch / 2, d.moves[k].empty() ? std::string("-") : d.moves[k], 12 * u, cw - (int)(20 * u), d.moves[k].empty() ? hint : text, true);
     }
     (void)H;
 }

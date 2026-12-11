@@ -4901,7 +4901,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 // (Redrawn when another is chosen, and each second for edits.)
                 const std::string key="mon|"+std::to_string((uintptr_t)inspectSave)+"|"+std::to_string(inspectMon.box)+"|"+std::to_string(inspectMon.slot)+"|"
                     +std::to_string(inspectMon.species)+"|"+std::to_string(SDL_GetTicks()/1000);
-                if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawMonInspector(libraryCard,*inspectSave,inspectMon);}
+                if(key!=libraryCardKey){libraryCardKey=key;Launcher::DrawMonInspector(libraryCard,*inspectSave,inspectMon,&canvas);}
             }
             else
 #endif
@@ -5069,7 +5069,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 const PokemonHub::Save* s = nullptr; PokemonHub::Mon mo;
                 Canvas card; card.Resize(640, 480);
-                if (Launcher::MoverInspected(s, mo)) Launcher::DrawMonInspector(card, *s, mo);
+                if (Launcher::MoverInspected(s, mo)) Launcher::DrawMonInspector(card, *s, mo, &canvas);
                 if (SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom(card.px.data(), card.w, card.h, 32, card.w * 4, SDL_PIXELFORMAT_ARGB8888)) { SDL_SaveBMP(sf, is); SDL_FreeSurface(sf); }
             }
 #endif
