@@ -3966,6 +3966,16 @@ bool SetMetPlace(Save& save, int box, int slot, int place, std::string& error)
     return true;
 }
 
+int PlaceByName(const Save& save, int box, int slot, const std::string& name)
+{
+    auto pk = save.d->At(box, slot);
+    if (!pk || name.empty()) return -1;
+    const std::string want = NameKey(name);
+    for (const auto& x : i18n::rawLocations(pksm::Language::ENG, pk->generation()))
+        if (x.first && NameKey(x.second) == want) return (int)x.first;
+    return -1;
+}
+
 bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::string& error)
 {
     auto pk = EditTarget(save, box, slot, error);

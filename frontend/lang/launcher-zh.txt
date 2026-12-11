@@ -1419,3 +1419,6 @@ With A GBA Game	插入GBA游戏
 Swarm	大量出现
 more place	个地点
 more places	个地点
+Met at {} at Lv {}, where it lives in this game.	设为在{}以{}级遇见（它在此游戏中的栖息地）。
+It is not in the wild in this game, so its met place was left as it was.	它在此游戏中不会野生出现，所以遇见地点保持不变。
+{} added to {}.	已将{}加入{}。

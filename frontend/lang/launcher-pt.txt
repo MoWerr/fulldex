@@ -1404,3 +1404,6 @@ With A GBA Game	Com um jogo GBA
 Swarm	Enxame
 more place	lugar mais
 more places	lugares mais
+Met at {} at Lv {}, where it lives in this game.	Encontrado em {} no Nv. {}, onde vive neste jogo.
+It is not in the wild in this game, so its met place was left as it was.	Não aparece na natureza neste jogo, por isso o local de encontro ficou como estava.
+{} added to {}.	{} adicionado a {}.

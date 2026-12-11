@@ -213,6 +213,7 @@ bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error);
 // Where and when it was met: EditChoices kind 2 lists the places of its generation; the date as text, "2008-03-15"
 // (year 2000 to 2099; Gen 3 keeps none). MetDateText: its date that way, empty for Gen 3.
 bool SetMetPlace(Save& save, int box, int slot, int place, std::string& error);
+int PlaceByName(const Save& save, int box, int slot, const std::string& name); // (the met place number its game gives that name; -1 none)
 bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::string& error);
 std::string MetDateText(const Save& save, int box, int slot);
 // The numbers behind a Pokemon, for the checks the launcher makes on the game's own data: national species, form,

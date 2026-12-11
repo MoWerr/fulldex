@@ -1419,3 +1419,6 @@ With A GBA Game	GBAソフトを差して
 Swarm	大量発生
 more place	か所ほか
 more places	か所ほか
+Met at {} at Lv {}, where it lives in this game.	{}でLv.{}で出会ったことにしました（このゲームですむ場所）。
+It is not in the wild in this game, so its met place was left as it was.	このゲームでは野生で出ないので、出会った場所はそのままです。
+{} added to {}.	{}を{}に入れました。

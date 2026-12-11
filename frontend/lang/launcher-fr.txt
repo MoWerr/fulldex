@@ -1419,3 +1419,6 @@ With A GBA Game	Avec un jeu GBA
 Swarm	Essaim
 more place	autre lieu
 more places	autres lieux
+Met at {} at Lv {}, where it lives in this game.	Rencontré à {} au N. {}, là où il vit dans ce jeu.
+It is not in the wild in this game, so its met place was left as it was.	Il n'est pas sauvage dans ce jeu, donc son lieu de rencontre reste inchangé.
+{} added to {}.	{} ajouté à {}.

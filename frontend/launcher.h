@@ -5341,6 +5341,67 @@ inline std::vector<int> Gen3Unexplained(const Gen3Moves& t, int nationalSpecies,
     for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
     return out;
 }
+// AUTO-LEGAL (PKHeX's idea of a Pokemon made to look as if it was caught): an imported Pokemon, in a DS game of Gen 4
+// or 5 whose ROM the player has, is given the met data of a real encounter in that game: the first place its line
+// lives in the wild (itself, else an earlier form), met at that place's lowest level (never above its own), met today;
+// then Fix It (ability, gender, ball). What it says is added to the message. A Pokemon not in the wild there keeps
+// what it had, and the message says so.
+inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
+{
+    MoverState& m = Mover();
+    const std::vector<MoverGame> gs = MoverGames();
+    const std::string path = &s == m.a.get() && m.from >= 0 && m.from < (int)gs.size() ? gs[m.from].path : std::string();
+    const Game* game = nullptr;
+    for (const HubGame& h : HubGames()) if (h.path == path) game = h.g;
+    int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
+    bool egg = false;
+    if (!game || game->platform != DS || IsHack(*game) || !PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) || egg || (gen != 4 && gen != 5)) return "";
+    const Companion::Metadata* meta = LegalMeta(*game);
+    if (!meta) return "";
+    std::vector<int> line{ species };
+    for (int round = 0; round < 3; round++)
+    {
+        int parent = -1;
+        for (int sp = 1; sp < (int)meta->evolutions.size() && parent < 0; sp++)
+            for (size_t at = 0; at + 6 <= meta->evolutions[sp].size(); at += 6)
+            {
+                const uint8_t* r = meta->evolutions[sp].data() + at;
+                if (!meta->EvoNone(r[0] | r[1] << 8) && meta->EvoTarget(r[4] | r[5] << 8) == line.back() && sp != line.back()) { parent = sp; break; }
+            }
+        if (parent <= 0) break;
+        line.push_back(parent);
+    }
+    std::string err, place;
+    int metLevel = 0;
+    for (int sp : line)
+    {
+        for (const auto& h : meta->WhereToFind(sp))
+        {
+            const int low = h.low > 0 ? h.low : 1;
+            if (low > level || PokemonHub::PlaceByName(s, box, slot, h.place) < 0) continue;
+            if (place.empty() || low < metLevel) { place = h.place; metLevel = low; }
+        }
+        if (!place.empty()) break;
+    }
+    time_t t = time(nullptr);
+    std::tm lt{};
+    if (const std::tm* q = std::localtime(&t)) lt = *q;
+    char today[16];
+    strftime(today, sizeof today, "%Y-%m-%d", &lt);
+    PokemonHub::SetMetDate(s, box, slot, today, err);
+    std::string said;
+    if (!place.empty())
+    {
+        PokemonHub::SetMetPlace(s, box, slot, PokemonHub::PlaceByName(s, box, slot, place), err);
+        PokemonHub::SetMetLevel(s, box, slot, metLevel, err);
+        said = "Met at " + CleanFont::Title(place) + " at Lv " + std::to_string(metLevel) + ", where it lives in this game.";
+    }
+    else said = "It is not in the wild in this game, so its met place was left as it was.";
+    int fixed = 0;
+    PokemonHub::FixLegal(s, box, slot, fixed, err);
+    fprintf(stderr, "[hub] auto-legal: %s (%d fixed)\n", said.c_str(), fixed);
+    return said;
+}
 inline void AddMoveProblems(const PokemonHub::Save& s, int box, int slot, PokemonHub::MonDetails& d)
 {
     MoverState& m = Mover();
@@ -5433,9 +5494,15 @@ inline std::string MoverDo(int row, int act)
             std::string made, err;
             int b = m.box, s = -1;
             std::vector<std::string> backups;
-            if (PokemonHub::ImportShowdown(*m.a, text, m.box, made, b, s, err) && PokemonHub::Commit(*m.a, err, &backups))
+            std::string legal;
+            auto importIt = [&]() {
+                if (!PokemonHub::ImportShowdown(*m.a, text, m.box, made, b, s, err)) return false;
+                legal = MoverAutoLegal(*m.a, b, s); // (met where it lives in this game, then Fix It)
+                return PokemonHub::Commit(*m.a, err, &backups);
+            };
+            if (importIt())
             {
-                m.msg = MonName(made) + " added to " + BoxLabel(m.a.get(), b) + ". The save was backed up first.";
+                m.msg = MonName(made) + " added to " + BoxLabel(m.a.get(), b) + ". " + (legal.empty() ? std::string() : legal + " ") + "The save was backed up first.";
                 const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, b, s, "en");
                 std::string mv;
                 for (const std::string& x : d.moves) if (!x.empty()) mv += (mv.empty() ? "" : ", ") + x;

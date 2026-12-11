@@ -1419,3 +1419,6 @@ With A GBA Game	GBA 소프트를 꽂고
 Swarm	대량발생
 more place	곳 더
 more places	곳 더
+Met at {} at Lv {}, where it lives in this game.	{}에서 Lv.{}로 만난 것으로 했습니다(이 게임에서 사는 곳).
+It is not in the wild in this game, so its met place was left as it was.	이 게임에서는 야생에 나오지 않아 만난 장소는 그대로입니다.
+{} added to {}.	{}을(를) {}에 넣었습니다.

@@ -1419,3 +1419,6 @@ With A GBA Game	Con un gioco GBA
 Swarm	Sciame
 more place	altro luogo
 more places	altri luoghi
+Met at {} at Lv {}, where it lives in this game.	Incontrato in {} al Lv. {}, dove vive in questo gioco.
+It is not in the wild in this game, so its met place was left as it was.	Non si trova allo stato selvatico in questo gioco, quindi il luogo d'incontro resta com'era.
+{} added to {}.	{} aggiunto a {}.

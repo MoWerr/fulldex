@@ -1419,3 +1419,6 @@ With A GBA Game	Con un juego de GBA
 Swarm	Aparición masiva
 more place	lugar más
 more places	lugares más
+Met at {} at Lv {}, where it lives in this game.	Encontrado en {} al Nv. {}, donde vive en este juego.
+It is not in the wild in this game, so its met place was left as it was.	No aparece en estado salvaje en este juego, así que su lugar de encuentro no se cambió.
+{} added to {}.	{} añadido a {}.

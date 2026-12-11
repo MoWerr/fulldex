@@ -1419,3 +1419,6 @@ With A GBA Game	Mit GBA-Spiel
 Swarm	Massenauftreten
 more place	weiterer Ort
 more places	weitere Orte
+Met at {} at Lv {}, where it lives in this game.	Getroffen: {} mit Lv. {}, wo es in diesem Spiel lebt.
+It is not in the wild in this game, so its met place was left as it was.	Es lebt in diesem Spiel nicht in freier Wildbahn, daher blieb sein Fundort unverändert.
+{} added to {}.	{} zu {} hinzugefügt.
