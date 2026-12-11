@@ -1,6 +1,8 @@
 #pragma once
 #include "bg_tasks.h"
 #include "version.h"
+#include "de_nouns.h"
+#include <unordered_set>
 #include <pthread.h>
 #include <functional>
 #include <chrono>
@@ -11902,19 +11904,38 @@ inline std::string SettingSentence(const std::string& s)
 {
     for (char ch : s) if (ch >= 'a' && ch <= 'z') return s;
     static const char* const keep[] = { "FPS", "HUD", "GBA", "DS", "3D", "2D", "PC", "OK", "B", "X", "L", "R", "ZL", "ZR", "MB", "GPU",
-                                        "CPU", "JIT", "LCD", "ROM", "ROMS", "SD", "HOME", "USB", "AUTO", "PS", "NDS", "UI", "4X", "2X", "16:9", "API" };
+                                        "CPU", "JIT", "LCD", "ROM", "ROMS", "SD", "HOME", "USB", "AUTO", "PS", "NDS", "UI", "4X", "2X", "16:9", "API",
+                                        // (game codes, file kinds and the like)
+                                        "ADAE", "ADAS", "APAE", "BPEE", "BPGE", "BPRE", "CPUE", "CPUF", "IPGE", "IPGF", "IPGS", "IPKE", "IPKF", "IPKI", "IPKS", "IRAF", "IRAO", "IRAS", "IRBF", "IRBO", "IRBS", "IRDF", "IRDO", "IRDS", "IREF", "IREO", "IRES", "ZCCI", "CIA", "NRO", "DMA", "DNS", "SDL", "ITCM", "VM", "VMS", "JPG", "PNG", "F11", "SHA256SUMS", "UDLR", "JJJJ", "HH", "MM", "TT" };
     static const std::pair<const char*, const char*> spelt[] = { { "POKEMON", "Pok\xC3\xA9mon" }, { "POKEDEX", "Pok\xC3\xA9" "dex" }, { "HUB", "Hub" },
         { "GITHUB", "GitHub" }, { "RETROACHIEVEMENTS", "RetroAchievements" }, { "XBOX", "Xbox" }, { "JOY", "Joy" },
         { "MISSIONCONTROL", "MissionControl" }, { "SYS", "sys" }, { "FULLDEX", "FullDex" }, { "WINDOWS", "Windows" }, { "MAC", "Mac" },
-        { "LINUX", "Linux" }, { "ANDROID", "Android" }, { "IPHONE", "iPhone" }, { "SWITCH", "Switch" }, { "STEAM", "Steam" }, { "STEAMGRIDDB", "SteamGridDB" }, { "TXT", "txt" } };
+        { "LINUX", "Linux" }, { "ANDROID", "Android" }, { "IPHONE", "iPhone" }, { "SWITCH", "Switch" }, { "STEAM", "Steam" }, { "STEAMGRIDDB", "SteamGridDB" }, { "TXT", "txt" },
+        { "GODMODE9", "GodMode9" }, { "ALTWFC", "AltWFC" }, { "WFZWEI", "WFZwei" }, { "RETROARCH", "RetroArch" }, { "SYNCTHING", "Syncthing" },
+        { "POK\xC3\x89MON", "Pok\xC3\xA9mon" }, { "POK\xC3\x89" "DEX", "Pok\xC3\xA9" "dex" }, { "POK\xC3\xA9MON", "Pok\xC3\xA9mon" }, { "FIRERED", "FireRed" }, { "LEAFGREEN", "LeafGreen" } };
+    // (GERMAN: its nouns keep their capital, de_nouns.h; DV, FP, KP and PKT are the games' own abbreviations.)
+    static const std::unordered_set<std::string> deNouns = [] {
+        std::unordered_set<std::string> set;
+        std::string w;
+        for (const char* p = DeNouns;; p++)
+        {
+            if (*p && *p != ' ') { w += *p; continue; }
+            if (!w.empty()) set.insert(w);
+            w.clear();
+            if (!*p) break;
+        }
+        return set;
+    }();
+    const bool german = !strcmp(UiLang::Codes[UiLang::lang], "de");
     std::string out;
     bool start = true;
+    int nth = 0; // (the word's place in its sentence)
     size_t i = 0;
     while (i < s.size())
     {
         size_t j = i;
         while (j < s.size() && ((s[j] >= 'A' && s[j] <= 'Z') || (s[j] >= '0' && s[j] <= '9') || (unsigned char)s[j] >= 0x80)) j++;
-        if (j == i) { out += s[i]; if (s[i] == '.' || s[i] == '!' || s[i] == '?') start = true; i++; continue; }
+        if (j == i) { out += s[i]; if (s[i] == '.' || s[i] == '!' || s[i] == '?') { start = true; nth = 0; } i++; continue; }
         std::string w = s.substr(i, j - i);
         bool kept = false;
         for (const char* k : keep) if (w == k) kept = true;
@@ -11934,9 +11955,14 @@ inline std::string SettingSentence(const std::string& s)
             kept = (k < s.size() && (s[k] == ':' || s[k] == '/')) || next.compare(0, 5, "PLAYS") == 0 || next.compare(0, 6, "BUTTON") == 0 ||
                    (!out.empty() && out.find_last_not_of(' ') != std::string::npos && out[out.find_last_not_of(' ')] == '/') || before == "the ";
         }
+        // (German: the games' abbreviations, US, the buttons A and Y (German has no such words), and the polite Sie.)
+        if (!kept && german && (w == "DV" || w == "DVS" || w == "FP" || w == "KP" || w == "PKT" || w == "US" || w == "USA" || w == "A" || w == "Y")) kept = true;
+        if (!kept && german && w == "SIE" && nth == 1) { w = "Sie"; kept = true; } // (HALTEN SIE: polite; UM SIE ZU: them)
+        if (!kept && german && deNouns.count(w)) { UiLang::LowerLatin(w, 1); kept = true; }
         if (!kept) UiLang::LowerLatin(w, start ? 1 : 0);
         out += w;
         start = false;
+        nth++;
         i = j;
     }
     return out;
