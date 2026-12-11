@@ -1241,3 +1241,13 @@ Year, Month And Day, Like 2008-03-15	연, 월, 일 (예: 2008-03-15)
 That place is not in this game	그 장소는 이 게임에 없습니다
 This game keeps no met date	이 게임은 만난 날짜를 기록하지 않습니다
 A date is a real day from 2000 to 2099	날짜는 2000년에서 2099년 사이의 실제 날짜입니다
+Check Its Moves	기술 확인
+The Bank has no game to check its moves against. Check it in a game's box.	뱅크에는 기술을 확인할 게임이 없습니다. 게임의 박스에서 확인하세요.
+The Bank has no game to check its moves against.	뱅크에는 기술을 확인할 게임이 없습니다.
+Check it in a game's box.	게임의 박스에서 확인하세요.
+The move check reads a DS game of Gen 4 or 5 for now.	기술 확인은 지금은 4세대와 5세대 DS 게임만 읽습니다.
+Could not read the game's data from its ROM.	ROM에서 게임 데이터를 읽지 못했습니다.
+Every move it knows can be learned in this game.	알고 있는 기술은 모두 이 게임에서 배울 수 있습니다.
+No way found to learn {}. An event or a trade may have taught it.	{}을(를) 배우는 방법을 찾지 못했습니다. 이벤트나 교환으로 배웠을 수 있습니다.
+No way found to learn {}.	{}을(를) 배우는 방법을 찾지 못했습니다.
+An event or a trade may have taught it.	이벤트나 교환으로 배웠을 수 있습니다.

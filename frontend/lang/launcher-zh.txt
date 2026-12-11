@@ -1241,3 +1241,13 @@ Year, Month And Day, Like 2008-03-15	年、月、日，例如2008-03-15
 That place is not in this game	本游戏中没有这个地点
 This game keeps no met date	本游戏不记录相遇日期
 A date is a real day from 2000 to 2099	日期必须是2000年到2099年之间的真实日期
+Check Its Moves	检查招式
+The Bank has no game to check its moves against. Check it in a game's box.	银行没有可用来检查招式的游戏。请在某个游戏的箱子里检查。
+The Bank has no game to check its moves against.	银行没有可用来检查招式的游戏。
+Check it in a game's box.	请在某个游戏的箱子里检查。
+The move check reads a DS game of Gen 4 or 5 for now.	招式检查目前只读取第4或第5世代的DS游戏。
+Could not read the game's data from its ROM.	无法从ROM读取游戏数据。
+Every move it knows can be learned in this game.	它会的招式都能在本游戏中学会。
+No way found to learn {}. An event or a trade may have taught it.	没有找到学会{}的方法。可能来自活动或交换。
+No way found to learn {}.	没有找到学会{}的方法。
+An event or a trade may have taught it.	可能来自活动或交换。

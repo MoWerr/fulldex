@@ -215,6 +215,9 @@ bool SetMetLevel(Save& save, int box, int slot, int level, std::string& error);
 bool SetMetPlace(Save& save, int box, int slot, int place, std::string& error);
 bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::string& error);
 std::string MetDateText(const Save& save, int box, int slot);
+// The numbers behind a Pokemon, for the checks the launcher makes on the game's own data: national species, form,
+// level, moves (0: none), generation (3 to 7) and whether it is an egg. False if no Pokemon is there.
+bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
 // A new nickname (12 letters at most; the species' own name: none).

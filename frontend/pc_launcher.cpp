@@ -1511,7 +1511,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "movesum", 7) || !strncmp(hb, "moveshowdown", 12)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; }
             // (movepk*:from,to (move, item, level): editing on, the first Pokemon's editor; then a move (SSR_EDIT_QUERY, the first found, into
             // move 2), the held item (the same) or the level (SSR_EDIT_QUERY as the level).)
-            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11) || !strncmp(hb, "movepkivs", 9) || !strncmp(hb, "movepkevs", 9) || !strncmp(hb, "movepkmore", 10))
+            if (!strncmp(hb, "movepkmove", 10) || !strncmp(hb, "movepkitem", 10) || !strncmp(hb, "movepklevel", 11) || !strncmp(hb, "movepkivs", 9) || !strncmp(hb, "movepkevs", 9) || !strncmp(hb, "movepkmore", 10) || !strncmp(hb, "movepkcheck", 11))
             {
                 Launcher::HubEditingSet(true);
                 Launcher::MoverOpenSaves();
@@ -1527,7 +1527,8 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 };
                 const char* q = getenv("SSR_EDIT_QUERY");
                 bool keepKb = false;
-                doAct("Edit");
+                if (!strncmp(hb, "movepkcheck", 11)) doAct("Check Its Moves");
+                else doAct("Edit");
                 if (!strncmp(hb, "movepkmove", 10) && doAct("Change A Move"))
                 {
                     Launcher::MoverDo(row, 1);

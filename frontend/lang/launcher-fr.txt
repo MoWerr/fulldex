@@ -1241,3 +1241,13 @@ Year, Month And Day, Like 2008-03-15	Année, mois et jour, comme 2008-03-15
 That place is not in this game	Ce lieu n'existe pas dans ce jeu
 This game keeps no met date	Ce jeu ne garde pas de date de rencontre
 A date is a real day from 2000 to 2099	Une date est un vrai jour entre 2000 et 2099
+Check Its Moves	Vérifier ses capacités
+The Bank has no game to check its moves against. Check it in a game's box.	La Banque n'a pas de jeu pour vérifier ses capacités. Vérifiez-le dans la boîte d'un jeu.
+The Bank has no game to check its moves against.	La Banque n'a pas de jeu pour vérifier ses capacités.
+Check it in a game's box.	Vérifiez-le dans la boîte d'un jeu.
+The move check reads a DS game of Gen 4 or 5 for now.	Pour l'instant, la vérification lit un jeu DS de 4e ou 5e génération.
+Could not read the game's data from its ROM.	Impossible de lire les données du jeu dans sa ROM.
+Every move it knows can be learned in this game.	Toutes ses capacités peuvent être apprises dans ce jeu.
+No way found to learn {}. An event or a trade may have taught it.	Aucun moyen trouvé d'apprendre {}. Un événement ou un échange a pu l'apprendre.
+No way found to learn {}.	Aucun moyen trouvé d'apprendre {}.
+An event or a trade may have taught it.	Un événement ou un échange a pu l'apprendre.

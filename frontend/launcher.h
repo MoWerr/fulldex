@@ -4659,6 +4659,7 @@ inline std::vector<std::string> MoverActions(int row)
             if (m.a && !m.a->ReadOnly()) g.push_back("Release " + std::to_string(m.picked.size()) + " Selected");
             g.push_back("Clear Selection");
         }
+        g.push_back("Check Its Moves");
         g.push_back("Edit");
         g.push_back("Copy As Showdown Text");
         return g;
@@ -4804,6 +4805,90 @@ inline int MoverRowAt(int x, int y)
     }
     return -1;
 }
+#ifdef SSR_POKEMON_HUB
+// CHECK ITS MOVES (PKHeX's legality idea, our own code on the game's own data): for a DS game of Gen 4 or 5, every
+// way a Pokemon learns moves, read once from the player's ROM and kept for that ROM: by level (its own and its
+// earlier forms', up to its level), machines, tutors and egg moves. A move none of them teaches is named; an event or
+// a trade may still explain it, so it is a question, not a verdict.
+struct LegalRom { std::string rom; bool ok = false; Companion::Metadata meta; };
+inline LegalRom& LegalCache() { static LegalRom r; return r; }
+inline const Companion::Metadata* LegalMeta(const Game& g)
+{
+    LegalRom& c = LegalCache();
+    if (c.rom == g.rom) return c.ok ? &c.meta : nullptr;
+    c.rom = g.rom; c.ok = false; c.meta = Companion::Metadata();
+    FILE* f = fopen(g.rom.c_str(), "rb");
+    if (!f) return nullptr;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n < 0x200 || n > 600L * 1024 * 1024) { fclose(f); return nullptr; }
+    std::vector<uint8_t> rom((size_t)n);
+    const bool read = fread(rom.data(), 1, rom.size(), f) == rom.size();
+    fclose(f);
+    if (!read) return nullptr;
+    const std::string code(rom.begin() + 0xC, rom.begin() + 0x10);
+    c.meta.Load(rom, code, Companion::ProfileFor(code, rom[0x1E]));
+    c.ok = !c.meta.learnsets.empty() || c.meta.engine.on;
+    return c.ok ? &c.meta : nullptr;
+}
+inline std::vector<int> LegalUnexplained(const Companion::Metadata& m, int species, int level, const int moves[4])
+{
+    // (Its earlier forms: the species whose evolutions reach it, back to the first.)
+    std::vector<int> line{ species };
+    for (int round = 0; round < 3; round++)
+    {
+        const int cur = line.back();
+        int parent = -1;
+        for (int s = 1; s < (int)m.evolutions.size() && parent < 0; s++)
+            for (size_t at = 0; at + 6 <= m.evolutions[s].size(); at += 6)
+            {
+                const uint8_t* r = m.evolutions[s].data() + at;
+                if (!m.EvoNone(r[0] | r[1] << 8) && m.EvoTarget(r[4] | r[5] << 8) == cur && s != cur) { parent = s; break; }
+            }
+        if (parent <= 0) break;
+        line.push_back(parent);
+    }
+    std::set<int> can;
+    for (int s : line)
+    {
+        for (const auto& l : m.LearnedMoves(s)) if (l.level <= level) can.insert(l.move);
+        for (int i : m.Machines(s))
+        {
+            if (m.engine.on && !m.engine.machines.empty()) { if (i >= 0 && i < (int)m.engine.machines.size()) can.insert((int)m.engine.machines[i]); }
+            else if (i >= 0 && i < (int)m.machineMoves.size()) can.insert((int)m.machineMoves[i]);
+        }
+        for (int t : m.Tutors(s)) can.insert(t);
+        for (int e : m.EggMoves(s)) can.insert(e);
+    }
+    std::vector<int> out;
+    for (int k = 0; k < 4; k++) if (moves[k] > 0 && !can.count(moves[k])) out.push_back(k);
+    return out;
+}
+inline std::string MoverCheckMoves(int box, int slot)
+{
+    MoverState& m = Mover();
+    if (!m.a) return "";
+    if (m.a->IsBank()) return "The Bank has no game to check its moves against. Check it in a game's box.";
+    const std::vector<MoverGame> gs = MoverGames();
+    const std::string path = m.from >= 0 && m.from < (int)gs.size() ? gs[m.from].path : std::string();
+    const Game* game = nullptr;
+    for (const HubGame& h : HubGames()) if (h.path == path) game = h.g;
+    int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
+    bool egg = false;
+    if (!PokemonHub::Basics(*m.a, box, slot, species, form, level, mv, gen, egg) || egg) return "";
+    if (!game || game->platform != DS || (gen != 4 && gen != 5)) return "The move check reads a DS game of Gen 4 or 5 for now.";
+    const Companion::Metadata* meta = LegalMeta(*game);
+    if (!meta) return "Could not read the game's data from its ROM.";
+    const std::vector<int> bad = LegalUnexplained(*meta, species, level, mv);
+    fprintf(stderr, "[hub] moves check: species %d Lv %d: %zu not found\n", species, level, bad.size());
+    if (bad.empty()) return "Every move it knows can be learned in this game.";
+    const PokemonHub::MonDetails d = PokemonHub::Details(*m.a, box, slot, HubLangCode());
+    std::string list;
+    for (size_t k = 0; k < bad.size(); k++) list += (k ? ", " : "") + d.moves[bad[k]];
+    return "No way found to learn " + list + ". An event or a trade may have taught it.";
+}
+#endif
 inline std::string MoverDo(int row, int act)
 {
     MoverState& m = Mover();
@@ -5028,6 +5113,13 @@ inline std::string MoverDo(int row, int act)
         Focus().pact = -1;
         MoverOpenSaves(true);
         Hub().version++;
+        return "";
+    }
+    if (a == "Check Its Moves")
+    {
+        const std::vector<PokemonHub::Mon> ms = MoverList();
+        const int k = row - MOVER_FIRST;
+        if (k >= 0 && k < (int)ms.size()) m.msg = MoverCheckMoves(ms[k].box, ms[k].slot);
         return "";
     }
     if (a == "Close Summary") { m.summary = false; m.editMenu = false; m.pickKind = 0; m.msg.clear(); Focus().pact = -1; return ""; }

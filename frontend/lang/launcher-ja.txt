@@ -1241,3 +1241,13 @@ Year, Month And Day, Like 2008-03-15	年・月・日（例: 2008-03-15）
 That place is not in this game	その場所はこのゲームにありません
 This game keeps no met date	このゲームは出会った日を記録しません
 A date is a real day from 2000 to 2099	日付は2000年から2099年の実在する日です
+Check Its Moves	わざをチェック
+The Bank has no game to check its moves against. Check it in a game's box.	バンクにはわざを確かめるゲームがありません。ゲームのボックスで確かめてください。
+The Bank has no game to check its moves against.	バンクにはわざを確かめるゲームがありません。
+Check it in a game's box.	ゲームのボックスで確かめてください。
+The move check reads a DS game of Gen 4 or 5 for now.	わざのチェックは今のところ第4・第5世代のDSのゲームだけです。
+Could not read the game's data from its ROM.	ROMからゲームのデータを読めませんでした。
+Every move it knows can be learned in this game.	覚えているわざはすべてこのゲームで覚えられます。
+No way found to learn {}. An event or a trade may have taught it.	{}を覚える方法が見つかりません。イベントや交換で覚えた可能性があります。
+No way found to learn {}.	{}を覚える方法が見つかりません。
+An event or a trade may have taught it.	イベントや交換で覚えた可能性があります。

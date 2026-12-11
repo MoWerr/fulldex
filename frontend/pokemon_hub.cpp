@@ -3781,6 +3781,19 @@ bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::str
     return true;
 }
 
+bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg)
+{
+    auto pk = save.d->At(box, slot);
+    if (!pk || !(int)(u16)pk->species()) return false;
+    species = (int)(u16)pk->species();
+    form = pk->alternativeForm();
+    level = pk->level();
+    for (int k = 0; k < 4; k++) moves[k] = (int)(u16)pk->move((u8)k);
+    gen = GenNumber(pk->generation());
+    egg = pk->egg();
+    return true;
+}
+
 std::string MetDateText(const Save& save, int box, int slot)
 {
     auto pk = save.d->At(box, slot);
