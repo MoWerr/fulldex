@@ -1383,3 +1383,14 @@ Saves found in other emulators are listed first, the newest at the top.	ほか�
 A file you choose, the import folder, or another emulator's save	選んだファイル、インポートフォルダー、ほかのエミュレーターのセーブ
 From the import folder, or another emulator's save	インポートフォルダー、またはほかのエミュレーターのセーブから
 Import {}?	{}をインポートしますか？
+It replaces {}'s save.	{}のセーブと入れ替わります。
+Yours is backed up first, so Restore A Backup can bring it back.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、「バックアップを戻す」で戻せます。新しいセーブはクラウドに送られます。
+Imported {}.	{}をインポートしました。
+Not imported: {}.	インポートしませんでした：{}。
+It cannot be read.	読み込めません。
+Not imported: your save could not be backed up first.	インポートしませんでした：今のセーブを先にバックアップできませんでした。
+Choose the save to bring in.	取り込むセーブを選んでください。
+Your save as it is now is backed up first.	今のセーブは先にバックアップされます。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	今のセーブは先にバックアップされ、新しいセーブはクラウドに送られます。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav（またはDeSmuMEの.dsv）をセーブの横のインポートフォルダーに入れて、ここで選んでください。

@@ -1383,3 +1383,14 @@ Saves found in other emulators are listed first, the newest at the top.	在其�
 A file you choose, the import folder, or another emulator's save	选择的文件、导入文件夹或其他模拟器的存档
 From the import folder, or another emulator's save	来自导入文件夹或其他模拟器的存档
 Import {}?	导入{}？
+It replaces {}'s save.	它会替换{}的存档。
+Yours is backed up first, so Restore A Backup can bring it back.	你的存档会先备份，可用“恢复备份”找回。
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	你的存档会先备份，可用“恢复备份”找回，新存档会上传到云端。
+Imported {}.	已导入{}。
+Not imported: {}.	未导入：{}。
+It cannot be read.	无法读取。
+Not imported: your save could not be backed up first.	未导入：无法先备份你的存档。
+Choose the save to bring in.	选择要导入的存档。
+Your save as it is now is backed up first.	当前存档会先备份。
+Your save as it is now is backed up first, and the new one goes up to the cloud.	当前存档会先备份，新存档会上传到云端。
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	把.sav（或DeSmuME的.dsv）放进存档旁的导入文件夹，然后在这里选择。

@@ -1383,3 +1383,14 @@ Saves found in other emulators are listed first, the newest at the top.	Les sauv
 A file you choose, the import folder, or another emulator's save	Un fichier choisi, le dossier d'import ou un autre émulateur
 From the import folder, or another emulator's save	Du dossier d'import ou d'un autre émulateur
 Import {}?	Importer {} ?
+It replaces {}'s save.	Elle remplace la sauvegarde de {}.
+Yours is backed up first, so Restore A Backup can bring it back.	La tienne est d'abord sauvegardée, pour que « Restaurer une sauvegarde » puisse la ramener.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	La tienne est d'abord sauvegardée, pour que « Restaurer une sauvegarde » puisse la ramener, et la nouvelle part dans le cloud.
+Imported {}.	{} importée.
+Not imported: {}.	Non importée : {}.
+It cannot be read.	Elle est illisible.
+Not imported: your save could not be backed up first.	Non importée : ta sauvegarde n'a pas pu être copiée avant.
+Choose the save to bring in.	Choisis la sauvegarde à importer.
+Your save as it is now is backed up first.	Ta sauvegarde actuelle est copiée avant.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Ta sauvegarde actuelle est copiée avant, et la nouvelle part dans le cloud.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Mets un .sav (ou un .dsv de DeSmuME) dans le dossier d'import à côté de tes sauvegardes, puis choisis-le ici.

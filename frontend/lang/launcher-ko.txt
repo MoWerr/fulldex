@@ -1383,3 +1383,14 @@ Saves found in other emulators are listed first, the newest at the top.	다른 �
 A file you choose, the import folder, or another emulator's save	고른 파일, 가져오기 폴더 또는 다른 에뮬레이터의 세이브
 From the import folder, or another emulator's save	가져오기 폴더 또는 다른 에뮬레이터의 세이브에서
 Import {}?	{}을(를) 가져올까요?
+It replaces {}'s save.	{}의 세이브를 대신합니다.
+Yours is backed up first, so Restore A Backup can bring it back.	지금 세이브는 먼저 백업되어 "백업 복원"로 되돌릴 수 있습니다.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되어 "백업 복원"로 되돌릴 수 있고, 새 세이브는 클라우드에 올라갑니다.
+Imported {}.	{}을(를) 가져왔습니다.
+Not imported: {}.	가져오지 않음: {}.
+It cannot be read.	읽을 수 없습니다.
+Not imported: your save could not be backed up first.	가져오지 않음: 지금 세이브를 먼저 백업하지 못했습니다.
+Choose the save to bring in.	가져올 세이브를 고르세요.
+Your save as it is now is backed up first.	지금 세이브는 먼저 백업됩니다.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	지금 세이브는 먼저 백업되고, 새 세이브는 클라우드에 올라갑니다.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	.sav(또는 DeSmuME의 .dsv)를 세이브 옆의 가져오기 폴더에 넣고 여기서 고르세요.

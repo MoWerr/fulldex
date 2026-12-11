@@ -1383,3 +1383,14 @@ Saves found in other emulators are listed first, the newest at the top.	Spielst�
 A file you choose, the import folder, or another emulator's save	Eine gewählte Datei, der Importordner oder ein anderer Emulator
 From the import folder, or another emulator's save	Aus dem Importordner oder einem anderen Emulator
 Import {}?	{} importieren?
+It replaces {}'s save.	Er ersetzt den Spielstand von {}.
+Yours is backed up first, so Restore A Backup can bring it back.	Deiner wird vorher gesichert, damit „Sicherung wiederherstellen“ ihn zurückholen kann.
+Yours is backed up first, so Restore A Backup can bring it back, and the new one goes up to the cloud.	Deiner wird vorher gesichert, damit „Sicherung wiederherstellen“ ihn zurückholen kann, und der neue kommt in die Cloud.
+Imported {}.	{} importiert.
+Not imported: {}.	Nicht importiert: {}.
+It cannot be read.	Er kann nicht gelesen werden.
+Not imported: your save could not be backed up first.	Nicht importiert: Dein Spielstand konnte vorher nicht gesichert werden.
+Choose the save to bring in.	Wähle den Spielstand, den du übernehmen willst.
+Your save as it is now is backed up first.	Dein jetziger Spielstand wird vorher gesichert.
+Your save as it is now is backed up first, and the new one goes up to the cloud.	Dein jetziger Spielstand wird vorher gesichert, und der neue kommt in die Cloud.
+Put a .sav (or a DeSmuME .dsv) in the import folder beside your saves, then choose it here.	Lege eine .sav (oder eine .dsv von DeSmuME) in den Importordner neben deinen Spielständen und wähle sie hier.
