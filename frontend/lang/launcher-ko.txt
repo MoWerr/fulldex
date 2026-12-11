@@ -1351,3 +1351,12 @@ Bag	가방
 Pockets	주머니
 Items kept here can go into any of your games that has them.	여기 보관한 도구는 그 도구가 있는 어느 게임으로든 옮길 수 있습니다.
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	주머니를 고른 뒤 도구를 골라 개수를 바꾸거나 도구 뱅크에 넣습니다.
+Lay Out A Living Dex	리빙 도감으로 정리
+Yes, Lay It Out	예, 정리하기
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	뱅크 전체를 도감 순서로 정리합니다. 종마다 한 마리를 제자리에, 나머지는 그 뒤에 둡니다. 먼저 뱅크를 백업합니다.
+Laid out {} kinds in Pokédex order.	{}종을 도감 순서로 정리했습니다.
+Nothing is missing.	빠진 것이 없습니다.
+Missing {}: {}.	빠진 {}종: {}.
+{} more after them.	그 뒤에 {}마리 더.
+Could not lay it out.	정리하지 못했습니다.
+The Bank is empty	뱅크가 비어 있습니다

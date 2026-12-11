@@ -1336,3 +1336,12 @@ Bag	Mochila
 Pockets	Bolsos
 Items kept here can go into any of your games that has them.	Os itens guardados aqui podem ir para qualquer jogo seu que os tenha.
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	Escolha um bolso e depois um item para mudar a quantidade ou guardá-lo no banco de itens.
+Lay Out A Living Dex	Montar uma Pokédex viva
+Yes, Lay It Out	Sim, montar
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Isto coloca todo o Banco na ordem da Pokédex: um de cada espécie no seu lugar e os outros depois. O Banco tem uma cópia feita antes.
+Laid out {} kinds in Pokédex order.	{} espécies na ordem da Pokédex.
+Nothing is missing.	Não falta nada.
+Missing {}: {}.	Faltam {}: {}.
+{} more after them.	Mais {} depois.
+Could not lay it out.	Não foi possível montar.
+The Bank is empty	O Banco está vazio

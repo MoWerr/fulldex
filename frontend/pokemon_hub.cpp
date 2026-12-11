@@ -3560,6 +3560,53 @@ std::vector<std::pair<int, std::string>> BagChoices(const Save& save, const std:
     return starts;
 }
 
+bool LivingDex(Save& bank, int& placed, int& extra, std::vector<int>& missing, std::string& error)
+{
+    placed = extra = 0;
+    missing.clear();
+    if (!bank.d->bank) { error = "THE LIVING DEX IS LAID OUT IN THE BANK"; return false; }
+    auto& bx = bank.d->boxes;
+    struct One { Save::Impl::Slot slot; int species = 0; };
+    std::vector<One> all;
+    int top = 0;
+    for (int b = 0; b < (int)bx.size(); b++)
+        for (int i = 0; i < (int)bx[b].slots.size(); i++)
+        {
+            const Save::Impl::Slot& x = bx[b].slots[i];
+            if (x.data.empty()) continue;
+            One o; o.slot = x;
+            if (x.hackGame.empty()) if (auto pk = bank.d->At(b, i)) if (!pk->egg()) o.species = (int)(u16)pk->species();
+            top = std::max(top, o.species);
+            all.push_back(o);
+        }
+    if (all.empty()) { error = "THE BANK IS EMPTY"; return false; }
+    int upTo = 151;
+    for (int end : { 151, 251, 386, 493, 649, 721, 809 }) { upTo = end; if (top <= end) break; }
+    std::vector<int> first(upTo + 1, -1);
+    std::vector<int> rest;
+    for (int k = 0; k < (int)all.size(); k++)
+    {
+        const int sp = all[k].species;
+        if (sp > 0 && sp <= upTo && first[sp] < 0) first[sp] = k;
+        else rest.push_back(k);
+    }
+    const int dexBoxes = (upTo + 29) / 30, restBoxes = ((int)rest.size() + 29) / 30;
+    std::vector<Save::Impl::BankBox> nb(dexBoxes + restBoxes);
+    for (int b = 0; b < dexBoxes; b++) nb[b].name = std::to_string(b * 30 + 1) + "-" + std::to_string(std::min(upTo, (b + 1) * 30));
+    for (int sp = 1; sp <= upTo; sp++)
+    {
+        if (first[sp] < 0) { missing.push_back(sp); continue; }
+        nb[(sp - 1) / 30].slots[(sp - 1) % 30] = all[first[sp]].slot;
+        placed++;
+    }
+    for (int k = 0; k < (int)rest.size(); k++) nb[dexBoxes + k / 30].slots[k % 30] = all[rest[k]].slot;
+    extra = (int)rest.size();
+    bx = nb;
+    BankKeepSpare(bx);
+    bank.d->changed = true;
+    return true;
+}
+
 Report NuzlockeReport(const std::string& savePath, const std::string& lang)
 {
     Report r;

@@ -1351,3 +1351,12 @@ Bag	背包
 Pockets	口袋
 Items kept here can go into any of your games that has them.	这里保存的道具可以放入任何拥有它们的游戏。
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	选择一个口袋，再选择道具来更改数量或放入道具银行。
+Lay Out A Living Dex	排成活体图鉴
+Yes, Lay It Out	是，开始排列
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	这会把整个银行按图鉴顺序排列：每种一只放在各自的位置，其余放在后面。会先备份银行。
+Laid out {} kinds in Pokédex order.	已按图鉴顺序排列{}种。
+Nothing is missing.	没有缺少的。
+Missing {}: {}.	缺少{}种：{}。
+{} more after them.	后面还有{}只。
+Could not lay it out.	无法排列。
+The Bank is empty	银行是空的

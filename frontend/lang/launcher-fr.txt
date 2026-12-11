@@ -1351,3 +1351,12 @@ Bag	Sac
 Pockets	Poches
 Items kept here can go into any of your games that has them.	Les objets gardés ici peuvent aller dans n'importe lequel de vos jeux qui les a.
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	Choisissez une poche, puis un objet pour changer le nombre ou le mettre dans la banque d'objets.
+Lay Out A Living Dex	Ranger un Pokédex vivant
+Yes, Lay It Out	Oui, ranger
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Cela range toute la Banque dans l'ordre du Pokédex : un de chaque espèce à sa place, les autres ensuite. La Banque est sauvegardée avant.
+Laid out {} kinds in Pokédex order.	{} espèces rangées dans l'ordre du Pokédex.
+Nothing is missing.	Il ne manque rien.
+Missing {}: {}.	Il en manque {} : {}.
+{} more after them.	{} de plus ensuite.
+Could not lay it out.	Impossible de ranger.
+The Bank is empty	La Banque est vide

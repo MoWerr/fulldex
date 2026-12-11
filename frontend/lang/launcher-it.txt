@@ -1351,3 +1351,12 @@ Bag	Borsa
 Pockets	Tasche
 Items kept here can go into any of your games that has them.	Gli strumenti tenuti qui possono andare in qualunque tuo gioco che li abbia.
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	Scegli una tasca, poi uno strumento per cambiarne il numero o metterlo nella banca strumenti.
+Lay Out A Living Dex	Disponi un Pokédex vivente
+Yes, Lay It Out	Sì, disponilo
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	Questo mette tutta la Banca in ordine di Pokédex: uno per specie al suo posto, tutti gli altri dopo. Prima si fa una copia della Banca.
+Laid out {} kinds in Pokédex order.	{} specie disposte in ordine di Pokédex.
+Nothing is missing.	Non manca nulla.
+Missing {}: {}.	Mancano {}: {}.
+{} more after them.	Altri {} dopo.
+Could not lay it out.	Impossibile disporlo.
+The Bank is empty	La Banca è vuota

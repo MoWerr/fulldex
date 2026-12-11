@@ -1351,3 +1351,12 @@ Bag	バッグ
 Pockets	ポケット
 Items kept here can go into any of your games that has them.	ここのどうぐは、その道具があるどのゲームにも入れられます。
 Choose a pocket, then an item to change how many or to put it in the Items Bank.	ポケットを選び、どうぐを選んで数を変えるか、どうぐバンクに入れます。
+Lay Out A Living Dex	リビング図鑑に並べる
+Yes, Lay It Out	はい、並べる
+This puts the whole Bank in Pokédex order: one of each kind in its own place, every other one after. The Bank is backed up first.	バンク全体を図鑑順に並べます。各種1匹をそれぞれの場所に、ほかはその後ろに。先にバンクをバックアップします。
+Laid out {} kinds in Pokédex order.	{}種を図鑑順に並べました。
+Nothing is missing.	足りないものはありません。
+Missing {}: {}.	足りない{}種：{}。
+{} more after them.	その後ろにほか{}匹。
+Could not lay it out.	並べられませんでした。
+The Bank is empty	バンクは空です

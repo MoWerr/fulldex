@@ -258,6 +258,10 @@ bool AddBagItem(Save& save, int id, int count, std::string& error);
 std::vector<std::pair<int, std::string>> BagChoices(const Save& save, const std::string& query, const std::string& lang, size_t max);
 std::string ItemName(int id, const std::string& lang);
 int BagPouchOf(const Save& save, int id);
+// LIVING DEX AUTOPILOT (PKForge's): the whole Bank in Pokedex order, one of each kind in its own place (box 1 holds
+// numbers 1 to 30, and so on), every other one after, as they are (a ROM hack's Pokemon too). Up to the end of the
+// newest generation it holds. missing: the numbers it has none of.
+bool LivingDex(Save& bank, int& placed, int& extra, std::vector<int>& missing, std::string& error);
 bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
 
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.

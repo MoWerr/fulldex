@@ -3682,6 +3682,7 @@ struct MoverState
     // (THE BAG and THE ITEMS BANK: bagLevel 1 the pockets, 2 a pocket's items (bagPage of them), 3 items found to
     // add, 4 an item's actions, 5 the Items Bank.)
     int bagLevel = 0, bagPouch = 0, bagSlot = -1, bagPage = 0;
+    bool dexAsk = false; // (LIVING DEX AUTOPILOT: asked to go ahead)
     std::vector<std::pair<int, std::string>> bagFound;
     std::vector<FoundMon> found;
     std::string findQuery; // (CHANGE MANY, PKHeX's batch editor: one change for the selected, or for the whole box)
@@ -4688,6 +4689,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
         const bool canBatch = lockable && !locked && HubEditing() && !MonsIn(m.a.get(), m.box).empty();
         if (m.bagLevel) return BagActions();
+        if (m.dexAsk) return { "Yes, Lay It Out", "Cancel" };
         if (m.findMenu)
         {
             std::vector<std::string> w;
@@ -4716,6 +4718,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (canImport) v.push_back("Import Showdown Text");
         if (canBatch) v.push_back("Change Many");
         if (m.a) v.push_back("Find A Pok\xC3\xA9mon");
+        if (m.a && m.a->IsBank() && HubEditing() && m.a->Boxes() > 0) v.push_back("Lay Out A Living Dex");
         if (m.a && !m.a->IsBank() && !m.a->ReadOnly() && !m.a->HackLayout().size()) v.push_back("Open The Bag");
         return v;
     }
@@ -5255,6 +5258,33 @@ inline std::string MoverDo(int row, int act)
         }
         if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
         if (m.bagLevel) { BagDo(act); return ""; }
+        if (a == "Lay Out A Living Dex")
+        {
+            m.dexAsk = true; Focus().pact = 1;
+            m.msg = "This puts the whole Bank in Pok\xC3\xA9" "dex order: one of each kind in its own place, every other one after. The Bank is backed up first.";
+            return "";
+        }
+        if (m.dexAsk && a == "Yes, Lay It Out" && m.a)
+        {
+            m.dexAsk = false;
+            int placed = 0, extra = 0;
+            std::vector<int> missing;
+            std::string err;
+            std::vector<std::string> backups;
+            if (!PokemonHub::LivingDex(*m.a, placed, extra, missing, err) || !PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not lay it out. " + SettingSentence(err);
+            else
+            {
+                std::string names;
+                for (size_t k = 0; k < missing.size() && k < 5; k++) names += (k ? ", " : "") + MonName(PokemonHub::DexSpeciesInfo(missing[k]).name);
+                m.msg = "Laid out " + std::to_string(placed) + " kinds in Pok\xC3\xA9" "dex order." + (missing.empty() ? std::string(" Nothing is missing.") : " Missing " + std::to_string(missing.size()) + ": " + names + (missing.size() > 5 ? ", ..." : "") + ".")
+                      + (extra ? " " + std::to_string(extra) + " more after them." : std::string());
+            }
+            m.box = 0;
+            Focus().pact = -1;
+            MoverOpenSaves(true);
+            Hub().version++;
+            return "";
+        }
         if (a == "Open The Bag") { m.bagLevel = 1; m.bagPage = 0; Focus().pact = 0; m.msg.clear(); return ""; }
         if (a == "Find A Pok\xC3\xA9mon" || (m.findMenu && a == "Search Again")) { GlassFocus& K = Focus(); K.kbFor = 21; K.text = m.findQuery; K.dialog = 3; K.drow = 0; return ""; }
         if (m.findMenu && a != "Cancel" && act >= 0 && act < (int)m.found.size())
@@ -5280,7 +5310,7 @@ inline std::string MoverDo(int row, int act)
         }
         if (m.batchMenu && a == "Set Level For Each") { GlassFocus& K = Focus(); K.kbFor = 20; K.text = ""; K.dialog = 3; K.drow = 0; return ""; }
         if (m.batchMenu && a != "Cancel") { MoverBatch(a, ""); return ""; }
-        if (a == "Cancel") { m.sortMenu = false; m.importMenu = false; m.batchMenu = false; m.findMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
+        if (a == "Cancel") { m.sortMenu = false; m.importMenu = false; m.batchMenu = false; m.findMenu = false; m.dexAsk = false; m.msg.clear(); Focus().pact = -1; return ""; }
         if (a.rfind("Sort By", 0) == 0 && m.a)
         {
             m.sortMenu = false;

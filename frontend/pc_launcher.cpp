@@ -1507,6 +1507,24 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movedex", 7))
+            {
+                // (Living Dex Autopilot on the left game, the Bank: SSR_EDIT_DO "ask" stops at the question.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Focus().prow = 1;
+                auto act = [&](const std::string& want) {
+                    const auto acts = Launcher::MoverActions(1);
+                    for (size_t k = 0; k < acts.size(); k++) if (acts[k] == want) { Launcher::MoverDo(1, (int)k); return true; }
+                    fprintf(stderr, "[hub] test: no action %s\n", want.c_str()); return false; };
+                const char* dd = getenv("SSR_EDIT_DO");
+                if (act("Lay Out A Living Dex") && !(dd && !strcmp(dd, "ask"))) act("Yes, Lay It Out");
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                if (Launcher::Mover().a)
+                    for (int b = 0; b < Launcher::Mover().a->Boxes(); b++)
+                        for (const PokemonHub::Mon& mo : Launcher::Mover().a->Box(b))
+                            fprintf(stderr, "[hub] test: box %d (%s) slot %d: #%d\n", b + 1, Launcher::Mover().a->BoxName(b).c_str(), mo.slot + 1, mo.species);
+            }
             if (!strncmp(hb, "movebag", 7))
             {
                 // (The Bag: SSR_EDIT_DO a path of choices by number, "1,3" (a pocket, an item...), or by name; then
