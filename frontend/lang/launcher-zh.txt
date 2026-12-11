@@ -1182,3 +1182,4 @@ Wallpaper {} of {}. The save was backed up first.	壁纸 {}/{}。存档已先备
 Could not change the wallpaper. {}	无法更换壁纸。{}
 Choose A Game On The Main Screen	在主屏幕上选择一个游戏
 Ball	球
+Never	从未

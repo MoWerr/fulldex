@@ -1182,3 +1182,4 @@ Wallpaper {} of {}. The save was backed up first.	배경 {}/{}. 세이브 파일
 Could not change the wallpaper. {}	배경을 바꿀 수 없습니다. {}
 Choose A Game On The Main Screen	메인 화면에서 게임을 선택하세요
 Ball	볼
+Never	없음

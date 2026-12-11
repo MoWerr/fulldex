@@ -1182,3 +1182,4 @@ Wallpaper {} of {}. The save was backed up first.	Hintergrund {} von {}. Der Spi
 Could not change the wallpaper. {}	Der Hintergrund konnte nicht geändert werden. {}
 Choose A Game On The Main Screen	Wähle ein Spiel auf dem Hauptbildschirm
 Ball	Ball
+Never	Nie

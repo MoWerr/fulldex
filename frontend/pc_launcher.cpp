@@ -4881,17 +4881,12 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         if(SDL_GetTicks()-libraryDisplayCheck>=500 || libraryDisplayCheck==0)
         {
             libraryDisplayCheck=SDL_GetTicks();
-            // (Second screen: the game's artwork when that is turned on; with two screens chosen, the Pokemon
-            // inspector while Move Pokemon is open.)
-#ifdef SSR_POKEMON_HUB
-            const bool inspector=Launcher::ConfigValue(fo.cfg,"view")=="top"&&Launcher::Mover().open;
-#else
-            const bool inspector=false;
-#endif
-            const bool enabled=Launcher::ConfigValue(fo.cfg,"extra_second_artwork")=="1"||inspector;
+            // (Second screen: whenever the device has one, unless SECOND SCREEN is turned off in Settings.)
+            const bool enabled=Launcher::ConfigValue(fo.cfg,"launcher_second")!="0";
             if(enabled&&!libraryDisplay)
             {
                 libraryDisplay=std::make_unique<AndroidSecondScreen>(true);
+                libraryDisplay->Launcher(true);
                 SecondInputTicks()=SDL_GetTicks();
                 // (Any press or touch: the second screen wakes; five minutes without one: dark.)
                 static bool watching=false;

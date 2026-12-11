@@ -1182,3 +1182,4 @@ Wallpaper {} of {}. The save was backed up first.	Fondo {} de {}. Antes se hizo 
 Could not change the wallpaper. {}	No se pudo cambiar el fondo. {}
 Choose A Game On The Main Screen	Elige un juego en la pantalla principal
 Ball	Ball
+Never	Nunca

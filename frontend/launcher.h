@@ -3277,7 +3277,7 @@ inline int SetupPick(const std::string& pick)
     if (pick == "#done" || pick == "#close" || pick.empty()) { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 1; }
     if (pick == "#roms") { SetConfigLine(cfg, "setup_done", "1"); Focus().dialog = 0; return 2; }
     if (!pick.compare(0, 4, "#go|")) { OpenSetup(next); return 0; }
-    if (!pick.compare(0, 7, "#second")) { SetConfigLine(cfg, "view", "top"); SetConfigLine(cfg, "extra_second_artwork", "1"); OpenSetup(next); return 3; }
+    if (!pick.compare(0, 7, "#second")) { SetConfigLine(cfg, "view", "top"); OpenSetup(next); return 3; }
     const size_t eq = pick.find('=');
     if (eq != std::string::npos && eq < bar) SetConfigLine(cfg, pick.substr(0, eq), pick.substr(eq + 1, bar - eq - 1));
     OpenSetup(next);
@@ -7587,6 +7587,7 @@ inline void DrawSecondScreen(Canvas& c, const Game* g, const Canvas* main, bool 
 #endif
     DrawSecondGameCard(c, g, main);
 }
+#define HELP_LAUNCHER_SECOND "WITH TWO SCREENS, THE LAUNCHER SHOWS THE CHOSEN GAME, THE HUB'S POKEMON AND THE POKEDEX ENTRY ON THE SECOND ONE. IT GOES DARK AFTER 5 MINUTES WITHOUT INPUT. TURN IT OFF TO KEEP THE LAUNCHER ON ONE SCREEN; GAMES HAVE THEIR OWN SECOND SCREEN CHOICE IN THEIR DISPLAY MENU."
 inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 {
     LayoutPreviews().clear();
@@ -11358,6 +11359,9 @@ inline std::vector<Setting> SettingsList()
                   "MERGED: THE ONE WIDESCREEN PICTURE. THE OTHERS SHOW THE TWO DS SCREENS LAID OUT AS ON OTHER EMULATORS." });
     l.push_back({ "large_screen", "LARGE SCREEN", { { "auto", "AUTO" }, { "top", "TOP" }, { "bottom", "BOTTOM" } }, "auto",
                   "FOR THE LAYOUTS WITH A LARGE AND A SMALL SCREEN: WHICH ONE IS LARGE. AUTO FOLLOWS WHAT THE GAME IS DOING." });
+#ifdef __ANDROID__
+    l.push_back({ "launcher_second", "SECOND SCREEN", onOff, "1", HELP_LAUNCHER_SECOND });
+#endif
     l.push_back({ "fps60", "60 FPS", onOff, "1", "ON: THE 3D WORLD GETS IN-BETWEEN FRAMES AND MOVES AT 60 FRAMES A SECOND (THE GAMES DRAW IT AT 30). OFF: 30 AS ON A DS." });
 #ifndef SSR_PHONE
     l.push_back({ "fullscreen", "BORDERLESS FULLSCREEN", onOff, "1", "ON: FILLS YOUR SCREEN AS A BORDERLESS WINDOW AT ITS OWN RESOLUTION. SWITCHING TO OTHER WINDOWS IS INSTANT. F11 DOES THE SAME." });
@@ -11542,7 +11546,7 @@ inline int GroupOf(const Setting& s)
     if (!strcmp(s.key, "list_lang")) return 0;
     if (!strncmp(s.key, "list_", 5)) return 6;
     if (!strcmp(s.key, "ra") || !strcmp(s.key, "!ra_login")) return 7;
-    static const char* display[] = { "view", "large_screen", "fullscreen", "aspect", "smooth", "screen_filter", "gba_lcd", "battle_buttons", "show_fps", "ui_size" };
+    static const char* display[] = { "view", "large_screen", "launcher_second", "fullscreen", "aspect", "smooth", "screen_filter", "gba_lcd", "battle_buttons", "show_fps", "ui_size" };
     static const char* controls[] = { "start_button", "buttons", "pad_touch", "fast_button" };
     for (const char* k : display)
         if (!strcmp(s.key, k)) return 1;
@@ -11899,7 +11903,7 @@ inline std::string SettingSentence(const std::string& s)
     for (char ch : s) if (ch >= 'a' && ch <= 'z') return s;
     static const char* const keep[] = { "FPS", "HUD", "GBA", "DS", "3D", "2D", "PC", "OK", "B", "X", "L", "R", "ZL", "ZR", "MB", "GPU",
                                         "CPU", "JIT", "LCD", "ROM", "ROMS", "SD", "HOME", "USB", "AUTO", "PS", "NDS", "UI", "4X", "2X", "16:9", "API" };
-    static const std::pair<const char*, const char*> spelt[] = { { "POKEMON", "Pok\xC3\xA9mon" }, { "POKEDEX", "Pok\xC3\xA9" "dex" },
+    static const std::pair<const char*, const char*> spelt[] = { { "POKEMON", "Pok\xC3\xA9mon" }, { "POKEDEX", "Pok\xC3\xA9" "dex" }, { "HUB", "Hub" },
         { "GITHUB", "GitHub" }, { "RETROACHIEVEMENTS", "RetroAchievements" }, { "XBOX", "Xbox" }, { "JOY", "Joy" },
         { "MISSIONCONTROL", "MissionControl" }, { "SYS", "sys" }, { "FULLDEX", "FullDex" }, { "WINDOWS", "Windows" }, { "MAC", "Mac" },
         { "LINUX", "Linux" }, { "ANDROID", "Android" }, { "IPHONE", "iPhone" }, { "SWITCH", "Switch" }, { "STEAM", "Steam" }, { "STEAMGRIDDB", "SteamGridDB" }, { "TXT", "txt" } };
