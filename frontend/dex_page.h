@@ -127,7 +127,7 @@ inline CombinedDex& DexNow()
     for (const MoverGame& g : gs)
     {
         const std::string name = g.name.substr(0, g.name.find("  \xC2\xB7  "));
-        auto own = [&d](const PokemonHub::Save& sv) {
+        auto own = [](const PokemonHub::Save& sv) { // (d is static: used, not captured)
             for (int b = 0; b < sv.Boxes(); b++)
                 for (const PokemonHub::Mon& mo : sv.Box(b)) if (!mo.egg && mo.species > 0 && mo.species < (int)d.owned.size()) d.owned[mo.species] = 1;
             for (const PokemonHub::Mon& mo : PokemonHub::Party(sv)) if (!mo.egg && mo.species > 0 && mo.species < (int)d.owned.size()) d.owned[mo.species] = 1;
