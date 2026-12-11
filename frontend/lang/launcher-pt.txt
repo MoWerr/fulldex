@@ -1300,3 +1300,39 @@ Find A Pokemon	Encontrar um Pokémon
 A Name, A Move, A Trainer Or Shiny	Um nome, um golpe, um Treinador ou brilhante
 Found it.	Encontrado.
 shiny	brilhante
+Open The Bag	Abrir a Mochila
+Items	Itens
+Key Items	Itens-chave
+TMs And HMs	TMs e HMs
+Mail	Cartas
+Medicine	Remédios
+Berries	Frutas
+Poké Balls	Poké Bolas
+Battle Items	Itens de batalha
+Candies	Doces
+Z-Crystals	Cristais Z
+Treasures	Tesouros
+PC Items	Itens do PC
+Other Items	Outros itens
+Items Bank	Banco de itens
+Next Page	Próxima página
+Previous Page	Página anterior
+Add An Item	Adicionar um item
+Change The Number	Mudar a quantidade
+Put In The Items Bank	Guardar no banco de itens
+HOW MANY	QUANTOS
+How Many	Quantos
+A Number; 0 Takes It Away	Um número; 0 tira
+Added.	Adicionado.
+Put in the Items Bank.	Guardado no banco de itens.
+Taken into this game.	Trazido para este jogo.
+Could not write the Items Bank.	Não foi possível gravar o banco de itens.
+Turn on editing to change the bag.	Ligue a edição para mudar a Mochila.
+That is more than the pocket holds	É mais do que o bolso comporta
+That pocket is full	Esse bolso está cheio
+There is nothing there	Não há nada aí
+Type a number	Digite um número
+Bag	Mochila
+Pockets	Bolsos
+Items kept here can go into any of your games that has them.	Os itens guardados aqui podem ir para qualquer jogo seu que os tenha.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Escolha um bolso e depois um item para mudar a quantidade ou guardá-lo no banco de itens.

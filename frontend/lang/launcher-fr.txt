@@ -1315,3 +1315,39 @@ Find A Pokemon	Trouver un Pokémon
 A Name, A Move, A Trainer Or Shiny	Un nom, une capacité, un Dresseur ou chromatique
 Found it.	Trouvé.
 shiny	chromatique
+Open The Bag	Ouvrir le Sac
+Items	Objets
+Key Items	Objets rares
+TMs And HMs	CT et CS
+Mail	Lettres
+Medicine	Soins
+Berries	Baies
+Poké Balls	Poké Balls
+Battle Items	Objets de combat
+Candies	Bonbons
+Z-Crystals	Cristaux Z
+Treasures	Trésors
+PC Items	Objets du PC
+Other Items	Autres objets
+Items Bank	Banque d'objets
+Next Page	Page suivante
+Previous Page	Page précédente
+Add An Item	Ajouter un objet
+Change The Number	Changer le nombre
+Put In The Items Bank	Mettre dans la banque d'objets
+HOW MANY	COMBIEN
+How Many	Combien
+A Number; 0 Takes It Away	Un nombre ; 0 le retire
+Added.	Ajouté.
+Put in the Items Bank.	Mis dans la banque d'objets.
+Taken into this game.	Pris dans ce jeu.
+Could not write the Items Bank.	Impossible d'écrire la banque d'objets.
+Turn on editing to change the bag.	Activez la modification pour changer le Sac.
+That is more than the pocket holds	C'est plus que la poche ne contient
+That pocket is full	Cette poche est pleine
+There is nothing there	Il n'y a rien là
+Type a number	Saisissez un nombre
+Bag	Sac
+Pockets	Poches
+Items kept here can go into any of your games that has them.	Les objets gardés ici peuvent aller dans n'importe lequel de vos jeux qui les a.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Choisissez une poche, puis un objet pour changer le nombre ou le mettre dans la banque d'objets.

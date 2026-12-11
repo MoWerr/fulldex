@@ -3175,9 +3175,9 @@ inline int ToolAt(int x, int y)
     return 0;
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
-inline const char* KbTitle() { const int k = Focus().kbFor; return k == 21 ? "FIND A POKEMON" : k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 21 ? "A Name, A Move, A Trainer Or Shiny" : k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
-inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 || k == 21 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
+inline const char* KbTitle() { const int k = Focus().kbFor; return k == 23 ? "ITEM" : k == 22 ? "HOW MANY" : k == 21 ? "FIND A POKEMON" : k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 23 ? "Part Of An Item's Name" : k == 22 ? "A Number; 0 Takes It Away" : k == 21 ? "A Name, A Move, A Trainer Or Shiny" : k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 || k == 21 || k == 23 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
 {
@@ -3434,6 +3434,9 @@ inline void MoverStatsTyped(const std::string& text, bool evs); // (and typed IV
 inline void MoverDetailTyped(const std::string& text, int kb); // (and the trainer's name or met level)
 inline void MoverBatch(const std::string& what, const std::string& typed); // (Change Many, below)
 inline void MoverFind(const std::string& query); // (Find A Pokemon, below)
+inline void MoverBagTyped(const std::string& text, int kb); // (the Bag, below)
+inline std::vector<std::string> BagActions();
+inline void BagDo(int act);
 inline void KeyboardDone(int& tab, std::string& note)
 {
     GlassFocus& F = Focus();
@@ -3465,6 +3468,7 @@ inline void KeyboardDone(int& tab, std::string& note)
     else if (F.kbFor == 16 || F.kbFor == 17 || F.kbFor == 19) MoverDetailTyped(t, F.kbFor);
     else if (F.kbFor == 20) MoverBatch("Set Level For Each", t);
     else if (F.kbFor == 21) MoverFind(t);
+    else if (F.kbFor == 22 || F.kbFor == 23) MoverBagTyped(t, F.kbFor);
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {
@@ -3675,6 +3679,10 @@ struct MoverState
     // "shiny"; the places found, to jump to.)
     struct FoundMon { int game = 0, box = 0, slot = 0; std::string label; };
     bool findMenu = false;
+    // (THE BAG and THE ITEMS BANK: bagLevel 1 the pockets, 2 a pocket's items (bagPage of them), 3 items found to
+    // add, 4 an item's actions, 5 the Items Bank.)
+    int bagLevel = 0, bagPouch = 0, bagSlot = -1, bagPage = 0;
+    std::vector<std::pair<int, std::string>> bagFound;
     std::vector<FoundMon> found;
     std::string findQuery; // (CHANGE MANY, PKHeX's batch editor: one change for the selected, or for the whole box)
     // (THE FULL EDITOR: pickKind 1 which move to change, 2 the moves found, 3 the items found; for the Pokemon at
@@ -4679,6 +4687,7 @@ inline std::vector<std::string> MoverActions(int row)
         const bool canSort = lockable && !locked && MonsIn(m.a.get(), m.box).size() > 1;
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
         const bool canBatch = lockable && !locked && HubEditing() && !MonsIn(m.a.get(), m.box).empty();
+        if (m.bagLevel) return BagActions();
         if (m.findMenu)
         {
             std::vector<std::string> w;
@@ -4707,6 +4716,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (canImport) v.push_back("Import Showdown Text");
         if (canBatch) v.push_back("Change Many");
         if (m.a) v.push_back("Find A Pok\xC3\xA9mon");
+        if (m.a && !m.a->IsBank() && !m.a->ReadOnly() && !m.a->HackLayout().size()) v.push_back("Open The Bag");
         return v;
     }
     if (row == 3 && m.grid && !m.swapping)
@@ -5244,6 +5254,8 @@ inline std::string MoverDo(int row, int act)
             return "";
         }
         if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
+        if (m.bagLevel) { BagDo(act); return ""; }
+        if (a == "Open The Bag") { m.bagLevel = 1; m.bagPage = 0; Focus().pact = 0; m.msg.clear(); return ""; }
         if (a == "Find A Pok\xC3\xA9mon" || (m.findMenu && a == "Search Again")) { GlassFocus& K = Focus(); K.kbFor = 21; K.text = m.findQuery; K.dialog = 3; K.drow = 0; return ""; }
         if (m.findMenu && a != "Cancel" && act >= 0 && act < (int)m.found.size())
         {
@@ -5641,6 +5653,186 @@ inline void MoverPickSearch(const std::string& query)
     m.msg = m.pickList.empty() ? "Nothing matches " + query + "." : "";
     Focus().pact = 0;
     Hub().version++;
+#endif
+}
+// THE BAG: a game's pockets, their items (ten to a page), adding by name, how many, and THE ITEMS BANK (a list kept
+// beside the Hub's settings, fulldex-items-bank.txt: an item's national number and how many) to carry items from game
+// to game. Changes need editing on; each is backed up and read back as every edit.
+inline std::map<int, int> ItemsBankLoad()
+{
+    std::map<int, int> b;
+    if (FILE* f = fopen((HubDir() + "/fulldex-items-bank.txt").c_str(), "rb"))
+    {
+        int id = 0, n = 0;
+        while (fscanf(f, "%d %d", &id, &n) == 2) if (id > 0 && n > 0) b[id] += n;
+        fclose(f);
+    }
+    return b;
+}
+inline bool ItemsBankSave(const std::map<int, int>& b)
+{
+    const std::string path = HubDir() + "/fulldex-items-bank.txt";
+    FILE* f = fopen((path + ".tmp").c_str(), "wb");
+    if (!f) return false;
+    for (const auto& x : b) if (x.second > 0) fprintf(f, "%d %d\n", x.first, x.second);
+    fclose(f);
+    std::error_code ec;
+    std::filesystem::rename(std::filesystem::u8path(path + ".tmp"), std::filesystem::u8path(path), ec);
+    return !ec;
+}
+inline std::vector<std::string> BagActions()
+{
+    std::vector<std::string> v;
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    if (!m.a) return { "Cancel" };
+    const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+    auto pouchAt = [&]() -> const PokemonHub::BagPouch* { for (const auto& p : bag) if (p.pouch == m.bagPouch) return &p; return nullptr; };
+    if (m.bagLevel == 1)
+    {
+        for (const auto& p : bag) v.push_back(LauncherText::Tr(p.name) + "   \xC2\xB7   " + std::to_string(p.items.size()));
+        v.push_back(LauncherText::Tr("Items Bank") + "   \xC2\xB7   " + std::to_string(ItemsBankLoad().size()));
+        if (!HubEditing()) v.push_back("Turn On Editing");
+        v.push_back("Cancel");
+    }
+    else if (m.bagLevel == 2)
+    {
+        const PokemonHub::BagPouch* p = pouchAt();
+        const int n = p ? (int)p->items.size() : 0, first = m.bagPage * 8;
+        for (int i = first; i < n && i < first + 8; i++) v.push_back(p->items[i].name + "   \xC3\x97 " + std::to_string(p->items[i].count));
+        if (first + 8 < n) v.push_back("Next Page");
+        if (m.bagPage > 0) v.push_back("Previous Page");
+        if (HubEditing()) v.push_back("Add An Item");
+        v.push_back("Back");
+    }
+    else if (m.bagLevel == 3)
+    {
+        for (const auto& f : m.bagFound) v.push_back(f.second);
+        v.push_back("Search Again");
+        v.push_back("Back");
+    }
+    else if (m.bagLevel == 4) v = { "Change The Number", "Put In The Items Bank", "Back" };
+    else if (m.bagLevel == 5)
+    {
+        const std::map<int, int> ib = ItemsBankLoad();
+        int k = 0;
+        for (const auto& x : ib) { if (k++ >= 8) break; v.push_back(PokemonHub::ItemName(x.first, HubLangCode()) + "   \xC3\x97 " + std::to_string(x.second)); }
+        v.push_back("Back");
+    }
+#endif
+    return v;
+}
+inline void BagCommit(const std::string& done)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    std::string err;
+    std::vector<std::string> backups;
+    if (!PokemonHub::Commit(*m.a, err, &backups)) m.msg = "Could not change it. " + SettingSentence(err);
+    else m.msg = done + " The save was backed up first.";
+    MoverOpenSaves(true);
+    Hub().version++;
+#endif
+}
+inline void BagDo(int act)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    const std::vector<std::string> acts = BagActions();
+    if (act < 0 || act >= (int)acts.size() || !m.a) return;
+    const std::string a = acts[act];
+    auto keyboard = [&](int kb, const std::string& text) { GlassFocus& K = Focus(); K.kbFor = kb; K.text = text; K.dialog = 3; K.drow = 0; };
+    const std::vector<PokemonHub::BagPouch> bag = PokemonHub::Bag(*m.a, HubLangCode());
+    m.msg.clear();
+    if (a == "Cancel") { m.bagLevel = 0; Focus().pact = -1; return; }
+    if (a == "Turn On Editing") { HubEditingSet(true); m.msg = "Editing is on. The save is backed up before each change."; return; }
+    if (a == "Back") { m.bagLevel = m.bagLevel == 4 ? 2 : m.bagLevel == 3 ? 2 : 1; Focus().pact = 0; return; }
+    if (m.bagLevel == 1)
+    {
+        if (act < (int)bag.size()) { m.bagPouch = bag[act].pouch; m.bagLevel = 2; m.bagPage = 0; Focus().pact = 0; }
+        else if (act == (int)bag.size()) { m.bagLevel = 5; Focus().pact = 0; }
+        return;
+    }
+    if (m.bagLevel == 2)
+    {
+        if (a == "Next Page") { m.bagPage++; Focus().pact = 0; return; }
+        if (a == "Previous Page") { m.bagPage = std::max(0, m.bagPage - 1); Focus().pact = 0; return; }
+        if (a == "Add An Item") { keyboard(23, ""); return; }
+        if (!HubEditing()) { m.msg = "Turn on editing to change the bag."; return; }
+        for (const auto& p : bag)
+            if (p.pouch == m.bagPouch && m.bagPage * 8 + act < (int)p.items.size()) { m.bagSlot = p.items[m.bagPage * 8 + act].slot; m.bagLevel = 4; Focus().pact = 0; }
+        return;
+    }
+    if (m.bagLevel == 3)
+    {
+        if (a == "Search Again") { keyboard(23, ""); return; }
+        if (act < (int)m.bagFound.size())
+        {
+            std::string err;
+            const int id = m.bagFound[act].first;
+            if (!PokemonHub::AddBagItem(*m.a, id, 1, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
+            m.bagPouch = PokemonHub::BagPouchOf(*m.a, id);
+            m.bagLevel = 2;
+            Focus().pact = 0;
+            BagCommit("Added.");
+        }
+        return;
+    }
+    if (m.bagLevel == 4)
+    {
+        int count = 0, id = 0;
+        for (const auto& p : bag) if (p.pouch == m.bagPouch) for (const auto& it : p.items) if (it.slot == m.bagSlot) { count = it.count; id = it.id; }
+        if (a == "Change The Number") { keyboard(22, std::to_string(count)); return; }
+        if (a == "Put In The Items Bank" && id)
+        {
+            std::map<int, int> ib = ItemsBankLoad();
+            std::string err;
+            if (!PokemonHub::SetBagCount(*m.a, m.bagPouch, m.bagSlot, 0, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
+            ib[id] += count;
+            if (!ItemsBankSave(ib)) { m.msg = "Could not write the Items Bank."; MoverOpenSaves(true); return; }
+            m.bagLevel = 2; Focus().pact = 0;
+            BagCommit("Put in the Items Bank.");
+        }
+        return;
+    }
+    if (m.bagLevel == 5)
+    {
+        if (!HubEditing()) { m.msg = "Turn on editing to change the bag."; return; }
+        std::map<int, int> ib = ItemsBankLoad();
+        int k = 0;
+        for (auto& x : ib)
+            if (k++ == act)
+            {
+                std::string err;
+                if (!PokemonHub::AddBagItem(*m.a, x.first, x.second, err)) { m.msg = "Could not change it. " + SettingSentence(err); return; }
+                ib.erase(x.first);
+                if (!ItemsBankSave(ib)) { m.msg = "Could not write the Items Bank."; MoverOpenSaves(true); return; }
+                BagCommit("Taken into this game.");
+                return;
+            }
+    }
+#endif
+}
+inline void MoverBagTyped(const std::string& text, int kb)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    MoverOpenSaves();
+    if (!m.a) return;
+    if (kb == 23)
+    {
+        m.bagFound = PokemonHub::BagChoices(*m.a, text, HubLangCode(), 9);
+        m.bagLevel = 3;
+        Focus().pact = 0;
+        m.msg = m.bagFound.empty() ? "Nothing matches " + text + "." : "";
+        Hub().version++;
+        return;
+    }
+    std::string err;
+    if (text.empty() || !PokemonHub::SetBagCount(*m.a, m.bagPouch, m.bagSlot, atoi(text.c_str()), err)) { m.msg = "Could not change it. " + SettingSentence(err.empty() ? std::string("TYPE A NUMBER") : err); return; }
+    m.bagLevel = 2;
+    Focus().pact = 0;
+    BagCommit("Changed.");
 #endif
 }
 // FIND A POKEMON: every word must match its species, nickname, a move or its trainer ("shiny" and "egg" match those).
@@ -9983,6 +10175,22 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
         {
             const PokemonHub::Save* bs = F.prow == 3 ? m.b.get() : m.a.get();
             const int bb = F.prow == 3 ? m.rbox : m.box;
+#ifdef SSR_POKEMON_HUB
+            if (F.prow == 1 && m.bagLevel && m.a)
+            {
+                // (THE BAG: its own heading, the pocket open, and what to do.)
+                std::string title = "Pockets";
+                if (m.bagLevel == 5) title = "Items Bank";
+                else if (m.bagLevel == 3) title = "Add An Item";
+                else if (m.bagLevel >= 2) for (const auto& pc : PokemonHub::Bag(*m.a, HubLangCode())) if (pc.pouch == m.bagPouch) title = pc.name;
+                GT(c, ix, y + 14 * u, "Bag", 13 * u, hint, true);
+                GT(c, ix, y + 40 * u, fit(LauncherText::Tr(title), 22 * u, true, iw), 22 * u, text, true);
+                y += (int)(64 * u);
+                para(m.bagLevel == 5 ? "Items kept here can go into any of your games that has them." : "Choose a pocket, then an item to change how many or to put it in the Items Bank.", hint, 13 * u);
+            }
+            else
+            {
+#endif
             GT(c, ix, y + 14 * u, "Box", 13 * u, hint, true);
             GT(c, ix, y + 40 * u, fit(BoxLabel(bs, bb), 22 * u, true, iw), 22 * u, text, true);
             y += (int)(64 * u);
@@ -9990,6 +10198,9 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             cell(ix + iw / 2, y, iw / 2, "Pok\xC3\xA9mon", std::to_string(MonsIn(bs, bb).size()));
             y += (int)(56 * u);
             para(bs && bs->IsBank() ? "Next Box and Previous Box go through the Bank's boxes; there is always an empty one at the end." : "Next Box and Previous Box go through its boxes; Party shows the Pok\xC3\xA9mon with you.", hint, 13 * u);
+#ifdef SSR_POKEMON_HUB
+            }
+#endif
         }
         else if (F.prow == 3)
         {

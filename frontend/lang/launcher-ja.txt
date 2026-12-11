@@ -1315,3 +1315,39 @@ Find A Pokemon	ポケモンを探す
 A Name, A Move, A Trainer Or Shiny	名前・わざ・おや・色違い
 Found it.	見つかりました。
 shiny	色違い
+Open The Bag	バッグを開く
+Items	どうぐ
+Key Items	たいせつなもの
+TMs And HMs	わざマシン
+Mail	メール
+Medicine	くすり
+Berries	きのみ
+Poké Balls	モンスターボール
+Battle Items	せんとうよう
+Candies	アメ
+Z-Crystals	Zクリスタル
+Treasures	おたから
+PC Items	パソコンのどうぐ
+Other Items	そのほか
+Items Bank	どうぐバンク
+Next Page	次のページ
+Previous Page	前のページ
+Add An Item	どうぐを加える
+Change The Number	数を変える
+Put In The Items Bank	どうぐバンクに入れる
+HOW MANY	いくつ
+How Many	いくつ
+A Number; 0 Takes It Away	数（0で取りのぞく）
+Added.	加えました。
+Put in the Items Bank.	どうぐバンクに入れました。
+Taken into this game.	このゲームに入れました。
+Could not write the Items Bank.	どうぐバンクを書き込めませんでした。
+Turn on editing to change the bag.	バッグを変えるには編集をオンにしてください。
+That is more than the pocket holds	ポケットに入る数を超えています
+That pocket is full	そのポケットはいっぱいです
+There is nothing there	そこには何もありません
+Type a number	数字を入力してください
+Bag	バッグ
+Pockets	ポケット
+Items kept here can go into any of your games that has them.	ここのどうぐは、その道具があるどのゲームにも入れられます。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	ポケットを選び、どうぐを選んで数を変えるか、どうぐバンクに入れます。

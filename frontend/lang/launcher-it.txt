@@ -1315,3 +1315,39 @@ Find A Pokemon	Trova un Pokémon
 A Name, A Move, A Trainer Or Shiny	Un nome, una mossa, un Allenatore o cromatico
 Found it.	Trovato.
 shiny	cromatico
+Open The Bag	Apri la Borsa
+Items	Strumenti
+Key Items	Strumenti base
+TMs And HMs	MT e MN
+Mail	Messaggi
+Medicine	Medicine
+Berries	Bacche
+Poké Balls	Poké Ball
+Battle Items	Strumenti lotta
+Candies	Caramelle
+Z-Crystals	Cristalli Z
+Treasures	Tesori
+PC Items	Strumenti nel PC
+Other Items	Altri strumenti
+Items Bank	Banca strumenti
+Next Page	Pagina successiva
+Previous Page	Pagina precedente
+Add An Item	Aggiungi uno strumento
+Change The Number	Cambia il numero
+Put In The Items Bank	Metti nella banca strumenti
+HOW MANY	QUANTI
+How Many	Quanti
+A Number; 0 Takes It Away	Un numero; 0 lo toglie
+Added.	Aggiunto.
+Put in the Items Bank.	Messo nella banca strumenti.
+Taken into this game.	Portato in questo gioco.
+Could not write the Items Bank.	Impossibile scrivere la banca strumenti.
+Turn on editing to change the bag.	Attiva la modifica per cambiare la Borsa.
+That is more than the pocket holds	È più di quanto contenga la tasca
+That pocket is full	Quella tasca è piena
+There is nothing there	Non c'è niente lì
+Type a number	Scrivi un numero
+Bag	Borsa
+Pockets	Tasche
+Items kept here can go into any of your games that has them.	Gli strumenti tenuti qui possono andare in qualunque tuo gioco che li abbia.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Scegli una tasca, poi uno strumento per cambiarne il numero o metterlo nella banca strumenti.

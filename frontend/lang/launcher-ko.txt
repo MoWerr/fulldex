@@ -1315,3 +1315,39 @@ Find A Pokemon	포켓몬 찾기
 A Name, A Move, A Trainer Or Shiny	이름, 기술, 어버이 또는 이로치
 Found it.	찾았습니다.
 shiny	이로치
+Open The Bag	가방 열기
+Items	도구
+Key Items	중요한 물건
+TMs And HMs	기술머신
+Mail	메일
+Medicine	약
+Berries	나무열매
+Poké Balls	몬스터볼
+Battle Items	배틀용
+Candies	사탕
+Z-Crystals	Z크리스탈
+Treasures	보물
+PC Items	PC의 도구
+Other Items	그 밖의 도구
+Items Bank	도구 뱅크
+Next Page	다음 페이지
+Previous Page	이전 페이지
+Add An Item	도구 추가
+Change The Number	개수 바꾸기
+Put In The Items Bank	도구 뱅크에 넣기
+HOW MANY	몇 개
+How Many	몇 개
+A Number; 0 Takes It Away	숫자 (0이면 없앰)
+Added.	추가했습니다.
+Put in the Items Bank.	도구 뱅크에 넣었습니다.
+Taken into this game.	이 게임으로 가져왔습니다.
+Could not write the Items Bank.	도구 뱅크를 쓰지 못했습니다.
+Turn on editing to change the bag.	가방을 바꾸려면 편집을 켜세요.
+That is more than the pocket holds	주머니에 들어가는 수보다 많습니다
+That pocket is full	그 주머니는 가득 찼습니다
+There is nothing there	거기에는 아무것도 없습니다
+Type a number	숫자를 입력하세요
+Bag	가방
+Pockets	주머니
+Items kept here can go into any of your games that has them.	여기 보관한 도구는 그 도구가 있는 어느 게임으로든 옮길 수 있습니다.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	주머니를 고른 뒤 도구를 골라 개수를 바꾸거나 도구 뱅크에 넣습니다.

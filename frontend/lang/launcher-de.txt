@@ -1315,3 +1315,39 @@ Find A Pokemon	Pokémon finden
 A Name, A Move, A Trainer Or Shiny	Ein Name, eine Attacke, ein Trainer oder schillernd
 Found it.	Gefunden.
 shiny	schillernd
+Open The Bag	Beutel öffnen
+Items	Items
+Key Items	Basis-Items
+TMs And HMs	TM und VM
+Mail	Briefe
+Medicine	Medizin
+Berries	Beeren
+Poké Balls	Pokébälle
+Battle Items	Kampf-Items
+Candies	Bonbons
+Z-Crystals	Kristalle Z
+Treasures	Schätze
+PC Items	PC-Items
+Other Items	Andere Items
+Items Bank	Item-Bank
+Next Page	Nächste Seite
+Previous Page	Vorherige Seite
+Add An Item	Item hinzufügen
+Change The Number	Anzahl ändern
+Put In The Items Bank	In die Item-Bank legen
+HOW MANY	WIE VIELE
+How Many	Wie viele
+A Number; 0 Takes It Away	Eine Zahl; 0 entfernt es
+Added.	Hinzugefügt.
+Put in the Items Bank.	In die Item-Bank gelegt.
+Taken into this game.	In dieses Spiel geholt.
+Could not write the Items Bank.	Die Item-Bank konnte nicht geschrieben werden.
+Turn on editing to change the bag.	Schalten Sie das Bearbeiten ein, um den Beutel zu ändern.
+That is more than the pocket holds	Das ist mehr, als die Tasche fasst
+That pocket is full	Diese Tasche ist voll
+There is nothing there	Dort ist nichts
+Type a number	Geben Sie eine Zahl ein
+Bag	Beutel
+Pockets	Taschen
+Items kept here can go into any of your games that has them.	Items hier können in jedes Ihrer Spiele, das sie hat.
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	Wählen Sie eine Tasche, dann ein Item, um die Anzahl zu ändern oder es in die Item-Bank zu legen.

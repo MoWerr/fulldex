@@ -247,6 +247,17 @@ Report NuzlockeReport(const std::string& savePath, const std::string& lang);
 struct TrainerCard { bool ok = false; std::string name; int tid = 0, sid = 0, badges = 0, hours = 0, minutes = 0, items = 0, kinds = 0; long long money = 0; };
 TrainerCard TrainerOf(const std::string& savePath);
 enum class SaveTool { MaxMoney, RefillItems };
+// THE BAG (PKHeX's bag editor): a game's pockets and what is in them (national item numbers), in a language.
+struct BagItem { int slot = 0, id = 0, count = 0; std::string name; };
+struct BagPouch { int pouch = 0; std::string name; int slots = 0, most = 0; std::vector<BagItem> items; };
+std::vector<BagPouch> Bag(const Save& save, const std::string& lang);
+// How many in a pocket's place (0: takes it away, the rest closing up); an item into its own pocket (to its stack, or
+// the first free place); the items the game has whose names hold `query`; an item's name; its pocket (-1: none).
+bool SetBagCount(Save& save, int pouch, int slot, int count, std::string& error);
+bool AddBagItem(Save& save, int id, int count, std::string& error);
+std::vector<std::pair<int, std::string>> BagChoices(const Save& save, const std::string& query, const std::string& lang, size_t max);
+std::string ItemName(int id, const std::string& lang);
+int BagPouchOf(const Save& save, int id);
 bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
 
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.

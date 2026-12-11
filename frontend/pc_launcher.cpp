@@ -1507,6 +1507,32 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movebag", 7))
+            {
+                // (The Bag: SSR_EDIT_DO a path of choices by number, "1,3" (a pocket, an item...), or by name; then
+                // SSR_EDIT_QUERY typed if a keyboard opened. Prints the pockets after.)
+                Launcher::MoverOpenSaves();
+                Launcher::HubEditingSet(true);
+                Launcher::Focus().prow = 1;
+                auto acts = Launcher::MoverActions(1);
+                for (size_t k = 0; k < acts.size(); k++) if (acts[k] == "Open The Bag") { Launcher::MoverDo(1, (int)k); break; }
+                std::string path = getenv("SSR_EDIT_DO") ? getenv("SSR_EDIT_DO") : "";
+                for (size_t at = 0; at < path.size();)
+                {
+                    size_t end = path.find(',', at); if (end == std::string::npos) end = path.size();
+                    const std::string step = path.substr(at, end - at); at = end + 1;
+                    acts = Launcher::MoverActions(1);
+                    int k = -1;
+                    if (!step.empty() && isdigit((unsigned char)step[0])) k = atoi(step.c_str());
+                    else for (size_t j = 0; j < acts.size(); j++) if (acts[j] == step) k = (int)j;
+                    fprintf(stderr, "[hub] test: bag step %s -> %s\n", step.c_str(), k >= 0 && k < (int)acts.size() ? acts[k].c_str() : "-");
+                    if (k >= 0) Launcher::MoverDo(1, k);
+                    const int kb = Launcher::Focus().kbFor;
+                    if ((kb == 22 || kb == 23) && getenv("SSR_EDIT_QUERY")) { Launcher::MoverBagTyped(getenv("SSR_EDIT_QUERY"), kb); Launcher::Focus().kbFor = 0; Launcher::Focus().dialog = 0; }
+                }
+                fprintf(stderr, "[hub] test: edit: %s\n", Launcher::Mover().msg.c_str());
+                for (const auto& a : Launcher::MoverActions(1)) fprintf(stderr, "[hub] test: row %s\n", a.c_str());
+            }
             if (!strncmp(hb, "movefind", 8))
             {
                 // (Find A Pokemon: SSR_EDIT_QUERY the words; SSR_EDIT_NOPICK keeps the list, else the first is chosen.)

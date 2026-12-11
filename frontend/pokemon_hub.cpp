@@ -3418,6 +3418,148 @@ bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::
     return Commit(*save, error);
 }
 
+namespace
+{
+const char* PouchName(pksm::Sav::Pouch p)
+{
+    switch (p)
+    {
+    case pksm::Sav::Pouch::NormalItem: return "Items";
+    case pksm::Sav::Pouch::KeyItem: return "Key Items";
+    case pksm::Sav::Pouch::TM: return "TMs And HMs";
+    case pksm::Sav::Pouch::Mail: return "Mail";
+    case pksm::Sav::Pouch::Medicine: return "Medicine";
+    case pksm::Sav::Pouch::Berry: return "Berries";
+    case pksm::Sav::Pouch::Ball: return "Pok\xC3\xA9 Balls";
+    case pksm::Sav::Pouch::Battle: return "Battle Items";
+    case pksm::Sav::Pouch::Candy: return "Candies";
+    case pksm::Sav::Pouch::ZCrystals: return "Z-Crystals";
+    case pksm::Sav::Pouch::Treasure: return "Treasures";
+    case pksm::Sav::Pouch::PCItem: return "PC Items";
+    default: return "Other Items";
+    }
+}
+pksm::Sav* BagSav(const Save& save) { return save.d->bank || save.d->cfru || !save.d->sav ? nullptr : save.d->sav.get(); }
+}
+
+std::string ItemName(int id, const std::string& lang)
+{
+    const pksm::Language l = LangOf(lang);
+    return Named(l, [&](pksm::Language x) { return i18n::item(x, (u16)id); });
+}
+
+std::vector<BagPouch> Bag(const Save& save, const std::string& lang)
+{
+    std::vector<BagPouch> out;
+    pksm::Sav* sv = BagSav(save);
+    if (!sv) return out;
+    for (const auto& pc : sv->pouches())
+    {
+        BagPouch p;
+        p.pouch = (int)pc.first; p.name = PouchName(pc.first); p.slots = pc.second; p.most = sv->maxCount(pc.first);
+        for (int i = 0; i < pc.second; i++)
+            if (auto it = sv->item(pc.first, (u16)i)) if (it->id()) p.items.push_back({ i, (int)it->id(), (int)it->count(), ItemName(it->id(), lang) });
+        out.push_back(p);
+    }
+    return out;
+}
+
+int BagPouchOf(const Save& save, int id)
+{
+    pksm::Sav* sv = BagSav(save);
+    if (!sv || id <= 0) return -1;
+    for (const auto& v : sv->validItems())
+        for (int x : v.second) if (x == id) return (int)v.first;
+    return -1;
+}
+
+bool SetBagCount(Save& save, int pouch, int slot, int count, std::string& error)
+{
+    pksm::Sav* sv = BagSav(save);
+    if (!sv || save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    const pksm::Sav::Pouch p = (pksm::Sav::Pouch)pouch;
+    int slots = 0;
+    for (const auto& pc : sv->pouches()) if (pc.first == p) slots = pc.second;
+    if (slot < 0 || slot >= slots) { error = "THERE IS NOTHING THERE"; return false; }
+    const int most = sv->maxCount(p);
+    if (count < 0 || count > most) { error = "THAT IS MORE THAN THE POCKET HOLDS"; return false; }
+    auto it = sv->item(p, (u16)slot);
+    if (!it || !it->id()) { error = "THERE IS NOTHING THERE"; return false; }
+    if (count > 0) { it->count((u16)count); sv->item(*it, p, (u16)slot); }
+    else
+    {
+        // (Taken away: the ones after it move up, as the games keep their pockets.)
+        for (int i = slot; i + 1 < slots; i++)
+        {
+            auto next = sv->item(p, (u16)(i + 1));
+            if (!next) break;
+            sv->item(*next, p, (u16)i);
+            if (!next->id()) break;
+        }
+        if (auto last = sv->item(p, (u16)(slots - 1))) { last->id(0); last->count(0); sv->item(*last, p, (u16)(slots - 1)); }
+    }
+    save.d->changed = true;
+    return true;
+}
+
+bool AddBagItem(Save& save, int id, int count, std::string& error)
+{
+    pksm::Sav* sv = BagSav(save);
+    if (!sv || save.ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    const int pouch = BagPouchOf(save, id);
+    if (pouch < 0) { error = "THAT ITEM IS NOT IN THIS GAME"; return false; }
+    const pksm::Sav::Pouch p = (pksm::Sav::Pouch)pouch;
+    int slots = 0;
+    for (const auto& pc : sv->pouches()) if (pc.first == p) slots = pc.second;
+    const int most = sv->maxCount(p);
+    int empty = -1;
+    for (int i = 0; i < slots; i++)
+    {
+        auto it = sv->item(p, (u16)i);
+        if (!it) continue;
+        if ((int)it->id() == id)
+        {
+            it->count((u16)std::min(most, (int)it->count() + count));
+            sv->item(*it, p, (u16)i);
+            save.d->changed = true;
+            return true;
+        }
+        if (!it->id() && empty < 0) empty = i;
+    }
+    if (empty < 0) { error = "THAT POCKET IS FULL"; return false; }
+    auto it = sv->item(p, (u16)empty);
+    it->id((u16)id);
+    it->count((u16)std::min(most, std::max(1, count)));
+    sv->item(*it, p, (u16)empty);
+    save.d->changed = true;
+    return true;
+}
+
+std::vector<std::pair<int, std::string>> BagChoices(const Save& save, const std::string& query, const std::string& lang, size_t max)
+{
+    std::vector<std::pair<int, std::string>> starts, holds;
+    pksm::Sav* sv = BagSav(save);
+    if (!sv) return starts;
+    const std::string q = NameKey(query);
+    std::set<int> seen;
+    for (const auto& v : sv->validItems())
+        for (int id : v.second)
+        {
+            if (id <= 0 || !seen.insert(id).second) continue;
+            const std::string name = ItemName(id, lang);
+            if (name.empty() || name == "???") continue;
+            const size_t at = q.empty() ? 0 : NameKey(name).find(q);
+            if (at == 0) starts.push_back({ id, name });
+            else if (at != std::string::npos) holds.push_back({ id, name });
+        }
+    auto byName = [](const std::pair<int, std::string>& a, const std::pair<int, std::string>& b) { return a.second < b.second; };
+    std::sort(starts.begin(), starts.end(), byName);
+    std::sort(holds.begin(), holds.end(), byName);
+    starts.insert(starts.end(), holds.begin(), holds.end());
+    if (starts.size() > max) starts.resize(max);
+    return starts;
+}
+
 Report NuzlockeReport(const std::string& savePath, const std::string& lang)
 {
     Report r;

@@ -1315,3 +1315,39 @@ Find A Pokemon	查找宝可梦
 A Name, A Move, A Trainer Or Shiny	名字、招式、初训家或异色
 Found it.	找到了。
 shiny	异色
+Open The Bag	打开背包
+Items	道具
+Key Items	重要物品
+TMs And HMs	招式学习器
+Mail	邮件
+Medicine	药品
+Berries	树果
+Poké Balls	精灵球
+Battle Items	战斗道具
+Candies	糖果
+Z-Crystals	Z纯晶
+Treasures	宝物
+PC Items	电脑里的道具
+Other Items	其他道具
+Items Bank	道具银行
+Next Page	下一页
+Previous Page	上一页
+Add An Item	添加道具
+Change The Number	更改数量
+Put In The Items Bank	放入道具银行
+HOW MANY	数量
+How Many	数量
+A Number; 0 Takes It Away	数量（0为移除）
+Added.	已添加。
+Put in the Items Bank.	已放入道具银行。
+Taken into this game.	已放入此游戏。
+Could not write the Items Bank.	无法写入道具银行。
+Turn on editing to change the bag.	开启编辑才能更改背包。
+That is more than the pocket holds	超过了口袋能放的数量
+That pocket is full	那个口袋已满
+There is nothing there	那里什么都没有
+Type a number	请输入数字
+Bag	背包
+Pockets	口袋
+Items kept here can go into any of your games that has them.	这里保存的道具可以放入任何拥有它们的游戏。
+Choose a pocket, then an item to change how many or to put it in the Items Bank.	选择一个口袋，再选择道具来更改数量或放入道具银行。
