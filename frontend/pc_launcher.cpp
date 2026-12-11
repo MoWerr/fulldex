@@ -1507,6 +1507,20 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
             if (!strncmp(hb, "moved", 5)) Launcher::MoverDo(Launcher::MOVER_FIRST, 0);
             if (!strncmp(hb, "moveparty", 9)) Launcher::Mover().box = -1;
+            if (!strncmp(hb, "movefind", 8))
+            {
+                // (Find A Pokemon: SSR_EDIT_QUERY the words; SSR_EDIT_NOPICK keeps the list, else the first is chosen.)
+                Launcher::MoverOpenSaves();
+                Launcher::Focus().prow = 1;
+                const char* q = getenv("SSR_EDIT_QUERY");
+                Launcher::MoverFind(q ? q : "");
+                for (const auto& f : Launcher::Mover().found) fprintf(stderr, "[hub] test: found %s\n", f.label.c_str());
+                if (!getenv("SSR_EDIT_NOPICK") && !Launcher::Mover().found.empty())
+                {
+                    Launcher::MoverDo(1, 0);
+                    fprintf(stderr, "[hub] test: now game %d box %d row %d: %s\n", Launcher::Mover().from, Launcher::Mover().box, Launcher::Focus().prow, Launcher::Mover().msg.c_str());
+                }
+            }
             if (!strncmp(hb, "movegen3", 8))
             {
                 // (SSR_GEN3_TEST="rom|national|level|m1,m2,m3,m4;...": the GBA move check on the ROM alone, no save.)

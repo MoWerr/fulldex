@@ -1310,3 +1310,8 @@ Changed {} Pokémon.	Se cambiaron {} Pokémon.
 Nothing needed changing.	No hacía falta cambiar nada.
 {} could not change.	{} no se pudieron cambiar.
 The move check reads a GBA or DS game for now.	Por ahora la revisión de movimientos lee un juego de GBA o DS.
+Find A Pokémon	Buscar un Pokémon
+Find A Pokemon	Buscar un Pokémon
+A Name, A Move, A Trainer Or Shiny	Un nombre, un movimiento, un Entrenador o variocolor
+Found it.	Encontrado.
+shiny	variocolor

@@ -1310,3 +1310,8 @@ Changed {} Pokémon.	已修改{}只宝可梦。
 Nothing needed changing.	没有需要修改的。
 {} could not change.	{}只无法修改。
 The move check reads a GBA or DS game for now.	招式检查目前只读取GBA或DS游戏。
+Find A Pokémon	查找宝可梦
+Find A Pokemon	查找宝可梦
+A Name, A Move, A Trainer Or Shiny	名字、招式、初训家或异色
+Found it.	找到了。
+shiny	异色

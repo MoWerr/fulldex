@@ -3175,9 +3175,9 @@ inline int ToolAt(int x, int y)
     return 0;
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
-inline const char* KbTitle() { const int k = Focus().kbFor; return k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
-inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
+inline const char* KbTitle() { const int k = Focus().kbFor; return k == 21 ? "FIND A POKEMON" : k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 21 ? "A Name, A Move, A Trainer Or Shiny" : k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 || k == 21 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
 {
@@ -3433,6 +3433,7 @@ inline void MoverLevelTyped(const std::string& level); // (Move Pokemon's editor
 inline void MoverStatsTyped(const std::string& text, bool evs); // (and typed IVs or EVs)
 inline void MoverDetailTyped(const std::string& text, int kb); // (and the trainer's name or met level)
 inline void MoverBatch(const std::string& what, const std::string& typed); // (Change Many, below)
+inline void MoverFind(const std::string& query); // (Find A Pokemon, below)
 inline void KeyboardDone(int& tab, std::string& note)
 {
     GlassFocus& F = Focus();
@@ -3463,6 +3464,7 @@ inline void KeyboardDone(int& tab, std::string& note)
     else if (F.kbFor == 14 || F.kbFor == 15) MoverStatsTyped(t, F.kbFor == 15);
     else if (F.kbFor == 16 || F.kbFor == 17 || F.kbFor == 19) MoverDetailTyped(t, F.kbFor);
     else if (F.kbFor == 20) MoverBatch("Set Level For Each", t);
+    else if (F.kbFor == 21) MoverFind(t);
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {
@@ -3668,7 +3670,13 @@ struct MoverState
     std::vector<std::pair<int, int>> picked; // (SELECT: Pokemon chosen in the game they come from, box and slot, to move together)
     bool sortMenu = false; // (SORT THIS BOX: the ways to sort, in place of the box's actions)
     bool importMenu = false;
-    bool batchMenu = false; // (CHANGE MANY, PKHeX's batch editor: one change for the selected, or for the whole box)
+    bool batchMenu = false;
+    // (FIND A POKEMON, PKHeX's database search: every game's boxes and the Bank, for a name, a move, a trainer or
+    // "shiny"; the places found, to jump to.)
+    struct FoundMon { int game = 0, box = 0, slot = 0; std::string label; };
+    bool findMenu = false;
+    std::vector<FoundMon> found;
+    std::string findQuery; // (CHANGE MANY, PKHeX's batch editor: one change for the selected, or for the whole box)
     // (THE FULL EDITOR: pickKind 1 which move to change, 2 the moves found, 3 the items found; for the Pokemon at
     // nickBox / nickSlot, its move pickIndex.)
     int pickKind = 0, pickIndex = 0;
@@ -4671,6 +4679,14 @@ inline std::vector<std::string> MoverActions(int row)
         const bool canSort = lockable && !locked && MonsIn(m.a.get(), m.box).size() > 1;
         if (canSort && m.sortMenu) return { "Sort By Number", "Sort By Level", "Sort By IVs", "Sort By Type", "Cancel" };
         const bool canBatch = lockable && !locked && HubEditing() && !MonsIn(m.a.get(), m.box).empty();
+        if (m.findMenu)
+        {
+            std::vector<std::string> w;
+            for (const auto& f : m.found) w.push_back(f.label);
+            w.push_back("Search Again");
+            w.push_back("Cancel");
+            return w;
+        }
         if (canBatch && m.batchMenu) return { "Max IVs For Each", "Clear EVs For Each", "Max Friendship For Each", "Set Level For Each", "Fix Each One It Can", "Cancel" };
         const bool canImport = lockable && !locked && HubEditing() && !m.a->IsBank();
         if (canImport && m.importMenu)
@@ -4690,6 +4706,7 @@ inline std::vector<std::string> MoverActions(int row)
         if (lockable) v.push_back(locked ? "Unlock This Box" : "Lock This Box");
         if (canImport) v.push_back("Import Showdown Text");
         if (canBatch) v.push_back("Change Many");
+        if (m.a) v.push_back("Find A Pok\xC3\xA9mon");
         return v;
     }
     if (row == 3 && m.grid && !m.swapping)
@@ -5227,6 +5244,22 @@ inline std::string MoverDo(int row, int act)
             return "";
         }
         if (a == "Rename Box" && m.a) { GlassFocus& K = Focus(); K.kbFor = 9; K.text = m.a->BoxName(m.box); K.dialog = 3; K.drow = 0; return ""; }
+        if (a == "Find A Pok\xC3\xA9mon" || (m.findMenu && a == "Search Again")) { GlassFocus& K = Focus(); K.kbFor = 21; K.text = m.findQuery; K.dialog = 3; K.drow = 0; return ""; }
+        if (m.findMenu && a != "Cancel" && act >= 0 && act < (int)m.found.size())
+        {
+            // (Jump to it: its game on the left, its box, the cursor on it.)
+            const MoverState::FoundMon f = m.found[act];
+            m.findMenu = false;
+            m.from = f.game; m.box = f.box; m.picked.clear(); m.held = false;
+            if (m.to == m.from) m.to = m.from == 0 ? 1 : 0;
+            MoverOpenSaves();
+            const std::vector<PokemonHub::Mon> ms = MoverList();
+            for (size_t k = 0; k < ms.size(); k++) if (ms[k].box == f.box && ms[k].slot == f.slot && ms[k].species) { Focus().prow = MOVER_FIRST + (int)k; break; }
+            Focus().pact = -1;
+            m.msg = "Found it.";
+            Hub().version++;
+            return "";
+        }
         if (a == "Change Many")
         {
             m.batchMenu = true; Focus().pact = 0;
@@ -5235,7 +5268,7 @@ inline std::string MoverDo(int row, int act)
         }
         if (m.batchMenu && a == "Set Level For Each") { GlassFocus& K = Focus(); K.kbFor = 20; K.text = ""; K.dialog = 3; K.drow = 0; return ""; }
         if (m.batchMenu && a != "Cancel") { MoverBatch(a, ""); return ""; }
-        if (a == "Cancel") { m.sortMenu = false; m.importMenu = false; m.batchMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
+        if (a == "Cancel") { m.sortMenu = false; m.importMenu = false; m.batchMenu = false; m.findMenu = false; m.msg.clear(); Focus().pact = -1; return ""; }
         if (a.rfind("Sort By", 0) == 0 && m.a)
         {
             m.sortMenu = false;
@@ -5607,6 +5640,63 @@ inline void MoverPickSearch(const std::string& query)
     m.pickKind = places ? 6 : items ? 3 : 2;
     m.msg = m.pickList.empty() ? "Nothing matches " + query + "." : "";
     Focus().pact = 0;
+    Hub().version++;
+#endif
+}
+// FIND A POKEMON: every word must match its species, nickname, a move or its trainer ("shiny" and "egg" match those).
+// Every game's save and the Bank are read; at most 12 found.
+inline void MoverFind(const std::string& query)
+{
+#ifdef SSR_POKEMON_HUB
+    MoverState& m = Mover();
+    m.findQuery = query;
+    m.found.clear();
+    // (Lower case, and the games' full-width letters, as "ＧＡＲＹ", as plain ones.)
+    auto low = [](const std::string& in) {
+        std::string s;
+        for (size_t i = 0; i < in.size(); i++)
+        {
+            const unsigned char c0 = (unsigned char)in[i];
+            if (c0 == 0xEF && i + 2 < in.size() && ((unsigned char)in[i + 1] == 0xBC || (unsigned char)in[i + 1] == 0xBD))
+            {
+                const int cp = 0xF000 | (((unsigned char)in[i + 1] & 0x3F) << 6) | ((unsigned char)in[i + 2] & 0x3F);
+                if (cp >= 0xFF01 && cp <= 0xFF5E) { s += (char)(cp - 0xFEE0); i += 2; continue; }
+            }
+            s += (char)c0;
+        }
+        for (char& c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        return s;
+    };
+    std::vector<std::string> words;
+    { std::string w; for (char c : low(query) + " ") { if (c == ' ') { if (!w.empty()) words.push_back(w); w.clear(); } else w += c; } }
+    const std::vector<MoverGame> gs = MoverGames();
+    int read = 0;
+    for (size_t gi = 0; gi < gs.size() && m.found.size() < 12 && !words.empty(); gi++)
+    {
+        std::string err;
+        std::unique_ptr<PokemonHub::Save> s = PokemonHub::Save::Open(gs[gi].path, err, gs[gi].hack);
+        if (!s) continue;
+        read++;
+        for (int b = 0; b < s->Boxes() && m.found.size() < 12; b++)
+            for (const PokemonHub::Mon& mo : s->Box(b))
+            {
+                const PokemonHub::MonDetails d = PokemonHub::Details(*s, mo.box, mo.slot, HubLangCode());
+                const std::string hay = low(d.species + " " + d.nickname + " " + d.moves[0] + " " + d.moves[1] + " " + d.moves[2] + " " + d.moves[3] + " " + d.trainer)
+                                        + (d.shiny ? " shiny" : "") + (d.egg ? " egg" : "");
+                bool all = true;
+                for (const std::string& w : words) if (hay.find(w) == std::string::npos && !(w == LauncherText::Tr("shiny") && d.shiny)) { all = false; break; }
+                if (!all) continue;
+                MoverState::FoundMon f;
+                f.game = (int)gi; f.box = mo.box; f.slot = mo.slot;
+                f.label = (d.nickname.empty() || d.nickname == d.species ? d.species : d.nickname + ", " + d.species) + (d.shiny ? ", " + LauncherText::Tr("Shiny") : std::string()) + "   \xC2\xB7   " + gs[gi].name + "   \xC2\xB7   " + BoxLabel(s.get(), mo.box);
+                m.found.push_back(f);
+                if (m.found.size() >= 12) break;
+            }
+    }
+    m.findMenu = true;
+    Focus().pact = 0;
+    m.msg = m.found.empty() ? "Nothing matches " + query + "." : "";
+    fprintf(stderr, "[hub] find %s: %zu found in %d saves\n", query.c_str(), m.found.size(), read);
     Hub().version++;
 #endif
 }

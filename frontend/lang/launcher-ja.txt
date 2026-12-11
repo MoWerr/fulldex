@@ -1310,3 +1310,8 @@ Changed {} Pokémon.	{}匹を変更しました。
 Nothing needed changing.	変更が必要なものはありませんでした。
 {} could not change.	{}匹は変更できませんでした。
 The move check reads a GBA or DS game for now.	わざのチェックは今のところGBAとDSのゲームだけです。
+Find A Pokémon	ポケモンを探す
+Find A Pokemon	ポケモンを探す
+A Name, A Move, A Trainer Or Shiny	名前・わざ・おや・色違い
+Found it.	見つかりました。
+shiny	色違い
