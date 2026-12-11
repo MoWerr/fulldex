@@ -1135,3 +1135,5 @@ Your Pokémon in every game and the Bank, box by box: pick one up and put it dow
 Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	Per cambiare soldi o strumenti serve la modifica attiva (Banca, un Pokémon, Modifica). Ogni salvataggio viene copiato prima di scrivere.
 To change money or items, turn on editing: Bank, a Pokémon, Edit.	Per cambiare soldi o strumenti, attiva la modifica: Banca, un Pokémon, Modifica.
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	Qui il salvataggio di un hack si può solo guardare: i suoi Pokémon non si possono prendere.
+The save did not read back as written, so it was put back as it was	Il salvataggio non si rileggeva come scritto, quindi è stato rimesso com'era
+The save did not read back as written: restore its backup	Il salvataggio non si rileggeva come scritto: ripristina il suo backup

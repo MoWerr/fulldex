@@ -2724,6 +2724,35 @@ bool Evolve(Save& save, int box, int slot, std::string& error)
 
 namespace
 {
+// READ BACK (PKForge's idea: every write checked): the file on disk is the bytes meant, and opened again it holds the
+// same Pokemon in the same places (boxes and party: species, personality value, level, egg). If not, the save as it
+// was is put back, so a write the game could not read never stays.
+bool SameMons(const std::vector<Mon>& a, const std::vector<Mon>& b)
+{
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); i++)
+        if (a[i].box != b[i].box || a[i].slot != b[i].slot || a[i].species != b[i].species || a[i].pid != b[i].pid || a[i].level != b[i].level ||
+            a[i].egg != b[i].egg) return false;
+    return true;
+}
+bool ReadsBack(Save& s, const std::vector<u8>& out)
+{
+    std::vector<u8> back;
+    if (!ReadFile(s.d->path, back) || back != out) return false;
+    std::string err;
+    auto again = Save::Open(s.d->path, err, s.d->cfru);
+    if (!again || again->Boxes() != s.Boxes()) return false;
+    for (int b = 0; b < s.Boxes(); b++)
+        if (!SameMons(again->Box(b), s.Box(b))) return false;
+    return SameMons(Party(*again), Party(s));
+}
+bool PutBack(Save& s, std::string& error)
+{
+    const bool back = !s.d->original.empty() && WriteAtomic(s.d->path, s.d->original.data(), s.d->original.size());
+    fprintf(stderr, "[hub] %s: the save written did not read back the same; %s\n", s.d->path.c_str(), back ? "put back as it was" : "COULD NOT BE PUT BACK");
+    error = back ? "THE SAVE DID NOT READ BACK AS WRITTEN, SO IT WAS PUT BACK AS IT WAS" : "THE SAVE DID NOT READ BACK AS WRITTEN: RESTORE ITS BACKUP";
+    return false;
+}
 bool WriteSave(Save& s, std::string& error)
 {
     if (s.d->bank)
@@ -2739,6 +2768,7 @@ bool WriteSave(Save& s, std::string& error)
         out.insert(out.end(), s.d->tail.begin(), s.d->tail.end());
         const bool ok = WriteAtomic(s.d->path, out.data(), out.size());
         if (!ok) error = "CANNOT WRITE " + Upper(s.GameName()) + "'S SAVE";
+        else if (!ReadsBack(s, out)) return PutBack(s, error);
         else s.d->cfruOrig = s.d->cfruImage;
         return ok;
     }
@@ -2749,6 +2779,8 @@ bool WriteSave(Save& s, std::string& error)
     const bool ok = WriteAtomic(s.d->path, out.data(), out.size());
     s.d->sav->beginEditing();
     if (!ok) error = "CANNOT WRITE " + Upper(s.GameName()) + "'S SAVE";
+    else if (getenv("SSR_HUB_BREAK_READBACK")) { out[out.size() / 2] ^= 0xFF; WriteAtomic(s.d->path, out.data(), out.size()); out[out.size() / 2] ^= 0xFF; } // (a test: a damaged write)
+    if (ok && !ReadsBack(s, out)) return PutBack(s, error);
     return ok;
 }
 }

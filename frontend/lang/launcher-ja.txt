@@ -1135,3 +1135,5 @@ Your Pokémon in every game and the Bank, box by box: pick one up and put it dow
 Changing money or items needs editing turned on (Bank, a Pokémon, Edit). Each save is backed up before anything is written.	おこづかいや道具を変えるには、へんしゅうをオンにしてください(バンク、ポケモン、へんしゅう)。書きこむ前にセーブをバックアップします。
 To change money or items, turn on editing: Bank, a Pokémon, Edit.	おこづかいや道具を変えるには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
 A ROM hack's save is only looked at here: its Pokémon can't be picked up.	改造ROMのセーブはここでは見るだけです。ポケモンはつかめません。
+The save did not read back as written, so it was put back as it was	セーブデータが書いたとおりに読み戻せなかったため、元に戻しました
+The save did not read back as written: restore its backup	セーブデータが書いたとおりに読み戻せませんでした。バックアップを復元してください
