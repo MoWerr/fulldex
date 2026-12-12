@@ -26,6 +26,7 @@ struct SavesState
     bool hack = false;      // a ROM hack: the Hub's tools only read its save (its items and data may be its own)
     size_t dsBytes = 524288; // Named DS hacks may expand their cartridge flash.
     size_t want = 0;        // the save's size when not a DS or GBA game's (a 3DS game's: X and Y 405 KB, Omega Ruby and Alpha Sapphire 472 KB, Ultra Sun and Ultra Moon 435 KB)
+    int listFirst = 0;      // the first of the rows shown, when they do not all fit
     std::string deleted;    // the slot deleted last (kept as <slot>.deleted until Undo Delete)
     std::string gameSave;   // a 3DS game's own save (its folder's data/user/savedata/<title id>/main), "" for the others
     std::string request;    // for the platform: "#folder:<dir>", "#play:<state>", "#replay" ("" nothing)
@@ -1609,6 +1610,7 @@ inline bool SavesMove(int dir)
 {
     GlassFocus& F = Focus();
     const SavesState& s = Saves();
+    if (dir < 1 || dir > 4) return F.pact >= 0; // (asked every frame: no arrow, nothing moves and nothing is drawn again)
 #ifdef SSR_POKEMON_HUB
     if (const int pid = SvPanelId()) return SvPanelMove(pid, dir);
 #endif
@@ -1760,17 +1762,28 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
     { HubState& h = Hub(); std::lock_guard<std::mutex> l(h.m); hubMsg = h.msg; }
     const std::vector<SaveBackups::Entry> backups = SaveBackups::List(s.save);
     Menu::FrostBox(c, solid, L, top, lw, lh, 18 * u);
-    F.pX = L + pad; F.pY = top + pad; F.pW = lw - 2 * pad; F.pRow = rowH + rg; F.rVis = n; F.rScroll = 0; F.aW = 0;
+    // (More rows than fit, Black 2 with the Hall of Fame, Day Care and Event Flags on a Switch: the list scrolls,
+    // the chosen row always shown.)
+    int first = 0, vis = n;
+    if (!stk)
+    {
+        vis = std::max(1, std::min(n, (lh - 2 * pad + rg) / (rowH + rg)));
+        s.listFirst = std::max(0, std::min(s.listFirst, n - vis));
+        if (F.prow < s.listFirst) s.listFirst = F.prow;
+        if (F.prow >= s.listFirst + vis) s.listFirst = F.prow - vis + 1;
+        first = s.listFirst;
+    }
+    F.pX = L + pad; F.pY = top + pad; F.pW = lw - 2 * pad; F.pRow = rowH + rg; F.rVis = vis; F.rScroll = first; F.aW = 0;
     auto chip = [&](int right, int mid, const std::string& t, uint32_t col) {
         const int w = GW(t, 12 * u, true) + (int)(20 * u), x = right - w;
         Glass::Round(c, x, mid - (int)(11 * u), w, (int)(22 * u), 11 * u, 0x24FFFFFFu);
         GT(c, x + (int)(10 * u), mid, t, 12 * u, col, true);
         return x;
     };
-    for (int i = 0; i < n; i++)
+    for (int i = first; i < first + vis && i < n; i++)
     {
         const int id = ids[i];
-        const int rx = L + pad, ry = top + pad + i * (rowH + rg), rww = lw - 2 * pad, mid = ry + rowH / 2;
+        const int rx = L + pad, ry = top + pad + (i - first) * (rowH + rg), rww = lw - 2 * pad, mid = ry + rowH / 2;
         if (i == F.prow && F.pact < 0)
         {
             if (F.side < 0) Glass::Glow(c, rx, ry, rww, rowH, 14 * u, u);
@@ -1825,8 +1838,11 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
     }
     if (!stk)
     {
-        // (Under the rows: what the page promises.)
-        int y = top + pad + n * (rowH + rg) + (int)(10 * u);
+        // (Under the rows: what the page promises, when they all fit.)
+        if (first > 0) Glass::DrawIcon(c, Glass::I_CHEVRON_U, L + lw / 2, top + pad * 0.5f, 6 * u, hint);
+        if (first + vis < n) Glass::DrawIcon(c, Glass::I_CHEVRON_D, L + lw / 2, top + lh - pad * 0.5f, 6 * u, hint);
+        int y = top + pad + vis * (rowH + rg) + (int)(10 * u);
+        if (vis < n) y = top + lh; // (the list scrolls: no room for it)
         for (const std::string& line : WrapLines("Fulldex backs up this save every time the game starts and before anything here changes it. Your ROM is never changed.", 12 * u, lw - 2 * pad - (int)(12 * u), false))
         {
             if (y + 16 * u > top + lh - pad) break;
