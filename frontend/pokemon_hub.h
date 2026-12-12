@@ -223,8 +223,16 @@ std::string MetDateText(const Save& save, int box, int slot);
 // does not have becomes a Poke Ball. Moves, met places and the rest are left for the player. Box Pokemon only.
 // fixed: how many things changed (0: nothing to fix).
 bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error);
+// CAUGHT AS THE GAME CATCHES (Gen 4, a wild Pokémon): its personality value and IVs made to follow from one random seed
+// the way Diamond, Pearl and Platinum (Method J; hgss: HeartGold and SoulSilver's Method K) make a wild Pokémon, so a
+// checker such as PKHeX finds how it was caught. Its nature, ability, gender and not being shiny stay; its IVs stay too,
+// or are lowered as little as can be (3 a stat at most). A shiny one is left. dropped: the IV points it lost. False with
+// nothing changed when it already follows from a seed, or none was found.
+bool FixPidIv(Save& save, int box, int slot, bool hgss, int& dropped, std::string& error);
 // (A national species number as the GBA games number them inside: Treecko 277, Bulbasaur 1.)
 int Gen3Species(int national);
+// (And back: the GBA games' own number to the national one; 0 for none.)
+int NationalFromGen3(int gen3);
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
@@ -247,7 +255,7 @@ Report NuzlockeReport(const std::string& savePath, const std::string& lang);
 // and every item the bag has (not key items, TMs or mail) to 99.
 struct TrainerCard { bool ok = false; std::string name; int tid = 0, sid = 0, badges = 0, hours = 0, minutes = 0, items = 0, kinds = 0; long long money = 0; };
 TrainerCard TrainerOf(const std::string& savePath);
-enum class SaveTool { MaxMoney, RefillItems };
+enum class SaveTool { MaxMoney, RefillItems, HatchEggs }; // (HatchEggs: every egg in the boxes hatches after a few steps)
 // THE BAG (PKHeX's bag editor): a game's pockets and what is in them (national item numbers), in a language.
 struct BagItem { int slot = 0, id = 0, count = 0; std::string name; };
 struct BagPouch { int pouch = 0; std::string name; int slots = 0, most = 0; std::vector<BagItem> items; };

@@ -1422,3 +1422,8 @@ more places	곳 더
 Met at {} at Lv {}, where it lives in this game.	{}에서 Lv.{}로 만난 것으로 했습니다(이 게임에서 사는 곳).
 It is not in the wild in this game, so its met place was left as it was.	이 게임에서는 야생에 나오지 않아 만난 장소는 그대로입니다.
 {} added to {}.	{}을(를) {}에 넣었습니다.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	성격값과 개체값을 야생 포켓몬과 같은 방식으로 맞췄습니다(개체값 합계 {} 감소).
+Its personality was set as a wild one's would be; its IVs stayed the same.	성격값을 야생 포켓몬과 같은 방식으로 맞췄습니다. 개체값은 그대로입니다.
+Hatch Eggs Soon	알 곧 부화시키기
+Eggs ready to hatch: {}.	곧 부화할 알: {}개.
+There are no eggs in your boxes to hatch.	박스에 부화시킬 알이 없습니다.

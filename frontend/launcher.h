@@ -5003,6 +5003,88 @@ inline void SheetMove(int dir)
 // way a Pokemon learns moves, read once from the player's ROM and kept for that ROM: by level (its own and its
 // earlier forms', up to its level), machines, tutors and egg moves. A move none of them teaches is named; an event or
 // a trade may still explain it, so it is a question, not a verdict.
+// (A DS ROM made small for reading its tables: the header, the code and the file tables where they are, then only its
+// files of up to 1 MB, the overlays and the text archives named; every other file left empty. Black 2's 512 MB come to
+// about 35, read in a moment, so every platform can read every game. Empty: not a DS ROM this can make small.)
+inline std::vector<uint8_t> DexSmallRom(FILE* f, long n)
+{
+    // (Rebuilt: the header, then each of its parts (code, file names, file table, overlay tables, icon) wherever it was, the
+    // header's offsets moved to match, then the files kept. A hack can keep its tables at the end of a 512 MB ROM.)
+    std::vector<uint8_t> out;
+    if (n < 0x4000) return out;
+    auto rd = [&](uint64_t off, uint32_t size, uint8_t* to) { return off + size <= (uint64_t)n && fseek(f, (long)off, SEEK_SET) == 0 && fread(to, 1, size, f) == size; };
+    auto u32 = [](const uint8_t* q) { return (uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24; };
+    auto put = [](uint8_t* q, uint32_t v) { q[0] = (uint8_t)v; q[1] = (uint8_t)(v >> 8); q[2] = (uint8_t)(v >> 16); q[3] = (uint8_t)(v >> 24); };
+    out.resize(0x4000);
+    if (!rd(0, 0x4000, out.data())) return {};
+    auto part = [&](int at, int sizeAt, uint32_t fixed) -> bool {
+        const uint32_t off = u32(out.data() + at), size = sizeAt >= 0 ? u32(out.data() + sizeAt) : fixed;
+        if (!off || !size) return true;
+        if (size > (8u << 20) || (uint64_t)off + size > (uint64_t)n) return false;
+        const size_t pos = (out.size() + 0x1FF) & ~(size_t)0x1FF;
+        out.resize(pos + size);
+        if (!rd(off, size, out.data() + pos)) return false;
+        put(out.data() + at, (uint32_t)pos);
+        return true;
+    };
+    if (!part(0x20, 0x2C, 0) || !part(0x30, 0x3C, 0) || !part(0x40, 0x44, 0) || !part(0x48, 0x4C, 0) || !part(0x50, 0x54, 0) || !part(0x58, 0x5C, 0)) return {};
+    if (u32(out.data() + 0x68) && !part(0x68, -1, std::min<uint32_t>(0x23C0, (uint32_t)std::max<long>(0, n - (long)u32(out.data() + 0x68))))) return {};
+    const uint32_t fnt = u32(out.data() + 0x40), fntS = u32(out.data() + 0x44), fat = u32(out.data() + 0x48), fatS = u32(out.data() + 0x4C);
+    if (!fntS || !fatS || (uint64_t)fnt + fntS > out.size() || (uint64_t)fat + fatS > out.size()) return {};
+    const uint32_t files = fatS / 8;
+    std::vector<char> keep(files, 0);
+    // (The overlays, whatever their size.)
+    for (int t = 0; t < 2; t++)
+    {
+        const uint32_t ot = u32(out.data() + (t ? 0x58 : 0x50)), os = u32(out.data() + (t ? 0x5C : 0x54));
+        if (!ot || (uint64_t)ot + os > out.size()) continue;
+        for (uint32_t e = 0; e + 32 <= os; e += 32) { const uint32_t id = u32(out.data() + ot + e + 24); if (id < files) keep[id] = 1; }
+    }
+    // (The text archives by name: the places' names are in them.)
+    static const char* const named[] = { "a/0/0/2", "a/0/0/3", "a/0/2/7", "msgdata/pl_msg.narc", "msgdata/msg.narc" };
+    const std::vector<uint8_t> F(out.begin() + fnt, out.begin() + fnt + fntS);
+    std::function<void(uint32_t, const std::string&, int)> walk = [&](uint32_t dir, const std::string& pre, int depth) {
+        if (depth > 8 || (uint64_t)(dir & 0xFFF) * 8 + 8 > fntS) return;
+        uint32_t pos = u32(F.data() + (dir & 0xFFF) * 8), id = (uint32_t)F[(dir & 0xFFF) * 8 + 4] | (uint32_t)F[(dir & 0xFFF) * 8 + 5] << 8;
+        while (pos < fntS)
+        {
+            const int tag = F[pos++];
+            if (!tag) break;
+            const int len = tag & 0x7F;
+            if (pos + len > fntS) return;
+            const std::string name = pre + std::string((const char*)F.data() + pos, len);
+            pos += len;
+            if (tag & 0x80)
+            {
+                if (pos + 2 > fntS) return;
+                const uint32_t sub = (uint32_t)F[pos] | (uint32_t)F[pos + 1] << 8;
+                pos += 2;
+                walk(sub, name + "/", depth + 1);
+            }
+            else
+            {
+                for (const char* w : named) if (name == w && id < files) keep[id] = 1;
+                id++;
+            }
+        }
+    };
+    walk(0xF000, "", 0);
+    const uint32_t empty = (uint32_t)out.size();
+    for (uint32_t i = 0; i < files; i++)
+    {
+        uint8_t* e = out.data() + fat + i * 8;
+        const uint32_t b = u32(e), en = u32(e + 4);
+        if (en < b || en > (uint64_t)n || !(en - b <= (1u << 20) || keep[i])) { put(e, empty); put(e + 4, empty); continue; }
+        const uint32_t size = en - b;
+        const size_t at = (out.size() + 3) & ~(size_t)3;
+        if (at + size > (96u << 20)) return {};
+        out.resize(at + size);
+        if (size && !rd(b, size, out.data() + at)) return {};
+        e = out.data() + fat + i * 8; // (after the resize)
+        put(e, (uint32_t)at); put(e + 4, (uint32_t)(at + size));
+    }
+    return out;
+}
 struct LegalRom { std::string rom; bool ok = false; Companion::Metadata meta; };
 inline LegalRom& LegalCache() { static LegalRom r; return r; }
 inline const Companion::Metadata* LegalMeta(const Game& g)
@@ -5016,13 +5098,32 @@ inline const Companion::Metadata* LegalMeta(const Game& g)
     const long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     if (n < 0x200 || n > 600L * 1024 * 1024) { fclose(f); return nullptr; }
-    std::vector<uint8_t> rom((size_t)n);
-    const bool read = fread(rom.data(), 1, rom.size(), f) == rom.size();
+    // (Made small first, DexSmallRom: Black 2's 512 MB whole would not fit beside the rest on the Switch.)
+    std::vector<uint8_t> rom = getenv("SSR_LEGAL_WHOLE") ? std::vector<uint8_t>() : DexSmallRom(f, n);
+    if (rom.empty())
+    {
+        rom.resize((size_t)n);
+        if (fseek(f, 0, SEEK_SET) != 0 || fread(rom.data(), 1, rom.size(), f) != rom.size()) rom.clear();
+    }
     fclose(f);
-    if (!read) return nullptr;
+    if (rom.size() < 0x200) return nullptr;
     const std::string code(rom.begin() + 0xC, rom.begin() + 0x10);
     c.meta.Load(rom, code, Companion::ProfileFor(code, rom[0x1E]));
     c.ok = !c.meta.learnsets.empty() || c.meta.engine.on;
+    if (getenv("SSR_LEGAL_SUM")) // (tests: a fingerprint of the tables the move check uses, to compare a small read with a whole one)
+    {
+        uint64_t hsh = 1469598103934665603ull;
+        auto mix = [&](const void* q, size_t k) { for (size_t i = 0; i < k; i++) { hsh ^= ((const uint8_t*)q)[i]; hsh *= 1099511628211ull; } };
+        for (const auto& v : c.meta.learnsets) mix(v.data(), v.size());
+        for (const auto& v : c.meta.personal) mix(v.data(), v.size());
+        for (const auto& v : c.meta.evolutions) mix(v.data(), v.size());
+        mix(c.meta.machineMoves.data(), c.meta.machineMoves.size() * 2);
+        mix(c.meta.tutorMoves.data(), c.meta.tutorMoves.size() * 2);
+        mix(c.meta.tutorBits.data(), c.meta.tutorBits.size() * 8);
+        for (const auto& v : c.meta.eggMoves) mix(v.data(), v.size() * 2);
+        for (int sp = 1; sp < 1100; sp++) { const auto t = c.meta.Tutors(sp); const auto mm = c.meta.Machines(sp); mix(t.data(), t.size() * 2); mix(mm.data(), mm.size() * sizeof(int)); }
+        fprintf(stderr, "[legal] %s: %s, %zu MB, tables %016llx, engine %d\n", g.rom.c_str(), getenv("SSR_LEGAL_WHOLE") ? "whole" : "small", rom.size() >> 20, (unsigned long long)hsh, (int)c.meta.engine.on);
+    }
     return c.ok ? &c.meta : nullptr;
 }
 inline std::vector<int> LegalUnexplained(const Companion::Metadata& m, int species, int level, const int moves[4])
@@ -5433,6 +5534,12 @@ inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
         PokemonHub::SetMetPlace(s, box, slot, PokemonHub::PlaceByName(s, box, slot, place), err);
         PokemonHub::SetMetLevel(s, box, slot, metLevel, err);
         said = "Met at " + CleanFont::Title(place) + " at Lv " + std::to_string(metLevel) + ", where it lives in this game.";
+        // (Gen 4: its personality value and IVs as a wild one's are made, PokemonHub::FixPidIv.)
+        int dropped = 0;
+        std::string e2;
+        if (gen == 4 && PokemonHub::FixPidIv(s, box, slot, game->code.rfind("IPK", 0) == 0 || game->code.rfind("IPG", 0) == 0, dropped, e2))
+            said += dropped ? " Its personality and IVs were set as a wild one's would be (IVs lowered by " + std::to_string(dropped) + " points in all)."
+                            : std::string(" Its personality was set as a wild one's would be; its IVs stayed the same.");
     }
     else said = "It is not in the wild in this game, so its met place was left as it was.";
     int fixed = 0;

@@ -1422,3 +1422,8 @@ more places	lugares más
 Met at {} at Lv {}, where it lives in this game.	Encontrado en {} al Nv. {}, donde vive en este juego.
 It is not in the wild in this game, so its met place was left as it was.	No aparece en estado salvaje en este juego, así que su lugar de encuentro no se cambió.
 {} added to {}.	{} añadido a {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	Su personalidad y sus IV se ajustaron como los de uno salvaje (IV rebajados {} puntos en total).
+Its personality was set as a wild one's would be; its IVs stayed the same.	Su personalidad se ajustó como la de uno salvaje; sus IV no cambiaron.
+Hatch Eggs Soon	Eclosionar Huevos Pronto
+Eggs ready to hatch: {}.	Huevos listos para eclosionar: {}.
+There are no eggs in your boxes to hatch.	No hay huevos en tus cajas para eclosionar.

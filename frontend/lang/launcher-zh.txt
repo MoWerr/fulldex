@@ -1422,3 +1422,8 @@ more places	个地点
 Met at {} at Lv {}, where it lives in this game.	设为在{}以{}级遇见（它在此游戏中的栖息地）。
 It is not in the wild in this game, so its met place was left as it was.	它在此游戏中不会野生出现，所以遇见地点保持不变。
 {} added to {}.	已将{}加入{}。
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	性格值和个体值已按野生宝可梦的方式设定(个体值共降低{}点)。
+Its personality was set as a wild one's would be; its IVs stayed the same.	性格值已按野生宝可梦的方式设定;个体值保持不变。
+Hatch Eggs Soon	让蛋快点孵化
+Eggs ready to hatch: {}.	即将孵化的蛋:{}个。
+There are no eggs in your boxes to hatch.	盒子里没有可以孵化的蛋。

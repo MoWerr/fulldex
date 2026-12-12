@@ -359,12 +359,80 @@ inline bool SvNameMatch(const std::string& cand, const std::string& want)
         if (k + want.size() >= cand.size() || !isdigit((unsigned char)cand[k + want.size()])) return true; // (Black, not Black 2)
     return false;
 }
+// (A 3DS game's saves in Azahar, Citra and Lime3DS: their sdmc's Nintendo 3DS/<id>/<id>/title/00040000/<the title's low
+// half>/data/00000001/main, only of the game's own save size.)
+inline std::vector<SvEmuSave> SavesFrom3dsEmulators()
+{
+    namespace fs = std::filesystem;
+    const SavesState& s = Saves();
+    std::vector<SvEmuSave> out;
+    // (The title: the folder above "main" in the game's own save, 000400000011C500; its low half, 0011c500.)
+    const size_t sl = s.gameSave.find_last_of("/\\");
+    if (sl == std::string::npos || sl < 8 || !s.want) return out;
+    const size_t sl2 = s.gameSave.find_last_of("/\\", sl - 1);
+    std::string title = s.gameSave.substr(sl2 == std::string::npos ? 0 : sl2 + 1, sl - (sl2 == std::string::npos ? 0 : sl2 + 1));
+    if (title.size() != 16) return out;
+    std::string low = title.substr(8);
+    for (char& ch : low) ch = (char)tolower((unsigned char)ch);
+    std::vector<std::pair<std::string, std::string>> roots; // (an emulator's user folder, its name)
+    std::vector<std::string> bases;
+    if (const char* t = getenv("SSR_EMU_HOME")) bases.push_back(t);
+    else
+    {
+#ifdef _WIN32
+        if (const char* a = getenv("APPDATA")) bases.push_back(a);
+#elif defined(__ANDROID__)
+        bases.push_back("/storage/emulated/0");
+#else
+        if (const char* h = getenv("HOME")) { bases.push_back(std::string(h) + "/.local/share"); bases.push_back(std::string(h) + "/.config"); }
+#endif
+    }
+    for (const std::string& b : bases)
+        for (const auto& e : { std::make_pair("Azahar", "Azahar"), std::make_pair("azahar-emu", "Azahar"), std::make_pair("Citra", "Citra"),
+                               std::make_pair("citra-emu", "Citra"), std::make_pair("Lime3DS", "Lime3DS"), std::make_pair("lime3ds-emu", "Lime3DS") })
+            roots.push_back({ b + "/" + e.first, e.second });
+    std::vector<std::string> seen;
+    for (const auto& r : roots)
+    {
+        std::error_code ec;
+        const fs::path n3ds = fs::u8path(r.first) / "sdmc" / "Nintendo 3DS";
+        if (!fs::is_directory(n3ds, ec)) continue;
+        for (fs::directory_iterator a(n3ds, ec), end; !ec && a != end; a.increment(ec))
+        {
+            if (!a->is_directory(ec)) continue;
+            std::error_code ec2;
+            for (fs::directory_iterator b(a->path(), ec2), end2; !ec2 && b != end2; b.increment(ec2))
+            {
+                std::error_code ec3;
+                const fs::path main = b->path() / "title" / "00040000" / low / "data" / "00000001" / "main";
+                if (!fs::is_regular_file(main, ec3)) continue;
+                const long long size = (long long)fs::file_size(main, ec3);
+                if (ec3 || size != (long long)s.want) continue;
+                std::string k = main.lexically_normal().generic_u8string();
+#ifdef _WIN32
+                for (char& ch : k) ch = (char)tolower((unsigned char)ch);
+#endif
+                if (std::find(seen.begin(), seen.end(), k) != seen.end()) continue;
+                seen.push_back(k);
+                SvEmuSave f;
+                f.path = main.u8string(); f.from = r.second;
+                const auto t = fs::last_write_time(main, ec3);
+                if (!ec3) f.when = (long long)std::chrono::duration_cast<std::chrono::seconds>(t.time_since_epoch()).count();
+                out.push_back(f);
+            }
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const SvEmuSave& a, const SvEmuSave& b) { return a.when > b.when; });
+    if (getenv("SSR_EMU_HOME")) for (const SvEmuSave& f : out) fprintf(stderr, "[saves] from %s: %s\n", f.from.c_str(), f.path.c_str());
+    return out;
+}
 inline std::vector<SvEmuSave> SavesFromEmulators()
 {
     namespace fs = std::filesystem;
     const SavesState& s = Saves();
     std::vector<SvEmuSave> out;
-    if (!s.gameSave.empty() || (!s.ds && s.want)) return out; // (DS and GBA games; 3DS ones keep theirs in a title folder)
+    if (!s.gameSave.empty()) return SavesFrom3dsEmulators(); // (3DS games: Azahar's and Citra's title folders)
+    if (!s.ds && s.want) return out;
     std::vector<std::string> roots;
     if (const char* t = getenv("SSR_EMU_HOME")) roots.push_back(t);
     else
@@ -646,7 +714,7 @@ inline bool SavesEnter(int row)
         const std::vector<SvEmuSave> emu = SavesFromEmulators();
         std::vector<std::string> items, paths;
         if (SavesCanPick()) { items.push_back("Choose A File..."); paths.push_back("#pick"); }
-        for (size_t k = 0; k < emu.size() && k < 4; k++) { items.push_back(SvFile(emu[k].path) + "   (" + emu[k].from + ")"); paths.push_back("#import:" + emu[k].path); }
+        for (size_t k = 0; k < emu.size() && k < 4; k++) { items.push_back((SvFile(emu[k].path) == "main" ? s.name : SvFile(emu[k].path)) + "   (" + emu[k].from + ")"); paths.push_back("#import:" + emu[k].path); }
         for (size_t k = 0; k < files.size() && items.size() < 8; k++) { items.push_back(SvFile(files[k])); paths.push_back("#import:" + files[k]); }
         items.push_back("Close"); paths.push_back("#close");
         fprintf(stderr, "[launcher] import: %zu in the import folder, %zu in other emulators\n", files.size(), emu.size());
@@ -666,7 +734,7 @@ inline bool SavesEnter(int row)
         const std::string text = t.name + "   \xC2\xB7   ID " + id + "   \xC2\xB7   Money " + std::to_string(t.money) + "   \xC2\xB7   Badges " + std::to_string(t.badges) +
                                  "   \xC2\xB7   Played " + time + "   \xC2\xB7   " + std::to_string(t.items) + " items of " + std::to_string(t.kinds) + " kinds" +
                                  (s.hack ? std::string("   \xC2\xB7   A ROM hack's save is only read here: its items and data can be its own.") : HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.");
-        if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Close" }, { "#tool:money", "#tool:items", "#close" }, 2);
+        if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Hatch Eggs Soon", "Close" }, { "#tool:money", "#tool:items", "#tool:eggs", "#close" }, 3);
         else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
     }
     else if (id == SV_NUZLOCKE)
@@ -868,8 +936,8 @@ inline void SavesPick(const std::string& pick)
         const size_t want = s.ds ? s.dsBytes : 131072;
         if (s.ds && d.size() == want + 122) d.resize(want); // (DeSmuME's .dsv: the save, then its own footer)
         const SaveHealth ih = SaveHealthOfData(d, s.ds, true, SavesWant(s));
-        if (ih.state != 1) { close(); SavesSay("Not imported: " + SvFile(f) + ". " + (ih.why.empty() ? std::string("It cannot be read.") : ih.why)); return; }
-        SavesDialog(18, "Import " + SvFile(f) + "?", "It replaces " + s.name + "'s save. Yours is backed up first, so Restore A Backup can bring it back" +
+        if (ih.state != 1) { close(); SavesSay("Not imported: " + (SvFile(f) == "main" ? s.name : SvFile(f)) + ". " + (ih.why.empty() ? std::string("It cannot be read.") : ih.why)); return; }
+        SavesDialog(18, "Import " + (SvFile(f) == "main" ? s.name : SvFile(f)) + "?", "It replaces " + s.name + "'s save. Yours is backed up first, so Restore A Backup can bring it back" +
                     std::string(SavesCloudOn() ? ", and the new one goes up to the cloud." : "."), { "Import Save", "Cancel" }, { "#doimport:" + f, "#close" }, 1);
         return;
     }
@@ -883,18 +951,19 @@ inline void SavesPick(const std::string& pick)
         if (SvExists(s.save) && SavesBackUp(s.save).empty()) { close(); SavesSay("Not imported: your save could not be backed up first."); return; }
         if (!SaveBackups::Replace(s.save, d, error)) { close(); SavesSay("Not imported: " + error); return; }
         fprintf(stderr, "[launcher] imported %s as %s\n", f.c_str(), s.save.c_str());
-        after("Imported " + SvFile(f) + ". Your save before it is in the backups.");
+        after("Imported " + (SvFile(f) == "main" ? s.name : SvFile(f)) + ". Your save before it is in the backups.");
         return;
     }
 #ifdef SSR_POKEMON_HUB
-    if (pick == "#tool:money" || pick == "#tool:items")
+    if (pick == "#tool:money" || pick == "#tool:items" || pick == "#tool:eggs")
     {
         int changed = 0;
         std::string error;
-        const bool money = pick == "#tool:money";
+        const bool money = pick == "#tool:money", eggs = pick == "#tool:eggs";
         if (s.hack) { close(); SavesSay("A ROM hack's save is only read here: its items and data can be its own."); return; }
-        if (!HubEditing() || !PokemonHub::UseSaveTool(s.save, money ? PokemonHub::SaveTool::MaxMoney : PokemonHub::SaveTool::RefillItems, changed, error))
+        if (!HubEditing() || !PokemonHub::UseSaveTool(s.save, money ? PokemonHub::SaveTool::MaxMoney : eggs ? PokemonHub::SaveTool::HatchEggs : PokemonHub::SaveTool::RefillItems, changed, error))
         { close(); SavesSay("Not changed: " + SettingSentence(error)); return; }
+        if (eggs) { after(changed ? "Eggs ready to hatch: " + std::to_string(changed) + ". Your save before it is in the backups." : std::string("There are no eggs in your boxes to hatch.")); return; }
         after(money ? std::string("Money set to the most. Your save before it is in the backups.")
                     : changed ? std::to_string(changed) + " items refilled to 99. Your save before it is in the backups." : std::string("Every item is at 99 already."));
         return;

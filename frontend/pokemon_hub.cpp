@@ -3434,6 +3434,20 @@ bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::
     if (save->ReadOnly() || save->IsBank()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
     pksm::Sav& sv = *save->d->sav;
     if (what == SaveTool::MaxMoney) { sv.money(999999); changed = 1; }
+    else if (what == SaveTool::HatchEggs)
+    {
+        // (An egg's steps to go are kept where a Pokémon keeps its friendship, in cycles of 255 or 256 steps: none left,
+        // it hatches at the end of the cycle the player is in.)
+        for (int b = 0; b < (int)sv.maxBoxes(); b++)
+            for (int i = 0; i < 30; i++)
+            {
+                auto pk = sv.pkm((u8)b, (u8)i);
+                if (!pk || !(int)pk->species() || !pk->egg() || pk->otFriendship() == 0) continue;
+                pk->otFriendship(0);
+                sv.pkm(*pk, (u8)b, (u8)i, false);
+                changed++;
+            }
+    }
     else
         for (const auto& pc : sv.pouches())
         {
@@ -4033,6 +4047,7 @@ bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::str
 }
 
 int Gen3Species(int national) { return (int)pksm::SpeciesConverter::nationalToG3(pksm::Species{ (u16)national }); }
+int NationalFromGen3(int gen3) { return gen3 > 0 && gen3 < 440 ? (int)u16(pksm::SpeciesConverter::g3ToNational((u16)gen3)) : 0; }
 
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg)
 {
@@ -4134,6 +4149,92 @@ bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error)
     if (!fixed) { error = "NOTHING HERE CAN BE FIXED FOR YOU"; return false; }
     EditPut(save, *pk, box, slot);
     return true;
+}
+
+// (The DS games' random numbers: s * 0x41C64E6D + 0x6073, the top 16 bits used; and a step back.)
+static inline u32 RngNext(u32 s) { return s * 0x41C64E6Du + 0x6073u; }
+static inline u32 RngPrev(u32 s) { return s * 0xEEB9EB65u + 0x0A3561A1u; }
+// (A wild Pokémon's frame, Method J or K: the call before the personality value's two was the nature's, or the high half
+// of a personality value thrown away for its nature not being that one, and so on back.)
+static bool PidIvFrame(u32 lo, u32 pid, bool hgss, u32* natureSeed = nullptr)
+{
+    const u32 want = pid % 25;
+    u32 t = RngPrev(lo);
+    for (int k = 0; k < 400; k++)
+    {
+        const u32 top = t >> 16, nat = hgss ? top % 25 : top / 0xA3E;
+        if (nat == want) { if (natureSeed) *natureSeed = RngPrev(t); return true; } // (the seed before the nature's call)
+        const u32 lo2 = RngPrev(t), rejected = (top << 16) | (lo2 >> 16);
+        if (rejected % 25 == want) return false; // (that one would have been taken)
+        t = RngPrev(lo2);
+    }
+    return false;
+}
+bool FixPidIv(Save& save, int box, int slot, bool hgss, int& dropped, std::string& error)
+{
+    dropped = 0;
+    auto pk = EditTarget(save, box, slot, error);
+    if (!pk) return false;
+    if (pk->generation() != pksm::Generation::FOUR) { error = "ONLY FOR THE GEN 4 GAMES"; return false; }
+    if (pk->shiny()) { error = "A SHINY ONE IS LEFT AS IT IS"; return false; }
+    const u32 pid0 = pk->PID();
+    const u32 nature = pid0 % 25, ability = pid0 & 1;
+    const u8 gt = pk->genderType();
+    const int gender = (int)pk->gender();
+    const u32 tsv = (u32)pk->TID() ^ (u32)pk->SID();
+    // (The order the game draws them: HP, Attack, Defense; then Speed, Sp. Atk, Sp. Def.)
+    static const pksm::Stat order[6] = { pksm::Stat::HP, pksm::Stat::ATK, pksm::Stat::DEF, pksm::Stat::SPD, pksm::Stat::SPATK, pksm::Stat::SPDEF };
+    int iv[6];
+    for (int i = 0; i < 6; i++) iv[i] = pk->iv(order[i]);
+    auto fits = [&](u32 pid) {
+        if (pid % 25 != nature || (pid & 1) != ability) return false;
+        if (gt > 0 && gt < 254 && (int)((pid & 0xFF) < gt ? 1 : 0) != gender) return false; // (0 male, 1 female)
+        return (tsv ^ (pid >> 16) ^ (pid & 0xFFFF)) >= 8;
+    };
+    // (Already one of the game's: nothing to do.)
+    {
+        const u32 a = (u32)(iv[0] | iv[1] << 5 | iv[2] << 10), b = (u32)(iv[3] | iv[4] << 5 | iv[5] << 10);
+        for (u32 hi = 0; hi < 2; hi++)
+            for (u32 low = 0; low < 0x10000; low++)
+            {
+                const u32 s3 = ((a | hi << 15) << 16) | low;
+                if (((RngNext(s3) >> 16) & 0x7FFF) != b) continue;
+                const u32 s2 = RngPrev(s3), s1 = RngPrev(s2), pid = ((s2 >> 16) << 16) | (s1 >> 16);
+                if (pid == pid0 && PidIvFrame(s1, pid, hgss)) { error = "IT FOLLOWS FROM A SEED ALREADY"; return false; }
+            }
+    }
+    // (Each way of lowering the IVs, 0 to 3 a stat, the smallest loss first.)
+    std::vector<std::pair<int, int>> tries; // (loss, code: 2 bits a stat)
+    for (int code = 0; code < 4096; code++)
+    {
+        int loss = 0; bool ok = true;
+        for (int i = 0; i < 6; i++) { const int d = code >> (2 * i) & 3; if (iv[i] - d < 0) ok = false; loss += d; }
+        if (ok) tries.push_back({ loss, code });
+    }
+    std::stable_sort(tries.begin(), tries.end());
+    for (const auto& tr : tries)
+    {
+        int v[6];
+        for (int i = 0; i < 6; i++) v[i] = iv[i] - (tr.second >> (2 * i) & 3);
+        const u32 a = (u32)(v[0] | v[1] << 5 | v[2] << 10), b = (u32)(v[3] | v[4] << 5 | v[5] << 10);
+        for (u32 hi = 0; hi < 2; hi++)
+            for (u32 low = 0; low < 0x10000; low++)
+            {
+                const u32 s3 = ((a | hi << 15) << 16) | low;
+                if (((RngNext(s3) >> 16) & 0x7FFF) != b) continue;
+                const u32 s2 = RngPrev(s3), s1 = RngPrev(s2), pid = ((s2 >> 16) << 16) | (s1 >> 16);
+                u32 seed = 0;
+                if (!fits(pid) || !PidIvFrame(s1, pid, hgss, &seed)) continue;
+                fprintf(stderr, "[hub] pid/iv: %s, seed %08x, pid %08x, ivs %d/%d/%d/%d/%d/%d (lost %d)\n", hgss ? "Method K" : "Method J", seed, pid, v[0], v[1], v[2], v[3], v[4], v[5], tr.first);
+                pk->PID(pid);
+                for (int i = 0; i < 6; i++) pk->iv(order[i], (u8)v[i]);
+                EditPut(save, *pk, box, slot);
+                dropped = tr.first;
+                return true;
+            }
+    }
+    error = "NO SEED GIVES IT WITH THESE IVS";
+    return false;
 }
 
 std::string Showdown(const Save& save, int box, int slot)

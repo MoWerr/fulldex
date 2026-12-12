@@ -1422,3 +1422,8 @@ more places	autres lieux
 Met at {} at Lv {}, where it lives in this game.	Rencontré à {} au N. {}, là où il vit dans ce jeu.
 It is not in the wild in this game, so its met place was left as it was.	Il n'est pas sauvage dans ce jeu, donc son lieu de rencontre reste inchangé.
 {} added to {}.	{} ajouté à {}.
+Its personality and IVs were set as a wild one's would be (IVs lowered by {} points in all).	Sa personnalité et ses IV ont été réglés comme ceux d'un Pokémon sauvage (IV baissés de {} points au total).
+Its personality was set as a wild one's would be; its IVs stayed the same.	Sa personnalité a été réglée comme celle d'un Pokémon sauvage ; ses IV n'ont pas changé.
+Hatch Eggs Soon	Faire Éclore Bientôt
+Eggs ready to hatch: {}.	Œufs prêts à éclore : {}.
+There are no eggs in your boxes to hatch.	Il n'y a pas d'Œuf à faire éclore dans tes boîtes.
