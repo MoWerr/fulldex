@@ -5006,6 +5006,8 @@ inline void SheetMove(int dir)
 // (A DS ROM made small for reading its tables: the header, the code and the file tables where they are, then only its
 // files of up to 1 MB, the overlays and the text archives named; every other file left empty. Black 2's 512 MB come to
 // about 35, read in a moment, so every platform can read every game. Empty: not a DS ROM this can make small.)
+// (The size of file kept whole; SSR_SMALLROM_KB for tests.)
+inline uint32_t SmallRomLimit() { static const uint32_t k = getenv("SSR_SMALLROM_KB") ? (uint32_t)atoi(getenv("SSR_SMALLROM_KB")) << 10 : 256u << 10; return k; }
 inline std::vector<uint8_t> DexSmallRom(FILE* f, long n)
 {
     // (Rebuilt: the header, then each of its parts (code, file names, file table, overlay tables, icon) wherever it was, the
@@ -5074,7 +5076,7 @@ inline std::vector<uint8_t> DexSmallRom(FILE* f, long n)
     {
         uint8_t* e = out.data() + fat + i * 8;
         const uint32_t b = u32(e), en = u32(e + 4);
-        if (en < b || en > (uint64_t)n || !(en - b <= (1u << 20) || keep[i])) { put(e, empty); put(e + 4, empty); continue; }
+        if (en < b || en > (uint64_t)n || !(en - b <= SmallRomLimit() || keep[i])) { put(e, empty); put(e + 4, empty); continue; }
         const uint32_t size = en - b;
         const size_t at = (out.size() + 3) & ~(size_t)3;
         if (at + size > (96u << 20)) return {};

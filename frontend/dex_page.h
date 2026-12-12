@@ -608,14 +608,17 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
         if (!w.started)
         {
             w.started = start = true;
+            std::vector<std::string> fams;
             for (const Game& g : RomList())
             {
                 if (!g.known || (g.platform != DS && g.platform != GBA) || IsHack(g) || g.code.size() < 4) continue;
                 const std::string f = g.code.substr(0, 3);
                 if (f != "IPK" && f != "IPG" && f != "CPU" && f != "ADA" && f != "APA" && f != "IRB" && f != "IRA" && f != "IRE" && f != "IRD" &&
                     f != "AXV" && f != "AXP" && f != "BPE" && f != "BPR" && f != "BPG") continue;
+                // (One of each game: HeartGold in two languages has the same places; the first in the list is read.)
                 bool dup = false;
-                for (const auto& r : roms) if (r.first == ShortName(g)) dup = true;
+                for (const std::string& had : fams) if (had == f) dup = true;
+                fams.push_back(f);
                 if (!dup && roms.size() < 10) roms.push_back({ ShortName(g), g.rom });
             }
             w.games = (int)roms.size();
