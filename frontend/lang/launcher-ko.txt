@@ -1469,3 +1469,16 @@ Turned on: {}.	켰습니다: {}.
 Turned off: {}.	껐습니다: {}.
 These two cannot have an egg together	이 둘은 함께 알을 낳을 수 없습니다
 No such flag in this game	이 게임에는 그 플래그가 없습니다
+Teams: {#}, the newest first.	팀: {}개, 최신순.
+Entry {#}	{}번째
+Newest	최신
+Roaming	배회 중
+Caught Or Defeated	잡았거나 쓰러뜨림
+Left at Lv {}	맡겼을 때 Lv {}
+Male	수컷
+Female	암컷
+Leave a second Pokémon to have an egg.	알을 얻으려면 두 번째 포켓몬을 맡기세요.
+A: turn it on or off.	A: 켜기 또는 끄기.
+This game has no named flags.	이 게임에는 이름 있는 플래그가 없습니다.
+Find A Flag	플래그 찾기
+Part Of A Flag's Name, Or Nothing For All	플래그 이름의 일부, 비우면 전체

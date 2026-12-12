@@ -1469,3 +1469,16 @@ Turned on: {}.	Eingeschaltet: {}.
 Turned off: {}.	Ausgeschaltet: {}.
 These two cannot have an egg together	Diese beiden können zusammen kein Ei bekommen
 No such flag in this game	Dieses Spiel hat dieses Flag nicht
+Teams: {#}, the newest first.	Teams: {}, das neueste zuerst.
+Entry {#}	Eintrag {}
+Newest	Neuestes
+Roaming	Streift umher
+Caught Or Defeated	Gefangen oder besiegt
+Left at Lv {}	Abgegeben mit Lv. {}
+Male	Männlich
+Female	Weiblich
+Leave a second Pokémon to have an egg.	Gib ein zweites Pokémon ab, um ein Ei zu bekommen.
+A: turn it on or off.	A: ein- oder ausschalten.
+This game has no named flags.	Dieses Spiel hat keine benannten Flags.
+Find A Flag	Flag finden
+Part Of A Flag's Name, Or Nothing For All	Teil eines Flag-Namens, oder nichts für alle

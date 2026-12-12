@@ -1469,3 +1469,16 @@ Turned on: {}.	已开启：{}。
 Turned off: {}.	已关闭：{}。
 These two cannot have an egg together	这两只不能一起生蛋
 No such flag in this game	这个游戏没有这个标志
+Teams: {#}, the newest first.	队伍：{} 支，最新的在前。
+Entry {#}	第 {} 次
+Newest	最新
+Roaming	游走中
+Caught Or Defeated	已捕获或已打倒
+Left at Lv {}	寄放时 LV {}
+Male	雄性
+Female	雌性
+Leave a second Pokémon to have an egg.	再寄放一只宝可梦才能生蛋。
+A: turn it on or off.	A：开启或关闭。
+This game has no named flags.	这个游戏没有有名称的标志。
+Find A Flag	查找标志
+Part Of A Flag's Name, Or Nothing For All	标志名称的一部分，留空显示全部

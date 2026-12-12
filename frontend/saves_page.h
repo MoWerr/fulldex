@@ -435,76 +435,400 @@ inline void SavesDialog(int d, const std::string& t, const std::string& m, std::
     F.dTitle = t; F.dMsg = m; F.dItems = std::move(items); F.dPaths = std::move(paths); F.dialog = d; F.drow = first;
 }
 #ifdef SSR_POKEMON_HUB
-// THE DAY CARE: who is in it, the level each is at now, and whether an egg waits; with editing on, Egg Ready Now (two
-// that can have one: an egg waits as if it had been found, the save backed up first).
-inline void SavesDayCareDialog(const std::string& said)
+// THE RIGHT-HAND PANEL of Manage Saves for Hall Of Fame, Roaming Pokemon, Day Care and Event Flags: while one of
+// those rows is chosen it takes the save states' place, as the Bag and the Pokedex fill theirs. Read once per save
+// file (and language). What can be chosen in it (Focus().pact): Event Flags' kinds and its search (0 on) and its flags
+// (100 on); the Hall of Fame's teams (0 on); the Day Care's button (0). Roaming Pokemon only shows.
+struct SvPanel
 {
-    const SavesState& s = Saves();
-    const PokemonHub::Daycare dc = PokemonHub::DaycareOf(s.save);
-    std::string text = said.empty() ? std::string() : said + "   \xC2\xB7   ";
-    if (dc.mons.empty()) text += "Nobody is in the Day Care.";
-    for (size_t k = 0; k < dc.mons.size(); k++)
-    {
-        const PokemonHub::DaycareMon& m = dc.mons[k];
-        const std::string nm = PokemonHub::SpeciesIn(m.species, HubLangCode());
-        text += (k ? "   \xC2\xB7   " : "") + (m.levelNow > m.level ? nm + " Lv " + std::to_string(m.levelNow) + ", left at Lv " + std::to_string(m.level) : nm + " Lv " + std::to_string(m.level));
-    }
-    if (dc.eggWaiting) text += "   \xC2\xB7   An egg is waiting at the Day Care.";
-    else if (dc.mons.size() == 2) text += dc.canBreed ? "   \xC2\xB7   These two can have an egg." : "   \xC2\xB7   These two cannot have an egg together.";
-    const bool can = HubEditing() && !s.hack && dc.canBreed && !dc.eggWaiting;
-    if (can) SavesDialog(17, "Day Care", text, { "Egg Ready Now", "Close" }, { "#daycare:egg", "#close" }, 0);
-    else SavesDialog(17, "Day Care", text + (dc.canBreed && !dc.eggWaiting && !HubEditing() ? std::string("   \xC2\xB7   To make an egg ready, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.") : std::string()), { "Close" }, { "#close" }, 0);
+    std::string key;
+    int loaded = 0; // (bits: 1 flags, 2 Hall of Fame, 4 roamers, 8 Day Care)
+    std::vector<PokemonHub::EventFlag> flags;
+    std::vector<std::vector<SvHofMon>> hof; // (the newest first)
+    std::vector<PokemonHub::Roamer> roamers;
+    PokemonHub::Daycare dc;
+    char tab = 0;      // (Event Flags' kind shown; 0: the first it has)
+    std::string query; // (Event Flags' search: every kind, by name)
+    std::string msg;   // (what the last thing done here came to)
+    int first = 0;     // (the first row of the list shown)
+    struct Hit { int x, y, w, h, act; };
+    std::vector<Hit> hits;
+};
+inline SvPanel& SvP() { static SvPanel p; return p; }
+inline int SvPanelId()
+{
+    const int id = SavesRowId(Focus().prow);
+    return id == SV_HOF || id == SV_ROAMER || id == SV_DAYCARE || id == SV_FLAGS ? id : 0;
 }
-// EVENT FLAGS: what has happened in the game, as PKHeX names it (story, gifts and trades, events, legendary Pokemon,
-// useful ones): the kinds, then each kind five to a page. With editing on, choosing one turns it on or off; the save
-// is backed up first, as every edit.
+inline void SvPanelLoad(int id)
+{
+    SvPanel& p = SvP();
+    const SavesState& s = Saves();
+    const std::string key = SavesExtras().key + "|" + HubLangCode();
+    if (key != p.key) { p.key = key; p.loaded = 0; }
+    const int bit = id == SV_FLAGS ? 1 : id == SV_HOF ? 2 : id == SV_ROAMER ? 4 : 8;
+    if (p.loaded & bit) return;
+    p.loaded |= bit;
+    if (id == SV_FLAGS) p.flags = PokemonHub::EventFlags(s.save, HubLangCode());
+    else if (id == SV_HOF)
+    {
+        p.hof.clear();
+        if (!s.ds) p.hof = SavesHallOfFame(s.save);
+        else for (const auto& t : PokemonHub::HallOfFame(s.save)) { p.hof.emplace_back(); for (const auto& m : t) p.hof.back().push_back({ m.species, m.level }); }
+        std::reverse(p.hof.begin(), p.hof.end());
+    }
+    else if (id == SV_ROAMER)
+    {
+        p.roamers.clear();
+        if (s.ds) p.roamers = PokemonHub::Roamers(s.save);
+        else { const SvRoamer ro = SavesRoamer(s.save, s.rom); if (ro.species) p.roamers.push_back({ ro.species, ro.level, ro.active }); }
+    }
+    else p.dc = PokemonHub::DaycareOf(s.save);
+}
 inline const char* SvFlagKinds() { return "rsge*"; }
 inline std::string SvFlagKindName(char k)
 {
     return k == 'r' ? "Legendary Pok\xC3\xA9mon" : k == 's' ? "Story" : k == 'g' ? "Gifts And Trades" : k == 'e' ? "Events" : "Useful";
 }
-inline std::string SvFlagLabel(const std::string& name)
+inline std::string SvLower(std::string t) { for (char& ch : t) ch = (char)tolower((unsigned char)ch); return t; }
+// (The kinds this game has flags of, in order.)
+inline std::string SvFlagTabs()
 {
-    // (A long name cut, a whole character at a time, so the row's words fit.)
-    size_t chars = 0, i = 0;
-    while (i < name.size() && chars < 40) { i++; while (i < name.size() && ((unsigned char)name[i] & 0xC0) == 0x80) i++; chars++; }
-    return i < name.size() ? name.substr(0, i) + "..." : name;
+    const SvPanel& p = SvP();
+    std::string t;
+    for (const char* k = SvFlagKinds(); *k; k++)
+        for (const auto& f : p.flags) if (f.kind == *k) { t += *k; break; }
+    return t;
 }
-inline void SavesFlagsDialog(char kind, int page, const std::string& said)
+// (The flags shown: the kind's, or what the search finds in every kind.)
+inline std::vector<int> SvFlagView()
 {
+    SvPanel& p = SvP();
+    const std::string tabs = SvFlagTabs();
+    if (!p.tab || tabs.find(p.tab) == std::string::npos) p.tab = tabs.empty() ? 0 : tabs[0];
+    std::vector<int> v;
+    const std::string q = SvLower(p.query);
+    for (int i = 0; i < (int)p.flags.size(); i++)
+        if (q.empty() ? p.flags[i].kind == p.tab : SvLower(p.flags[i].name).find(q) != std::string::npos) v.push_back(i);
+    return v;
+}
+inline bool SvCanEgg() { const SavesState& s = Saves(); const SvPanel& p = SvP(); return HubEditing() && !s.hack && p.dc.canBreed && !p.dc.eggWaiting; }
+// (Where A first lands in the panel: -1, nothing to choose.)
+inline int SvPanelFirst(int id)
+{
+    SvPanelLoad(id);
+    const SvPanel& p = SvP();
+    if (id == SV_FLAGS) { SvFlagView(); const std::string tabs = SvFlagTabs(); const size_t k = tabs.find(p.tab); return p.query.empty() && k != std::string::npos ? (int)k : (int)tabs.size(); }
+    if (id == SV_HOF) return p.hof.empty() ? -1 : 0;
+    if (id == SV_DAYCARE) return SvCanEgg() ? 0 : -1;
+    return -1;
+}
+inline void SavesFlagSearch(const std::string& t)
+{
+    SvPanel& p = SvP();
+    p.query = t;
+    p.first = 0;
+    p.msg = !t.empty() && SvFlagView().empty() ? "Nothing matches " + t + "." : std::string();
+    Focus().pact = SvFlagView().empty() ? (int)SvFlagTabs().size() : 100;
+    Hub().version++;
+}
+inline bool SvPanelMove(int id, int dir)
+{
+    GlassFocus& F = Focus();
+    SvPanel& p = SvP();
+    SvPanelLoad(id);
+    if (F.pact < 0)
+    {
+        const bool in = (dir == 2 && !Saves().stacked) || (dir == 4 && Saves().stacked && F.prow >= SavesRows() - 1);
+        const int at = SvPanelFirst(id);
+        if (!in || at < 0) return false;
+        F.pact = at; Hub().version++;
+        return true;
+    }
+    if (id == SV_FLAGS)
+    {
+        const std::string tabs = SvFlagTabs();
+        const int nt = (int)tabs.size(), n = (int)SvFlagView().size();
+        if (F.pact < 100)
+        {
+            if (dir == 1) { if (F.pact == 0) F.pact = -1; else F.pact--; }
+            else if (dir == 2) F.pact = std::min(nt, F.pact + 1);
+            else if (dir == 4 && n > 0) F.pact = 100 + std::min(p.first, n - 1);
+            else if (dir == 3 && Saves().stacked) F.pact = -1;
+            if (F.pact >= 0 && F.pact < nt && (tabs[F.pact] != p.tab || !p.query.empty())) { p.tab = tabs[F.pact]; p.query.clear(); p.first = 0; p.msg.clear(); }
+        }
+        else
+        {
+            if (dir == 3) { if (F.pact == 100) { const size_t k = tabs.find(p.tab); F.pact = p.query.empty() && k != std::string::npos ? (int)k : nt; } else F.pact--; }
+            else if (dir == 4) F.pact = std::min(100 + n - 1, F.pact + 1);
+            else if (dir == 1) F.pact = -1;
+        }
+    }
+    else if (id == SV_HOF)
+    {
+        if (dir == 3) { if (F.pact > 0) F.pact--; else if (Saves().stacked) F.pact = -1; }
+        else if (dir == 4) F.pact = std::min((int)p.hof.size() - 1, F.pact + 1);
+        else if (dir == 1) F.pact = -1;
+    }
+    else if (dir == 1 || dir == 3) F.pact = -1;
+    Hub().version++;
+    return true;
+}
+// A in the panel.
+inline void SvPanelDo(int id, int act)
+{
+    SvPanel& p = SvP();
     const SavesState& s = Saves();
-    const std::vector<PokemonHub::EventFlag> all = PokemonHub::EventFlags(s.save, HubLangCode());
-    const bool edit = HubEditing() && !s.hack;
-    const std::string how = edit ? "Choose one to turn it on or off. Changing one can confuse the story: your save is backed up first." : "To change one, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.";
-    std::vector<std::string> items, paths;
-    if (!kind)
+    GlassFocus& F = Focus();
+    SvPanelLoad(id);
+    F.pact = act;
+    if (id == SV_FLAGS)
+    {
+        const std::string tabs = SvFlagTabs();
+        if (act >= 0 && act < (int)tabs.size()) { p.tab = tabs[act]; p.query.clear(); p.first = 0; p.msg.clear(); }
+        else if (act == (int)tabs.size()) { F.kbFor = 24; F.text = p.query; F.dialog = 3; F.drow = 0; }
+        else if (act >= 100)
+        {
+            const std::vector<int> v = SvFlagView();
+            if (act - 100 >= (int)v.size()) return;
+            const PokemonHub::EventFlag f = p.flags[v[act - 100]];
+            std::string error;
+            if (s.hack || !HubEditing()) p.msg = "To change one, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.";
+            else if (!PokemonHub::SetEventFlag(s.save, f.number, !f.on, error)) p.msg = "Not changed: " + SettingSentence(error);
+            else
+            {
+                p.loaded = 0; // (read again: the save is a new file now)
+                if (SavesCloudOn()) SavesSync(-1);
+                p.msg = (f.on ? "Turned off: " : "Turned on: ") + f.name + ". Your save before it is in the backups.";
+            }
+        }
+    }
+    else if (id == SV_DAYCARE && act == 0 && SvCanEgg())
+    {
+        std::string error;
+        if (!PokemonHub::DaycareEggNow(s.save, error)) p.msg = "Not changed: " + SettingSentence(error);
+        else
+        {
+            p.loaded = 0;
+            if (SavesCloudOn()) SavesSync(-1);
+            p.msg = "An egg is waiting: take it from the Day Care man. Your save before it is in the backups.";
+            F.pact = -1;
+        }
+    }
+    Hub().version++;
+}
+inline int SvPanelAt(int x, int y)
+{
+    for (const SvPanel::Hit& h : SvP().hits)
+        if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h.act;
+    return -1;
+}
+// (A Pokemon's box icon from the player's own DS ROMs, or a plain ball where there is none.)
+inline void SvMon(Canvas& c, int species, bool egg, int x, int y, int size)
+{
+    std::vector<uint32_t> ic;
+    if (MonIcon(species, egg, ic)) DrawMonIcon(c, ic, x, y, size);
+    else Glass::DrawIcon(c, Glass::I_POKEBALL, x + size * 0.5f, y + size * 0.5f, size * 0.3f, Menu::GlassHint);
+}
+inline void SvSwitch(Canvas& c, int x, int mid, float u, bool on)
+{
+    const int w = (int)(46 * u), h = (int)(26 * u), y = mid - h / 2, k = h - (int)(6 * u);
+    Glass::Round(c, x, y, w, h, h * 0.5f, on ? 0xE04CC77Au : 0x26FFFFFFu, on ? 0 : 0x40FFFFFFu, 1.0f * u);
+    Glass::Round(c, on ? x + w - k - (int)(3 * u) : x + (int)(3 * u), y + (int)(3 * u), k, k, k * 0.5f, on ? 0xFFFFFFFFu : 0xD9DDE3EAu);
+}
+inline void SvDrawPanel(Canvas& c, bool solid, float u, int id, int dx, int dy, int dw, int dh)
+{
+    GlassFocus& F = Focus();
+    SvPanel& p = SvP();
+    const SavesState& s = Saves();
+    SvPanelLoad(id);
+    p.hits.clear();
+    const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, green = 0xFF8FE3A2u, grey = 0xFFAEB7C4u;
+    const bool focus = F.side < 0 && F.pact >= 0;
+    Menu::FrostBox(c, solid, dx, dy, dw, dh, 18 * u);
+    const int ip = (int)(20 * u), x0 = dx + ip, w0 = dw - 2 * ip;
+    int y = dy + (int)(18 * u);
+    const std::string title = id == SV_FLAGS ? "Event Flags" : id == SV_HOF ? "Hall Of Fame" : id == SV_ROAMER ? "Roaming Pok\xC3\xA9mon" : "Day Care";
+    GT(c, x0, y + 12 * u, title, 20 * u, text, true);
+    const int footH = p.msg.empty() ? (int)(8 * u) : (int)(40 * u), bottom = dy + dh - footH;
+    auto chosen = [&](int x, int yy, int w, int h, float r, bool on) {
+        if (on && focus) { Glass::Glow(c, x, yy, w, h, r, u); Glass::Round(c, x, yy, w, h, r, Menu::FrostChosen, Glass::ChosenEdge(), 1.5f * u); }
+        else Glass::Round(c, x, yy, w, h, r, SettingsArt::Row, 0x3DFFFFFF, 1.0f * u);
+    };
+    auto scroll = [&](int n, int vis, int at) {
+        if (at >= 0) { if (at < p.first) p.first = at; if (at >= p.first + vis) p.first = at - vis + 1; }
+        p.first = std::max(0, std::min(p.first, std::max(0, n - vis)));
+    };
+    if (id == SV_FLAGS)
     {
         int on = 0;
-        for (const auto& f : all) on += f.on;
-        for (const char* k = SvFlagKinds(); *k; k++)
+        for (const auto& f : p.flags) on += f.on;
+        const std::string count = "Named flags: " + std::to_string(p.flags.size()) + ", " + std::to_string(on) + " of them on.";
+        GT(c, x0 + w0 - GW(count, 12 * u, false), y + 12 * u, count, 12 * u, hint, false);
+        y += (int)(40 * u);
+        // (The kinds as chips, on a second line when they do not fit; the search a round button at the end, its words
+        // in it once something is searched for.)
+        const std::string tabs = SvFlagTabs();
+        const int ch = (int)(34 * u), cg = (int)(8 * u);
+        const std::string find = "\xE2\x80\x9C" + p.query + "\xE2\x80\x9D";
+        const int fw = p.query.empty() ? ch : std::min((int)(200 * u), GW(find, 13 * u, true) + (int)(48 * u));
+        int cx = x0, cy = y;
+        for (size_t k = 0; k < tabs.size(); k++)
         {
-            int n = 0;
-            for (const auto& f : all) n += f.kind == *k;
-            if (!n) continue;
-            items.push_back(SvFlagKindName(*k) + "   \xC2\xB7   " + std::to_string(n));
-            paths.push_back(std::string("#flags:") + *k + ":0");
+            const int w = std::min(w0 - fw - cg, GW(SvFlagKindName(tabs[k]), 13 * u, true) + (int)(28 * u));
+            if (cx > x0 && cx + w > x0 + w0 - (cy == y ? fw + cg : 0)) { cx = x0; cy += ch + cg; }
+            const bool cur = p.query.empty() && tabs[k] == p.tab, foc = focus && F.pact == (int)k;
+            if (foc) Glass::Glow(c, cx, cy, w, ch, ch * 0.5f, u);
+            Glass::Round(c, cx, cy, w, ch, ch * 0.5f, cur ? 0xF2F2F5F9u : foc ? Menu::FrostChosen : 0x1FFFFFFFu, foc ? Glass::ChosenEdge() : cur ? 0 : 0x33FFFFFFu, (foc ? 1.5f : 1.0f) * u);
+            GTFit(c, cx + (int)(14 * u), cy + ch * 0.5f, SvFlagKindName(tabs[k]), 13 * u, w - (int)(28 * u), cur ? 0xFF101826u : text, true);
+            p.hits.push_back({ cx, cy, w, ch, (int)k });
+            cx += w + cg;
         }
-        items.push_back("Close"); paths.push_back("#close");
-        SavesDialog(17, "Event Flags", (said.empty() ? std::string() : said + "   \xC2\xB7   ") + "Named flags: " + std::to_string(all.size()) + ", " + std::to_string(on) + " of them on.   \xC2\xB7   " + how, items, paths, 0);
-        return;
+        {
+            const int fx = x0 + w0 - fw;
+            const bool foc = focus && F.pact == (int)tabs.size(), has = !p.query.empty();
+            if (foc) Glass::Glow(c, fx, y, fw, ch, ch * 0.5f, u);
+            Glass::Round(c, fx, y, fw, ch, ch * 0.5f, has ? 0xF2F2F5F9u : foc ? Menu::FrostChosen : 0x1FFFFFFFu, foc ? Glass::ChosenEdge() : has ? 0 : 0x33FFFFFFu, (foc ? 1.5f : 1.0f) * u);
+            Glass::DrawIcon(c, Glass::I_SEARCH, has ? fx + 20 * u : fx + ch * 0.5f, y + ch * 0.5f, 7 * u, has ? 0xFF101826u : text);
+            if (has) GTFit(c, fx + (int)(36 * u), y + ch * 0.5f, find, 13 * u, fw - (int)(48 * u), 0xFF101826u, true);
+            p.hits.push_back({ fx, y, fw, ch, (int)tabs.size() });
+        }
+        y = cy;
+        y += ch + (int)(14 * u);
+        const bool edit = HubEditing() && !s.hack;
+        GTFit(c, x0, y + 8 * u, edit ? "A: turn it on or off. Changing one can confuse the story: your save is backed up first." : "To change one, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.", 12 * u, w0, hint, false);
+        y += (int)(26 * u);
+        // (The flags: their names in full, a switch each.)
+        const std::vector<int> v = SvFlagView();
+        const int rh = (int)(44 * u), rg = (int)(6 * u), vis = std::max(1, (bottom - y + rg) / (rh + rg));
+        scroll((int)v.size(), vis, F.pact >= 100 ? F.pact - 100 : -1);
+        if (v.empty()) GT(c, x0, y + 16 * u, p.flags.empty() ? std::string("This game has no named flags.") : "Nothing matches " + p.query + ".", 14 * u, hint, false);
+        for (int r = 0; r < vis && p.first + r < (int)v.size(); r++)
+        {
+            const PokemonHub::EventFlag& f = p.flags[v[p.first + r]];
+            const int ry = y + r * (rh + rg), mid = ry + rh / 2;
+            chosen(x0, ry, w0, rh, 12 * u, F.pact == 100 + p.first + r);
+            const int sw = (int)(46 * u), sx = x0 + w0 - sw - (int)(14 * u);
+            int nx = x0 + (int)(16 * u);
+            if (!p.query.empty())
+            {
+                // (Found by the search: its kind as a small tag first.)
+                const std::string kn = SvFlagKindName(f.kind);
+                const int kw = std::min((int)(140 * u), GW(kn, 11 * u, true) + (int)(16 * u));
+                Glass::Round(c, nx, mid - (int)(10 * u), kw, (int)(20 * u), 10 * u, 0x24FFFFFFu);
+                GTFit(c, nx + (int)(8 * u), mid, kn, 11 * u, kw - (int)(16 * u), hint, true);
+                nx += kw + (int)(10 * u);
+            }
+            GTFit(c, nx, mid, f.name, 15 * u, sx - nx - (int)(12 * u), text, false);
+            SvSwitch(c, sx, mid, u, f.on);
+            p.hits.push_back({ x0, ry, w0, rh, 100 + p.first + r });
+        }
+        if (p.first > 0) Glass::DrawIcon(c, Glass::I_CHEVRON_U, x0 + w0 - 8 * u, y - 8 * u, 6 * u, hint);
+        if (p.first + vis < (int)v.size()) Glass::DrawIcon(c, Glass::I_CHEVRON_D, x0 + w0 - 8 * u, y + vis * (rh + rg) - rg + 8 * u, 6 * u, hint);
     }
-    std::vector<PokemonHub::EventFlag> these;
-    for (const auto& f : all) if (f.kind == kind) these.push_back(f);
-    const int per = 5, pages = std::max(1, ((int)these.size() + per - 1) / per);
-    page = std::max(0, std::min(page, pages - 1));
-    for (int i = page * per; i < (int)these.size() && i < (page + 1) * per; i++)
+    else if (id == SV_HOF)
     {
-        items.push_back(SvFlagLabel(these[i].name) + (these[i].on ? "   \xC2\xB7   On" : "   \xC2\xB7   Off"));
-        paths.push_back(std::string("#flag:") + kind + ":" + std::to_string(page) + ":" + std::to_string(these[i].number));
+        const std::string count = "Teams: " + std::to_string(p.hof.size()) + ", the newest first.";
+        GT(c, x0 + w0 - GW(count, 12 * u, false), y + 12 * u, count, 12 * u, hint, false);
+        y += (int)(44 * u);
+        if (p.hof.empty()) GT(c, x0, y + 16 * u, "No team has entered the Hall of Fame yet.", 14 * u, hint, false);
+        const int rh = (int)(132 * u), rg = (int)(10 * u), vis = std::max(1, (bottom - y + rg) / (rh + rg));
+        scroll((int)p.hof.size(), vis, focus ? F.pact : -1);
+        for (int r = 0; r < vis && p.first + r < (int)p.hof.size(); r++)
+        {
+            const int t = p.first + r, ry = y + r * (rh + rg);
+            chosen(x0, ry, w0, rh, 14 * u, F.pact == t);
+            GT(c, x0 + (int)(16 * u), ry + (int)(20 * u), "Entry " + std::to_string((int)p.hof.size() - t), 14 * u, text, true);
+            if (t == 0) { const std::string nw = "Newest"; const int nw2 = GW(nw, 11 * u, true) + (int)(18 * u); Glass::Round(c, x0 + w0 - nw2 - (int)(14 * u), ry + (int)(9 * u), nw2, (int)(22 * u), 11 * u, 0x24FFFFFFu); GT(c, x0 + w0 - nw2 - (int)(5 * u), ry + (int)(20 * u), nw, 11 * u, green, true); }
+            const int slotW = (w0 - (int)(32 * u)) / 6, is = std::min((int)(64 * u), slotW - (int)(8 * u));
+            for (size_t m = 0; m < p.hof[t].size() && m < 6; m++)
+            {
+                const int sx = x0 + (int)(16 * u) + (int)m * slotW, cxm = sx + slotW / 2;
+                SvMon(c, p.hof[t][m].species, false, cxm - is / 2, ry + (int)(34 * u), is);
+                const std::string nm = PokemonHub::SpeciesIn(p.hof[t][m].species, HubLangCode()), lv = "Lv " + std::to_string(p.hof[t][m].level);
+                const int nw = std::min(GW(nm, 12 * u, true), slotW - (int)(6 * u));
+                GTFit(c, cxm - nw / 2, ry + (int)(34 * u) + is + (int)(10 * u), nm, 12 * u, slotW - (int)(6 * u), text, true);
+                GT(c, cxm - GW(lv, 11 * u, false) / 2, ry + (int)(34 * u) + is + (int)(26 * u), lv, 11 * u, hint, false);
+            }
+            p.hits.push_back({ x0, ry, w0, rh, t });
+        }
+        if (p.first > 0) Glass::DrawIcon(c, Glass::I_CHEVRON_U, x0 + w0 - 8 * u, y - 8 * u, 6 * u, hint);
+        if (p.first + vis < (int)p.hof.size()) Glass::DrawIcon(c, Glass::I_CHEVRON_D, x0 + w0 - 8 * u, y + vis * (rh + rg) - rg + 8 * u, 6 * u, hint);
     }
-    if (pages > 1) { items.push_back("Next Page"); paths.push_back(std::string("#flags:") + kind + ":" + std::to_string((page + 1) % pages)); }
-    items.push_back("Back"); paths.push_back("#flags");
-    SavesDialog(17, SvFlagKindName(kind), (said.empty() ? std::string() : said + "   \xC2\xB7   ") + "Page " + std::to_string(page + 1) + " of " + std::to_string(pages) + ".   \xC2\xB7   " + how, items, paths, 0);
+    else if (id == SV_ROAMER)
+    {
+        y += (int)(44 * u);
+        if (p.roamers.empty()) GT(c, x0, y + 16 * u, "No Pok\xC3\xA9mon roams in this game yet.", 14 * u, hint, false);
+        const int cols = w0 > (int)(560 * u) ? 2 : 1, cg = (int)(12 * u), cw = (w0 - (cols - 1) * cg) / cols, rh = (int)(108 * u);
+        for (size_t k = 0; k < p.roamers.size(); k++)
+        {
+            const int cx = x0 + (int)(k % cols) * (cw + cg), ry = y + (int)(k / cols) * (rh + cg);
+            if (ry + rh > bottom) break;
+            const PokemonHub::Roamer& ro = p.roamers[k];
+            Glass::Round(c, cx, ry, cw, rh, 14 * u, SettingsArt::Row, 0x3DFFFFFF, 1.0f * u);
+            const int is = (int)(76 * u);
+            SvMon(c, ro.species, false, cx + (int)(14 * u), ry + (rh - is) / 2, is);
+            const int tx = cx + is + (int)(28 * u);
+            GTFit(c, tx, ry + (int)(30 * u), PokemonHub::SpeciesIn(ro.species, HubLangCode()), 18 * u, cw - (tx - cx) - (int)(12 * u), text, true);
+            GT(c, tx, ry + (int)(54 * u), "Lv " + std::to_string(ro.level), 13 * u, hint, false);
+            const std::string st = ro.active ? "Roaming" : "Caught Or Defeated";
+            const int sw = std::min(GW(st, 12 * u, true) + (int)(20 * u), cw - (tx - cx) - (int)(12 * u));
+            Glass::Round(c, tx, ry + (int)(70 * u), sw, (int)(24 * u), 12 * u, 0x24FFFFFFu);
+            GTFit(c, tx + (int)(10 * u), ry + (int)(82 * u), st, 12 * u, sw - (int)(20 * u), ro.active ? green : grey, true);
+        }
+    }
+    else
+    {
+        // DAY CARE: its two places side by side, then the egg.
+        y += (int)(44 * u);
+        const int cg = (int)(12 * u), cw = (w0 - cg) / 2, rh = (int)(196 * u);
+        for (int k = 0; k < 2; k++)
+        {
+            const int cx = x0 + k * (cw + cg);
+            const bool has = k < (int)p.dc.mons.size();
+            Glass::Round(c, cx, y, cw, rh, 16 * u, has ? SettingsArt::Row : 0x0DFFFFFFu, has ? 0x3DFFFFFFu : 0x1FFFFFFFu, 1.0f * u);
+            if (!has) { const std::string e = "Empty"; GT(c, cx + (cw - GW(e, 14 * u, false)) / 2, y + rh * 0.5f, e, 14 * u, hint, false); continue; }
+            const PokemonHub::DaycareMon& m = p.dc.mons[k];
+            const int is = (int)(96 * u), cxm = cx + cw / 2;
+            SvMon(c, m.species, false, cxm - is / 2, y + (int)(10 * u), is);
+            const std::string nm = PokemonHub::SpeciesIn(m.species, HubLangCode());
+            const int nw = std::min(GW(nm, 17 * u, true), cw - (int)(24 * u));
+            GTFit(c, cxm - nw / 2, y + is + (int)(26 * u), nm, 17 * u, cw - (int)(24 * u), text, true);
+            const std::string lv = "Lv " + std::to_string(m.levelNow) + (m.gender == 0 ? "   \xC2\xB7   Male" : m.gender == 1 ? "   \xC2\xB7   Female" : "");
+            GT(c, cxm - GW(lv, 13 * u, false) / 2, y + is + (int)(50 * u), lv, 13 * u, hint, false);
+            if (m.levelNow > m.level) { const std::string was = "Left at Lv " + std::to_string(m.level); GT(c, cxm - GW(was, 12 * u, false) / 2, y + is + (int)(70 * u), was, 12 * u, hint, false); }
+        }
+        y += rh + (int)(18 * u);
+        const int bh = (int)(64 * u);
+        Glass::Round(c, x0, y, w0, bh, 14 * u, 0x14FFFFFFu, 0x2EFFFFFFu, 1.0f * u);
+        const std::string state = p.dc.eggWaiting ? "An egg is waiting at the Day Care." : p.dc.mons.size() < 2 ? (p.dc.mons.empty() ? "Nobody is in the Day Care." : "Leave a second Pok\xC3\xA9mon to have an egg.") : p.dc.canBreed ? "These two can have an egg." : "These two cannot have an egg together.";
+        int tx = x0 + (int)(18 * u);
+        if (p.dc.eggWaiting)
+        {
+            // (An egg: cream, a few green spots, as the games draw one.)
+            const int ew = (int)(30 * u), eh = (int)(38 * u), ex = x0 + (int)(20 * u), ey = y + (bh - eh) / 2;
+            Glass::Round(c, ex, ey, ew, eh, ew * 0.5f, 0xFFF4EDD6u, 0x59FFFFFFu, 1.0f * u);
+            Glass::Round(c, ex + (int)(6 * u), ey + (int)(9 * u), (int)(9 * u), (int)(9 * u), 4.5f * u, 0xFF7CC47Fu);
+            Glass::Round(c, ex + (int)(17 * u), ey + (int)(18 * u), (int)(7 * u), (int)(7 * u), 3.5f * u, 0xFF7CC47Fu);
+            Glass::Round(c, ex + (int)(9 * u), ey + (int)(26 * u), (int)(6 * u), (int)(6 * u), 3.0f * u, 0xFF7CC47Fu);
+            tx = ex + ew + (int)(16 * u);
+        }
+        const bool can = SvCanEgg();
+        const int bw = can ? std::max((int)(170 * u), GW("Egg Ready Now", 14 * u, true) + (int)(40 * u)) : 0;
+        GTFit(c, tx, y + bh * 0.5f, state, 15 * u, w0 - (tx - x0) - bw - (int)(24 * u), p.dc.eggWaiting ? green : text, false);
+        if (can)
+        {
+            const int bx = x0 + w0 - bw - (int)(12 * u), by = y + (int)(12 * u), bhh = bh - (int)(24 * u);
+            const bool foc = focus && F.pact == 0;
+            if (foc) Glass::Glow(c, bx, by, bw, bhh, bhh * 0.5f, u);
+            Glass::Round(c, bx, by, bw, bhh, bhh * 0.5f, foc ? Menu::FrostChosen : 0x2EFFFFFFu, foc ? Glass::ChosenEdge() : 0x4DFFFFFFu, (foc ? 1.5f : 1.0f) * u);
+            GT(c, bx + (bw - GW("Egg Ready Now", 14 * u, true)) / 2, by + bhh * 0.5f, "Egg Ready Now", 14 * u, text, true);
+            p.hits.push_back({ bx, by, bw, bhh, 0 });
+        }
+        y += bh + (int)(12 * u);
+        if (!can && p.dc.canBreed && !p.dc.eggWaiting && !HubEditing()) GTFit(c, x0, y + 8 * u, "To make an egg ready, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.", 12 * u, w0, hint, false);
+    }
+    if (!p.msg.empty()) GTFit(c, x0, dy + dh - (int)(24 * u), p.msg, 13 * u, w0, text, false);
 }
 #endif
 // The files Import Save offers: the import folder's .sav and .dsv.
@@ -827,6 +1151,17 @@ inline bool SavesEnter(int row)
 {
     SavesState& s = Saves();
     const int id = SavesRowId(row);
+#ifdef SSR_POKEMON_HUB
+    if (id == SV_HOF || id == SV_ROAMER || id == SV_DAYCARE || id == SV_FLAGS)
+    {
+        // (Its panel is on the right already: A goes into it, if there is anything in it to choose.)
+        Focus().prow = row;
+        const int at = SvPanelFirst(id);
+        if (at >= 0) Focus().pact = at;
+        Hub().version++;
+        return true;
+    }
+#endif
     const bool has = SvExists(s.save), cloud = SavesCloudOn();
     if (id == SV_SAVE)
     {
@@ -923,37 +1258,6 @@ inline bool SavesEnter(int row)
         if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Hatch Eggs Soon", "Close" }, { "#tool:money", "#tool:items", "#tool:eggs", "#close" }, 3);
         else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
     }
-    else if (id == SV_ROAMER)
-    {
-        std::vector<PokemonHub::Roamer> ros;
-        if (s.ds) ros = PokemonHub::Roamers(s.save);
-        else { const SvRoamer ro = SavesRoamer(s.save, s.rom); if (ro.species) ros.push_back({ ro.species, ro.level, ro.active }); }
-        if (ros.empty()) { SavesSay("No Pok\xC3\xA9mon roams in this game yet."); return true; }
-        std::string text;
-        for (const PokemonHub::Roamer& ro : ros)
-        {
-            const std::string nm = PokemonHub::SpeciesIn(ro.species, HubLangCode());
-            text += (text.empty() ? "" : "   \xC2\xB7   ") + (ro.active ? nm + " roams the region at Lv " + std::to_string(ro.level) + "." : nm + " no longer roams: it was caught or defeated.");
-        }
-        SavesDialog(17, "Roaming Pok\xC3\xA9mon", text, { "Close" }, { "#close" }, 0);
-    }
-    else if (id == SV_DAYCARE) SavesDayCareDialog("");
-    else if (id == SV_FLAGS) SavesFlagsDialog(0, 0, "");
-    else if (id == SV_HOF)
-    {
-        std::vector<std::vector<SvHofMon>> teams;
-        if (!s.ds) teams = SavesHallOfFame(s.save);
-        else for (const auto& t : PokemonHub::HallOfFame(s.save)) { teams.emplace_back(); for (const auto& m : t) teams.back().push_back({ m.species, m.level }); }
-        if (teams.empty()) { SavesSay("No team has entered the Hall of Fame yet."); return true; }
-        auto line = [](const std::vector<SvHofMon>& t) {
-            std::string out;
-            for (const SvHofMon& m : t) out += (out.empty() ? "" : ", ") + PokemonHub::SpeciesIn(m.species, HubLangCode()) + " Lv " + std::to_string(m.level);
-            return out;
-        };
-        std::string text = "Teams in the Hall of Fame: " + std::to_string(teams.size()) + ".   \xC2\xB7   The latest: " + line(teams.back()) + ".";
-        if (teams.size() > 1) text += "   \xC2\xB7   The first: " + line(teams.front()) + ".";
-        SavesDialog(17, "Hall Of Fame", text, { "Close" }, { "#close" }, 0);
-    }
     else if (id == SV_NUZLOCKE)
     {
         const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
@@ -1033,6 +1337,9 @@ inline bool SavesEnter(int row)
 // A on a slot: Play From Slot, Delete Slot.
 inline std::string SavesSlotDo(int slot)
 {
+#ifdef SSR_POKEMON_HUB
+    if (const int pid = SvPanelId()) { SvPanelDo(pid, slot); return ""; }
+#endif
     if (!Saves().ds || slot < 0 || slot >= 10) return "";
     const std::string p = SavesSlot(slot), n = std::to_string(slot + 1);
     if (!StateSlots::Exists(p)) return "SLOT " + n + " IS EMPTY: SAVE TO IT FROM THE GAME'S MENU";
@@ -1185,33 +1492,6 @@ inline void SavesPick(const std::string& pick)
                     : changed ? std::to_string(changed) + " items refilled to 99. Your save before it is in the backups." : std::string("Every item is at 99 already."));
         return;
     }
-    if (pick == "#daycare:egg")
-    {
-        std::string error;
-        if (s.hack || !HubEditing()) { close(); return; }
-        if (!PokemonHub::DaycareEggNow(s.save, error)) { SavesDayCareDialog("Not changed: " + SettingSentence(error)); Hub().version++; return; }
-        if (SavesCloudOn()) SavesSync(-1);
-        SavesDayCareDialog("An egg is waiting: take it from the Day Care man. Your save before it is in the backups.");
-        Hub().version++;
-        return;
-    }
-    if (pick == "#flags" || pick.rfind("#flags:", 0) == 0) { SavesFlagsDialog(pick.size() > 7 ? pick[7] : 0, pick.size() > 9 ? atoi(pick.c_str() + 9) : 0, ""); Hub().version++; return; }
-    if (pick.rfind("#flag:", 0) == 0)
-    {
-        // (#flag:<kind>:<page>:<number>)
-        const char kind = pick.size() > 6 ? pick[6] : 0;
-        const size_t c2 = pick.find(':', 8);
-        const int page = atoi(pick.c_str() + 8), number = c2 == std::string::npos ? -1 : atoi(pick.c_str() + c2 + 1);
-        if (s.hack || !HubEditing()) { SavesFlagsDialog(kind, page, ""); Hub().version++; return; }
-        std::string name, error;
-        bool on = false, found = false;
-        for (const auto& f : PokemonHub::EventFlags(s.save, HubLangCode())) if (f.number == number) { name = f.name; on = f.on; found = true; }
-        if (!found || !PokemonHub::SetEventFlag(s.save, number, !on, error)) { SavesFlagsDialog(kind, page, "Not changed: " + SettingSentence(error)); Hub().version++; return; }
-        if (SavesCloudOn()) SavesSync(-1);
-        SavesFlagsDialog(kind, page, (on ? "Turned off: " : "Turned on: ") + SvFlagLabel(name) + ".");
-        Hub().version++;
-        return;
-    }
     if (pick == "#nuzlocke")
     {
         const PokemonHub::Report rep = PokemonHub::NuzlockeReport(s.save, HubLangCode());
@@ -1329,6 +1609,9 @@ inline bool SavesMove(int dir)
 {
     GlassFocus& F = Focus();
     const SavesState& s = Saves();
+#ifdef SSR_POKEMON_HUB
+    if (const int pid = SvPanelId()) return SvPanelMove(pid, dir);
+#endif
     const int cols = std::max(1, s.cols);
     if (F.pact < 0)
     {
@@ -1344,6 +1627,9 @@ inline bool SavesMove(int dir)
 }
 inline int SavesSlotAt(int x, int y)
 {
+#ifdef SSR_POKEMON_HUB
+    if (SvPanelId()) return SvPanelAt(x, y);
+#endif
     const SavesState& s = Saves();
     if (!s.ds || s.cw <= 0 || x < s.gx || y < s.gy) return -1;
     const int col = (x - s.gx) / (s.cw + s.cg), r = (y - s.gy) / (s.ch + s.cg);
@@ -1552,6 +1838,9 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
     // The save states: the ten slots as cards.
     const int dx = stk ? L : L + lw + gap, dy = stk ? top + lh + gap : top, dw = stk ? R - L : R - dx, dh = bottom - dy;
     if (dh < (int)(80 * u)) { s.cw = 0; return; }
+#ifdef SSR_POKEMON_HUB
+    if (const int pid = SvPanelId()) { s.cw = 0; SvDrawPanel(c, solid, u, pid, dx, dy, dw, dh); return; } // (Hall of Fame, Roaming, Day Care, Event Flags)
+#endif
     Menu::FrostBox(c, solid, dx, dy, dw, dh, 18 * u);
     const int ip = (int)(20 * u);
     int y = dy + (int)(18 * u);

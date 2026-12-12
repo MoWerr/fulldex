@@ -3179,9 +3179,9 @@ inline int ToolAt(int x, int y)
     return 0;
 }
 // The keyboard's title, line and done key for what it is for (GlassFocus::kbFor).
-inline const char* KbTitle() { const int k = Focus().kbFor; return k == 23 ? "ITEM" : k == 22 ? "HOW MANY" : k == 21 ? "FIND A POKEMON" : k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
-inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 23 ? "Part Of An Item's Name" : k == 22 ? "A Number; 0 Takes It Away" : k == 21 ? "A Name, A Move, A Trainer Or Shiny" : k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
-inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 7 || k == 11 || k == 12 || k == 18 || k == 21 || k == 23 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
+inline const char* KbTitle() { const int k = Focus().kbFor; return k == 24 ? "FIND A FLAG" : k == 23 ? "ITEM" : k == 22 ? "HOW MANY" : k == 21 ? "FIND A POKEMON" : k == 20 ? "LEVEL" : k == 19 ? "MET DATE" : k == 18 ? "MET PLACE" : k == 17 ? "MET LEVEL" : k == 16 ? "TRAINER NAME" : k == 15 ? "EVS" : k == 14 ? "IVS" : k == 13 ? "LEVEL" : k == 12 ? "HELD ITEM" : k == 11 ? "MOVE" : k == 10 ? "NICKNAME" : k == 9 ? "BOX NAME" : k == 8 ? "COVER ART KEY" : k == 7 ? "SEARCH SETTINGS" : k == 6 ? "THEME CODE" : k == 5 ? "THEME NAME" : k == 4 ? "TRADE CODE" : k == 1 ? "NEW TAB" : k == 2 ? "SEARCH" : k == 3 ? "RENAME TAB" : "RENAME"; }
+inline const char* KbPrompt() { const int k = Focus().kbFor; return k == 24 ? "Part Of A Flag's Name, Or Nothing For All" : k == 23 ? "Part Of An Item's Name" : k == 22 ? "A Number; 0 Takes It Away" : k == 21 ? "A Name, A Move, A Trainer Or Shiny" : k == 20 ? "A Level From 1 To 100" : k == 19 ? "Year, Month And Day, Like 2008-03-15" : k == 18 ? "Part Of A Place's Name" : k == 17 ? "The Level It Was Met At, 0 To 100" : k == 16 ? "The Original Trainer's Name" : k == 14 || k == 15 ? "HP, Atk, Def, SpA, SpD, Spe, Or One For All" : k == 13 ? "A Level From 1 To 100" : k == 12 ? "Part Of An Item's Name" : k == 11 ? "Part Of A Move's Name" : k == 10 ? "The Pok\xC3\xA9mon's Nickname" : k == 9 ? "The Box's Name" : k == 8 ? "Your SteamGridDB API Key" : k == 7 ? "A Word: Turbo, Rebind, Language..." : k == 6 ? "A Theme Code" : k == 5 ? "Your Theme's Name" : k == 4 ? "The Other Player's Code" : k == 1 || k == 3 ? "Tab Name" : k == 2 ? "Part Of A Game's Name" : "The Game's Own Name"; }
+inline const char* KbDone() { const int k = Focus().kbFor; return k == 8 ? "Save" : k == 24 || k == 7 || k == 11 || k == 12 || k == 18 || k == 21 || k == 23 ? "Search" : k == 6 ? "Get It" : k == 4 ? "Join" : k == 1 ? "Make Tab" : k == 2 ? "Search" : "Save"; }
 // Add To Tab (the game's menu): the player's tabs, each marked if the game is in it, New Tab and Close.
 inline void OpenAddToTab(const std::string& rom)
 {
@@ -3441,6 +3441,7 @@ inline void MoverFind(const std::string& query); // (Find A Pokemon, below)
 inline void MoverBagTyped(const std::string& text, int kb); // (the Bag, below)
 inline std::vector<std::string> BagActions();
 inline void BagDo(int act);
+inline void SavesFlagSearch(const std::string& t); // (Manage Saves' Event Flags, saves_page.h)
 inline void KeyboardDone(int& tab, std::string& note)
 {
     GlassFocus& F = Focus();
@@ -3473,6 +3474,7 @@ inline void KeyboardDone(int& tab, std::string& note)
     else if (F.kbFor == 20) MoverBatch("Set Level For Each", t);
     else if (F.kbFor == 21) MoverFind(t);
     else if (F.kbFor == 22 || F.kbFor == 23) MoverBagTyped(t, F.kbFor);
+    else if (F.kbFor == 24) SavesFlagSearch(t);
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {

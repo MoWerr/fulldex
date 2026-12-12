@@ -1469,3 +1469,16 @@ Turned on: {}.	オンにしました：{}。
 Turned off: {}.	オフにしました：{}。
 These two cannot have an egg together	この2匹はタマゴをつくれません
 No such flag in this game	このゲームにはそのフラグがありません
+Teams: {#}, the newest first.	チーム：{}、新しい順。
+Entry {#}	{}回目
+Newest	最新
+Roaming	うろつき中
+Caught Or Defeated	捕まえたか倒した
+Left at Lv {}	預けたときLv {}
+Male	オス
+Female	メス
+Leave a second Pokémon to have an egg.	タマゴをつくるには2匹目を預けてください。
+A: turn it on or off.	A：オン・オフを切り替え。
+This game has no named flags.	このゲームには名前のあるフラグがありません。
+Find A Flag	フラグを探す
+Part Of A Flag's Name, Or Nothing For All	フラグの名前の一部（空ならすべて）

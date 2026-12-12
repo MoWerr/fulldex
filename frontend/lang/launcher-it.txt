@@ -1469,3 +1469,16 @@ Turned on: {}.	Attivato: {}.
 Turned off: {}.	Disattivato: {}.
 These two cannot have an egg together	Questi due non possono avere un uovo insieme
 No such flag in this game	Questo gioco non ha questo flag
+Teams: {#}, the newest first.	Squadre: {}, la più recente prima.
+Entry {#}	Voce {}
+Newest	Più recente
+Roaming	In giro
+Caught Or Defeated	Catturato o sconfitto
+Left at Lv {}	Lasciato al Lv {}
+Male	Maschio
+Female	Femmina
+Leave a second Pokémon to have an egg.	Lascia un secondo Pokémon per avere un uovo.
+A: turn it on or off.	A: attivarlo o disattivarlo.
+This game has no named flags.	Questo gioco non ha flag con nome.
+Find A Flag	Trova un flag
+Part Of A Flag's Name, Or Nothing For All	Parte del nome di un flag, o niente per tutti

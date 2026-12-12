@@ -1469,3 +1469,16 @@ Turned on: {}.	Activé : {}.
 Turned off: {}.	Désactivé : {}.
 These two cannot have an egg together	Ces deux-là ne peuvent pas avoir d'Œuf ensemble
 No such flag in this game	Ce jeu n'a pas ce drapeau
+Teams: {#}, the newest first.	Équipes : {}, la plus récente d'abord.
+Entry {#}	Entrée {}
+Newest	Plus récente
+Roaming	En liberté
+Caught Or Defeated	Capturé ou vaincu
+Left at Lv {}	Laissé au Niv. {}
+Male	Mâle
+Female	Femelle
+Leave a second Pokémon to have an egg.	Laissez un second Pokémon pour avoir un Œuf.
+A: turn it on or off.	A : l'activer ou le désactiver.
+This game has no named flags.	Ce jeu n'a pas de drapeaux nommés.
+Find A Flag	Trouver un drapeau
+Part Of A Flag's Name, Or Nothing For All	Une partie du nom d'un drapeau, ou rien pour tout voir
