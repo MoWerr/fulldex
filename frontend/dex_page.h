@@ -676,8 +676,10 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
         {
             size_t b = all.find(';', a);
             if (b == std::string::npos) b = all.size();
-            const std::string p = all.substr(a, b - a);
-            fprintf(stderr, "[hub] extras test: %s: %s\n", p.substr(p.find_last_of("/\\") + 1).c_str(), PokemonHub::ExtrasSelfTest(p).c_str());
+            std::string p = all.substr(a, b - a);
+            const std::string fn = p.substr(p.find_last_of("/\\") + 1);
+            for (const HubGame& hg : HubGames()) if (hg.path.substr(hg.path.find_last_of("/\\") + 1) == fn && hg.path != p) { fprintf(stderr, "[hub] extras test: as the Hub's %s\n", hg.path.c_str()); p = hg.path; }
+            fprintf(stderr, "[hub] extras test: %s: %s\n", fn.c_str(), PokemonHub::ExtrasSelfTest(p).c_str());
             a = b + 1;
         }
     }
