@@ -1234,7 +1234,20 @@ bool ExpLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romP
     }
     if (!named && !sb3) return false;
     const HackNames& h = NamesFromExpansionRom(romPath);
-    for (int b = 0; b < 14; b++)
+    int boxes = 14;
+    {
+        // (Emerald Rogue: box 11 on is its own save block, which starts with its version (u16), its format (u8) and 27615.)
+        u8 rb[5];
+        bool all = true;
+        for (size_t i = 0; i < 5 && all; i++)
+        {
+            size_t f = 0;
+            all = ExpStreamFile(off, first, chunk, 4 + 10 * 30 * 80 + i, f);
+            if (all) rb[i] = file[f];
+        }
+        if (all && Rd16(rb + 3) == 27615) boxes = 10;
+    }
+    for (int b = 0; b < boxes; b++)
     {
         d.cfruBoxes.emplace_back(30);
         for (int s = 0; s < 30; s++)
@@ -1286,8 +1299,8 @@ bool ExpLoad(Save::Impl& d, const std::vector<u8>& file, const std::string& romP
     {
         int all = 0, named2 = 0;
         for (const auto& b : d.cfruBoxes) for (const auto& x : b) if (x.any) { all++; if (x.pk) named2++; }
-        fprintf(stderr, "test: hack %s (expansion): storage from id %d, %X a sector; 14 boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves; writable %d\n",
-                d.cfruGame.c_str(), first, chunk, all, named2, (int)h.species.size(), (int)h.moves.size(), d.cfruWritable ? 1 : 0);
+        fprintf(stderr, "test: hack %s (expansion): storage from id %d, %X a sector; %d boxes, %d pokemon, %d with national numbers; ROM names %d species, %d moves; writable %d\n",
+                d.cfruGame.c_str(), first, chunk, (int)d.cfruBoxes.size(), all, named2, (int)h.species.size(), (int)h.moves.size(), d.cfruWritable ? 1 : 0);
     }
     return true;
 }
