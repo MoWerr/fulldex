@@ -3071,6 +3071,7 @@ inline void GlassBackdrop(Canvas& c, const Game* g)
 // and each file's size; in name order. Made by the platform from its whole list (BuildRomList).
 inline std::string& HubDir() { static std::string d; return d; } // (the Hub page's settings folder: BuildRomList sets it)
 inline std::vector<Game>& RomList() { static std::vector<Game> r; return r; }
+inline int& RomListVersion() { static int v = 0; return v; } // (one more each time the list is built again)
 inline void BuildRomList(const std::vector<Game>& all, const std::string& savesDir)
 {
     HubDir() = savesDir;
@@ -3078,6 +3079,7 @@ inline void BuildRomList(const std::vector<Game>& all, const std::string& savesD
     const auto names = ReadPairs(savesDir + "/fulldex-names.txt");
     const auto hidden = ReadPairs(savesDir + "/fulldex-hidden.txt");
     std::vector<Game>& r = RomList();
+    RomListVersion()++;
     r.clear();
     for (const Game& g : all)
     {
@@ -3609,7 +3611,25 @@ inline void HubReadState(HubState& h)
     }
 }
 // The games with a save of their own (the save's path: beside the ROM on the Switch, else the saves folder).
+// (Asked for several times a frame; each save's path can look on the card. Kept until the list is built again,
+// and looked at again every 2 seconds.)
+inline std::vector<HubGame> HubGamesScan();
 inline std::vector<HubGame> HubGames()
+{
+    static std::vector<HubGame> kept;
+    static int keptVersion = -1;
+    static const Game* keptData = nullptr;
+    static size_t keptSize = 0;
+    static std::chrono::steady_clock::time_point keptAt;
+    const auto now = std::chrono::steady_clock::now();
+    if (keptVersion != RomListVersion() || keptData != RomList().data() || keptSize != RomList().size() || now - keptAt > std::chrono::seconds(2))
+    {
+        kept = HubGamesScan();
+        keptVersion = RomListVersion(); keptData = RomList().data(); keptSize = RomList().size(); keptAt = now;
+    }
+    return kept;
+}
+inline std::vector<HubGame> HubGamesScan()
 {
     std::vector<HubGame> r;
     for (const Game& g : RomList())
@@ -3689,6 +3709,7 @@ struct MoverState
     int bagItem = 0, bagCols = 2, bagScroll = 0;
     struct BagHit { int x = 0, y = 0, w = 0, h = 0, act = 0; };
     std::vector<BagHit> bagHit;
+    std::vector<BagHit> actHit; // (a right panel's buttons when they scroll, as many games make the game list: for a tap)
     bool dexAsk = false; // (LIVING DEX AUTOPILOT: asked to go ahead)
     std::vector<std::pair<int, std::string>> bagFound;
     std::vector<FoundMon> found;
@@ -3729,7 +3750,21 @@ inline std::string HubLangCode()
 {
     return UiLang::lang >= 0 && UiLang::lang < UiLang::CodeCount ? std::string(UiLang::Codes[UiLang::lang]) : std::string("en");
 }
+// (The list below looks on the card for the Bank's folder and the bdsp saves: slow on the Switch's card, and asked
+// for several times a frame. Kept while the games are the same, looked at again every 3 seconds.)
+inline std::vector<MoverGame> MoverGamesScan();
 inline std::vector<MoverGame> MoverGames()
+{
+    static std::vector<MoverGame> kept;
+    static std::string keptKey;
+    static std::chrono::steady_clock::time_point keptAt;
+    std::string key;
+    for (const HubGame& g : HubGames()) if (g.g) key += g.path + (g.g->hasSave ? "|1\n" : "|0\n");
+    const auto now = std::chrono::steady_clock::now();
+    if (key != keptKey || now - keptAt > std::chrono::seconds(3)) { kept = MoverGamesScan(); keptKey = key; keptAt = now; }
+    return kept;
+}
+inline std::vector<MoverGame> MoverGamesScan()
 {
     std::vector<MoverGame> r;
     for (const HubGame& g : HubGames()) if (g.g && g.g->hasSave) r.push_back({ g.name + (g.g->where.empty() ? std::string() : "  \xC2\xB7  " + WhereName(g.g->where)), g.path, IsHack(*g.g) && !HubWritableHack(*g.g) });
@@ -3793,8 +3828,11 @@ inline void MoverOpenSaves(bool again = false)
     if (gs.empty()) { m.a.reset(); m.b.reset(); m.aPath.clear(); m.bPath.clear(); return; }
     m.from = std::max(0, std::min(m.from, (int)gs.size() - 1));
     m.to = std::max(0, std::min(m.to, (int)gs.size() - 1));
+    const auto t0 = std::chrono::steady_clock::now();
     if (again || !m.a || m.aPath != gs[m.from].path) { m.aPath = gs[m.from].path; m.aErr.clear(); m.a = PokemonHub::Save::Open(m.aPath, m.aErr, gs[m.from].hack); }
     if (again || !m.b || m.bPath != gs[m.to].path) { m.bPath = gs[m.to].path; m.bErr.clear(); m.b = PokemonHub::Save::Open(m.bPath, m.bErr, gs[m.to].hack); }
+    const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    if (ms > 50) fprintf(stderr, "[hub] saves opened in %lld ms: %s, %s\n", ms, m.aPath.c_str(), m.bPath.c_str());
     if (m.a && m.box != PokemonHub::PARTY) m.box = std::max(0, std::min(m.box, m.a->Boxes() - 1));
     if (m.b && m.put >= 0) m.put = std::min(m.put, m.b->Boxes() - 1);
     if (m.grid && m.b)
@@ -6756,13 +6794,13 @@ inline bool HubTileMove(int dir)
 {
 #ifdef SSR_POKEMON_HUB
     GlassFocus& F = Focus();
+    if (dir < 1 || dir > 4) return false; // (no direction: nothing moved, nothing to draw again; the Switch asks every frame)
     int pos = HubTilePos(F.prow);
     if (dir == 1) { if (pos % 3 == 0) return false; pos--; }
     else if (dir == 2) { if (pos % 3 < 2) pos++; }
     else if (dir == 3) { if (pos >= 3) pos -= 3; }
     else if (dir == 4) { if (pos < 3) pos += 3; }
-    F.prow = HubTileRows()[pos];
-    Hub().version++;
+    if (F.prow != HubTileRows()[pos]) { F.prow = HubTileRows()[pos]; Hub().version++; }
     return true;
 #else
     (void)dir;
@@ -8424,7 +8462,7 @@ inline bool OpenSide(int side)
     if (side == SIDE_HOME) { if (HandOn() && F.page < 0) { HandAll() = !HandAll(); HandOpened() = HandAll(); } F.page = -1; F.side = -1; return true; } // (Handheld: All Games, or back to the twelve)
     if (side == SIDE_HUB) { HubMode() = 0; Mover().open = false; Hub().version++; }
     if (side == SIDE_LAUNCHER) { LauncherMode() = 0; Look().edit = -1; ThemesRefresh(); Themes().msg.clear(); Hub().version++; }
-    if (PageRows(side) > 0) { F.page = side; F.prow = 0; F.side = -1; F.nScroll = 0; F.pact = -1; F.rScroll = 0; return true; }
+    if (PageRows(side) > 0) { F.page = side; F.prow = side == SIDE_HUB ? HubTileRows()[0] : 0; F.side = -1; F.nScroll = 0; F.pact = -1; F.rScroll = 0; return true; }
     return false;
 }
 inline int PageRowAt(int x, int y)
@@ -8466,6 +8504,11 @@ inline int RomActionAt(int x, int y)
 {
     const GlassFocus& f = Focus();
     if (f.page == SIDE_HUB && HubMode() == 3 && !Mover().open) return SavesSlotAt(x, y); // (Manage Saves' slots)
+    if (f.page == SIDE_HUB && Mover().open && !Mover().actHit.empty() && !BagSheet())
+    {
+        for (const auto& h : Mover().actHit) if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h.act;
+        return -1;
+    }
     if (f.page == SIDE_HUB && BagSheet())
     {
         for (const auto& h : Mover().bagHit) if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return h.act;
@@ -10685,6 +10728,7 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
 
 #ifdef SSR_POKEMON_HUB
         m.bagHit.clear();
+        m.actHit.clear();
         if (BagSheet())
         {
             // THE BAG, as PKHeX lays out its items: the pocket on the big panel, a grid of every item with its icon and
@@ -11107,19 +11151,46 @@ inline void DrawPage(Canvas& c, const GlassSpots& sp, bool solid, float u)
             const int room = bottom - (int)(18 * u) - (y + (int)(8 * u));
             if (na * ah + (na - 1) * ag > room) { ag = (int)(4 * u); ah = std::max((int)(30 * u), (room - (na - 1) * ag) / na); }
         }
-        const int ay = std::max(bottom - (int)(18 * u) - na * ah - std::max(0, na - 1) * ag, PhoneLook() && c.h > c.w ? y + (int)(10 * u) : 0); // (upright: under the writing, the panel scrolling to them)
+        // (More buttons than fit, as the game list with many games: as many as fit under the writing, scrolled to keep the
+        // chosen one in view, with a bar beside them; never over the writing.)
+        int first = 0, shown = na;
+        if (na > 0 && !(PhoneLook() && c.h > c.w))
+        {
+            const int room = bottom - (int)(18 * u) - (y + (int)(8 * u));
+            if (na * ah + (na - 1) * ag > room)
+            {
+                shown = std::max(1, (room + ag) / (ah + ag));
+                static int keep = 0, keepRow = -1;
+                if (keepRow != F.prow) { keepRow = F.prow; keep = 0; }
+                const int at = F.pact - skipA;
+                if (at >= 0) { if (at < keep) keep = at; if (at >= keep + shown) keep = at - shown + 1; }
+                keep = std::max(0, std::min(keep, na - shown));
+                first = shown < na ? keep : 0;
+                shown = std::min(shown, na);
+            }
+        }
+        const int ay = std::max(bottom - (int)(18 * u) - shown * ah - std::max(0, shown - 1) * ag, PhoneLook() && c.h > c.w ? y + (int)(10 * u) : 0); // (upright: under the writing, the panel scrolling to them)
         if (!m.msg.empty() && !(m.grid && !m.swapping)) // (with the boxes, it is under them: said once)
         {
             const std::vector<std::string> ml = WrapLines(m.msg, 13 * u, iw);
             int my = ay - (int)(14 * u) - (int)ml.size() * (int)(19 * u);
             if (my > y) for (const std::string& line : ml) { GT(c, ix, my + 8 * u, line, 13 * u, swapCol, true); my += (int)(19 * u); }
         }
-        F.aX = ix; F.aY = ay; F.aW = na > 0 && !skipA && !BagSheet() ? iw : 0; F.aRow = ah + ag;
+        const bool scrolled = shown < na;
+        F.aX = ix; F.aY = ay; F.aW = na > 0 && !skipA && !BagSheet() && !scrolled ? iw : 0; F.aRow = ah + ag;
         const int cur = F.prow == 0 ? m.from : F.prow == 2 ? m.to : -1;
-        for (int a = skipA; a < skipA + na; a++)
+        if (scrolled)
         {
-            const int ry = ay + (a - skipA) * (ah + ag);
+            const int sx = ix + iw + (int)(8 * u), sh = shown * ah + (shown - 1) * ag;
+            Glass::Round(c, sx, ay, (int)(3 * u), sh, 1.5f * u, 0x26FFFFFFu);
+            const int thumbH = std::max((int)(20 * u), sh * shown / na), thumbY = ay + (sh - thumbH) * first / std::max(1, na - shown);
+            Glass::Round(c, sx, thumbY, (int)(3 * u), thumbH, 1.5f * u, 0xCCFFFFFFu);
+        }
+        for (int a = skipA + first; a < skipA + first + shown; a++)
+        {
+            const int ry = ay + (a - skipA - first) * (ah + ag);
             if (BagSheet()) m.bagHit.push_back({ ix, ry, iw, ah, a });
+            else if (scrolled) m.actHit.push_back({ ix, ry, iw, ah, a });
             if (a == F.pact)
             {
                 if (F.side < 0) Glass::Glow(c, ix, ry, iw, ah, 12 * u, u);

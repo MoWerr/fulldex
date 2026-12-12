@@ -143,7 +143,9 @@ inline CombinedDex& DexNow()
         if (g.hack) { src.problem = "A ROM hack"; src.on = false; d.sources.push_back(src); d.skipped.push_back(name + " (a ROM hack)"); continue; }
         if (!src.on) { d.sources.push_back(src); continue; }
         std::string err;
+        const auto t0 = std::chrono::steady_clock::now();
         std::unique_ptr<PokemonHub::Save> s = PokemonHub::Save::Open(g.path, err, false);
+        const long long openMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
         if (!s) { src.problem = "Can't be read"; d.sources.push_back(src); d.skipped.push_back(name); d.partial = true; continue; }
         const int max = std::min(s->MaxSpecies(), (int)d.seen.size() - 1);
         std::vector<uint8_t> gSeen(d.seen.size(), 0), gCaught(d.seen.size(), 0);
@@ -159,7 +161,8 @@ inline CombinedDex& DexNow()
         d.gameSeen.push_back(std::move(gSeen));
         d.gameCaught.push_back(std::move(gCaught));
         d.sources.push_back(src);
-        fprintf(stderr, "[dex] %s: %d of %d in its Pokedex\n", name.c_str(), any, max);
+        fprintf(stderr, "[dex] %s: %d of %d in its Pokedex (read in %lld ms, all %lld ms)\n", name.c_str(), any, max, openMs,
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     }
     return d;
 }
@@ -398,6 +401,25 @@ inline const std::string& DexText(int species)
 // them (Companion::Metadata::WhereToFind). The ROMs are read once, on a thread of their own, so the Pokedex never waits;
 // until then the entry says it is looking.
 struct DexWild { std::string game, place, method; int low = 0, high = 0; };
+// (The reading's thread. On the Switch with a stack of 4 MB: a thread's own is too small for the companion's reader, and
+// the program ended when a Pokémon's entry was opened. Throws when no thread can be had.)
+inline void DexBgThread(std::function<void()> job)
+{
+#ifdef __SWITCH__
+    std::function<void()>* p = new std::function<void()>(std::move(job));
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setstacksize(&a, 4u << 20);
+    pthread_t t;
+    const int rc = pthread_create(&t, &a, [](void* q) -> void* { std::function<void()>* f = (std::function<void()>*)q; (*f)(); delete f; return nullptr; }, p);
+    pthread_attr_destroy(&a);
+    if (rc != 0) { delete p; throw 0; }
+    pthread_detach(t);
+#else
+    std::thread t(std::move(job));
+    if (getenv("SSR_DEX_WAIT")) t.join(); else t.detach(); // (tests: the picture with them read)
+#endif
+}
 struct DexWildSet { std::mutex m; bool started = false, ready = false; int games = 0; std::vector<std::vector<DexWild>> by; };
 inline DexWildSet& DexWildAll() { static DexWildSet s; return s; }
 inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
@@ -423,19 +445,29 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
         }
     }
     if (start)
+    try
     {
-        std::thread job([roms] {
+        DexBgThread([roms] {
             std::vector<std::vector<DexWild>> by(1024);
             for (const auto& r : roms)
+            try
             {
+                // (A whole ROM in memory, one at a time: on the Switch a big one may not fit beside the rest. Then that game
+                // is left out, said in the log; never an exception out of this thread, which would close the program.)
                 FILE* f = fopen(r.second.c_str(), "rb");
                 if (!f) continue;
+                struct Shut { FILE*& f; ~Shut() { if (f) fclose(f); } } shut{ f };
                 fseek(f, 0, SEEK_END);
                 const long n = ftell(f);
                 fseek(f, 0, SEEK_SET);
+#ifdef __SWITCH__
+                // (The Switch: a 256 or 512 MB Gen 5 ROM held whole leaves the rest of FullDex too little memory. Those are
+                // left out here until they are read a file at a time.)
+                if (n > 192L * 1024 * 1024) { fprintf(stderr, "[dex] where to catch: %s left out (too big to read whole here)\n", r.first.c_str()); continue; }
+#endif
                 std::vector<uint8_t> rom(n > 0x200 && n < 600L * 1024 * 1024 ? (size_t)n : 0);
                 const bool ok = !rom.empty() && fread(rom.data(), 1, rom.size(), f) == rom.size();
-                fclose(f);
+                fclose(f); f = nullptr;
                 if (!ok) continue;
                 const std::string code(rom.begin() + 0xC, rom.begin() + 0x10);
                 Companion::Metadata meta;
@@ -446,11 +478,18 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
                     for (const auto& h : meta.WhereToFind(sp)) { by[sp].push_back({ r.first, h.place, h.method, h.low, h.high }); found++; }
                 fprintf(stderr, "[dex] where to catch: %s, %d places\n", r.first.c_str(), found);
             }
+            catch (const std::exception& e) { fprintf(stderr, "[dex] where to catch: %s left out (%s)\n", r.first.c_str(), e.what()); }
+            catch (...) { fprintf(stderr, "[dex] where to catch: %s left out\n", r.first.c_str()); }
             DexWildSet& all = DexWildAll();
             { std::lock_guard<std::mutex> l2(all.m); all.by = std::move(by); all.ready = true; }
             { HubState& h = Hub(); std::lock_guard<std::mutex> l3(h.m); h.version++; }
         });
-        if (getenv("SSR_DEX_WAIT")) job.join(); else job.detach(); // (tests: the picture with them read)
+    }
+    catch (...) // (no thread to be had: the entry says it found nothing, never the program closed)
+    {
+        fprintf(stderr, "[dex] where to catch: no thread\n");
+        std::lock_guard<std::mutex> l(w.m);
+        w.by.assign(1024, {}); w.ready = true;
     }
     std::lock_guard<std::mutex> l(w.m);
     if (games) *games = w.games;
@@ -564,18 +603,26 @@ inline void DrawDexBar(Canvas& c, float u, int x, int y, int w, int h, int caugh
 }
 // The National Pokédex as the trackers show it: a card for each region, its counts, its bar and some of
 // the Pokémon caught there.
-inline void DrawDexOverview(Canvas& c, float u, int x, int y, int w, int h)
+// (false: no room for the regions' cards; the caller shows the Pokémon instead of an empty panel.)
+inline bool DrawDexOverview(Canvas& c, float u, int x, int y, int w, int h)
 {
     const CombinedDex& d = DexNow();
     const DexChoices& ch = DexChosen();
     const uint32_t text = Menu::GlassText, hint = Menu::GlassHint, green = 0xFF8FE3A2u;
     std::vector<DexRegion> rr = DexRegionRows();
     rr.erase(rr.begin()); // (not the National one)
-    if (rr.empty()) return;
-    const int gap = (int)(12 * u), cols = w >= (int)(480 * u) ? 2 : 1, rowsN = ((int)rr.size() + cols - 1) / cols;
-    const int cw = (w - (cols - 1) * gap) / cols;
-    const int ch_ = std::min((int)(104 * u), (h - (rowsN - 1) * gap) / std::max(1, rowsN));
-    if (ch_ < (int)(48 * u)) return;
+    if (rr.empty()) return false;
+    // (Two columns when each is wide enough for a name and its count; three when the cards would be too short.)
+    const int gap = (int)(12 * u);
+    int cols = w >= (int)(400 * u) ? 2 : 1, rowsN = 0, cw = 0, ch_ = 0;
+    for (;; cols++)
+    {
+        rowsN = ((int)rr.size() + cols - 1) / cols;
+        cw = (w - (cols - 1) * gap) / cols;
+        ch_ = std::min((int)(104 * u), (h - (rowsN - 1) * gap) / std::max(1, rowsN));
+        if (ch_ >= (int)(48 * u) || cols >= 3 || (w - cols * gap) / (cols + 1) < (int)(190 * u)) break;
+    }
+    if (ch_ < (int)(48 * u) || cw < (int)(150 * u)) return false;
     for (size_t k = 0; k < rr.size(); k++)
     {
         const DexRegion& r = rr[k];
@@ -604,6 +651,7 @@ inline void DrawDexOverview(Canvas& c, float u, int x, int y, int w, int h)
         }
         if (!shown) GT(c, px, cy + 62 * u, "None caught yet", 11 * u, hint, false);
     }
+    return true;
 }
 
 // (Where to catch it, in the player's own DS games: a game a line, its places with how and at what level. Shown for one
@@ -779,6 +827,22 @@ inline void DrawDexRow(Canvas& c, float u, int rx, int ry, int rww, int rowH, bo
     int ax = rx + rww - (int)(12 * u);
     if (!acts.empty())
     {
+        // (Too many to fit beside the words, on a narrow panel: only the one chosen, between arrows: A or left / right
+        // moves along them.)
+        const int room = rww - (int)(24 * u) - GW(label, 15 * u, true) - (int)(16 * u);
+        int all = 0;
+        for (const std::string& a : acts) all += GW(a, 11 * u, true) + (int)(22 * u);
+        if (all - (int)(6 * u) > room)
+        {
+            const int k = chosen && pact >= 0 && pact < (int)acts.size() ? pact : std::max(0, std::min(lit, (int)acts.size() - 1));
+            const std::string one = "\xE2\x80\xB9  " + acts[k] + "  \xE2\x80\xBA";
+            const int cw = GW(one, 11 * u, true) + (int)(16 * u);
+            const bool on = k == lit, at = chosen && pact == k;
+            ax -= cw;
+            Glass::Round(c, ax, mid - (int)(11 * u), cw, (int)(22 * u), 11 * u, on ? 0xE6FFFFFFu : 0x24FFFFFFu, at ? Glass::ChosenEdge() : 0, at ? 1.5f * u : 0);
+            GT(c, ax + (int)(8 * u), mid, one, 11 * u, on ? 0xFF101418u : text, true);
+            return;
+        }
         for (int k = (int)acts.size() - 1; k >= 0; k--)
         {
             const int cw = GW(acts[k], 11 * u, true) + (int)(16 * u);
@@ -939,8 +1003,8 @@ inline void DrawDexPage(Canvas& c, bool solid, float u, int L, int R, int top, i
         for (size_t k = 0; k < d.skipped.size(); k++) from += (k ? ", " : "") + d.skipped[k];
     }
     const int footH = (int)(46 * u);
-    if (!strcmp(r.name, "National") && ch.view == 0 && ch.show == 0) DrawDexOverview(c, u, ix, y, iw, dTop + dh - footH - y - (int)(8 * u));
-    else DrawDexSpecies(c, u, DexList(r), ix, y, iw, dTop + dh - footH - y, 0);
+    if (!(!strcmp(r.name, "National") && ch.view == 0 && ch.show == 0 && DrawDexOverview(c, u, ix, y, iw, dTop + dh - footH - y - (int)(8 * u))))
+        DrawDexSpecies(c, u, DexList(r), ix, y, iw, dTop + dh - footH - y, 0);
     const std::vector<std::string> lines = WrapLines(from, 12 * u, iw, false);
     int fy = dTop + dh - footH + (int)(10 * u);
     for (size_t k = 0; k < lines.size() && k < 2; k++, fy += (int)(17 * u)) GT(c, ix, fy, lines[k], 12 * u, hint, false);

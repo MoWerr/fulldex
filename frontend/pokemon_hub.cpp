@@ -465,7 +465,7 @@ const HackNames& NamesFromRom(const std::string& romPath)
 
 // --- Generation 4 hacks on HeartGold's layout with more room (Heartfelt Gold, Origin HeartGold) ---
 // (A DS ROM's file by its path, through the ROM's own file name table; a NARC's files; a message file's lines.)
-bool NdsFile(const std::vector<u8>& r, const std::string& want, size_t& a, size_t& b)
+bool NdsFile(const std::vector<u8>& r, const std::string& want, size_t& a, size_t& b, size_t romSize = 0)
 {
     if (r.size() < 0x200) return false;
     const size_t fnt = Rd32(&r[0x40]), fat = Rd32(&r[0x48]);
@@ -501,7 +501,7 @@ bool NdsFile(const std::vector<u8>& r, const std::string& want, size_t& a, size_
                     if (f + 8 > r.size()) return false;
                     a = Rd32(&r[f]);
                     b = Rd32(&r[f + 4]);
-                    return a <= b && b <= r.size();
+                    return a <= b && b <= (romSize ? romSize : r.size());
                 }
                 id++;
             }
@@ -509,6 +509,38 @@ bool NdsFile(const std::vector<u8>& r, const std::string& want, size_t& a, size_
         return false;
     };
     return walk(0xF000, "", 0);
+}
+// (One file of a DS ROM, read alone: its header, the file tables, then that file's bytes. The whole ROM, 128 to 512 MB,
+// took 20 seconds on a Switch's card for a hack's names.)
+bool ReadNdsInner(const std::string& romPath, const std::string& inner, std::vector<u8>& out)
+{
+    out.clear();
+    FILE* f = fopen(romPath.c_str(), "rb");
+    if (!f) return false;
+    bool ok = false;
+    std::vector<u8> head(0x200);
+    if (fread(head.data(), 1, head.size(), f) == head.size())
+    {
+        fseek(f, 0, SEEK_END);
+        const long total = ftell(f);
+        const size_t fnt = Rd32(&head[0x40]), fntN = Rd32(&head[0x44]), fat = Rd32(&head[0x48]), fatN = Rd32(&head[0x4C]);
+        const size_t need = std::max(fnt + fntN, fat + fatN);
+        if (total > 0 && need <= (size_t)total && need < (64u << 20))
+        {
+            head.resize(need);
+            fseek(f, 0, SEEK_SET);
+            size_t a = 0, b = 0;
+            if (fread(head.data(), 1, need, f) == need && NdsFile(head, inner, a, b, (size_t)total) && b - a < (128u << 20))
+            {
+                out.resize(b - a);
+                fseek(f, (long)a, SEEK_SET);
+                ok = out.empty() || fread(out.data(), 1, out.size(), f) == out.size();
+            }
+        }
+    }
+    fclose(f);
+    if (!ok) out.clear();
+    return ok;
 }
 std::vector<std::pair<size_t, size_t>> NarcFiles(const std::vector<u8>& r, size_t a, size_t b)
 {
@@ -598,7 +630,8 @@ const HackNames& NamesFromNds(const std::string& romPath)
     HackNames& h = kept[romPath];
     std::vector<u8> rom;
     size_t a = 0, b = 0;
-    if (romPath.empty() || !ReadFile(romPath, rom) || !NdsFile(rom, "a/0/2/7", a, b)) return h;
+    if (romPath.empty() || !ReadNdsInner(romPath, "a/0/2/7", rom)) return h;
+    b = rom.size();
     for (const auto& f : NarcFiles(rom, a, b))
     {
         std::vector<std::string> msg = G4Messages(rom, f.first, f.second);
@@ -1289,7 +1322,8 @@ const HackNames& NamesFromNds5(const std::string& romPath)
     HackNames& h = kept[romPath];
     std::vector<u8> rom;
     size_t a = 0, b = 0;
-    if (romPath.empty() || !ReadFile(romPath, rom) || !NdsFile(rom, "a/0/0/2", a, b)) return h;
+    if (romPath.empty() || !ReadNdsInner(romPath, "a/0/0/2", rom)) return h;
+    b = rom.size();
     for (const auto& f : NarcFiles(rom, a, b))
     {
         std::vector<std::string> msg = G5Messages(rom, f.first, f.second);
