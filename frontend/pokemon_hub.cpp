@@ -3466,6 +3466,33 @@ bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::
     return Commit(*save, error);
 }
 
+std::string EggSelfTest(const std::string& path)
+{
+    std::string err;
+    int tb = 0, ts = 0;
+    {
+        std::unique_ptr<Save> save = Save::Open(path, err, false);
+        if (!save) return "open: " + err;
+        pksm::Sav& sv = *save->d->sav;
+        std::unique_ptr<pksm::PKX> pk;
+        for (tb = 0; tb < (int)sv.maxBoxes() && !pk; tb++)
+            for (ts = 0; ts < 30; ts++) { pk = sv.pkm((u8)tb, (u8)ts); if (pk && (int)pk->species() && !pk->egg()) break; pk.reset(); }
+        if (!pk) return "no Pokemon in the boxes";
+        tb--;
+        pk->egg(true);
+        pk->otFriendship(40);
+        sv.pkm(*pk, (u8)tb, (u8)ts, false);
+        save->d->changed = true;
+        if (!Commit(*save, err)) return "commit: " + err;
+    }
+    int changed = 0;
+    if (!UseSaveTool(path, SaveTool::HatchEggs, changed, err)) return "tool: " + err;
+    std::unique_ptr<Save> save = Save::Open(path, err, false);
+    if (!save) return "reopen: " + err;
+    auto pk = save->d->sav->pkm((u8)tb, (u8)ts);
+    return "changed " + std::to_string(changed) + ", egg " + (pk && pk->egg() ? "yes" : "no") + ", cycles left " + std::to_string(pk ? (int)pk->otFriendship() : -1);
+}
+
 namespace
 {
 const char* PouchName(pksm::Sav::Pouch p)
@@ -4047,6 +4074,13 @@ bool SetMetDate(Save& save, int box, int slot, const std::string& text, std::str
 }
 
 int Gen3Species(int national) { return (int)pksm::SpeciesConverter::nationalToG3(pksm::Species{ (u16)national }); }
+std::string LocationName(int gen, int id, const std::string& lang)
+{
+    const pksm::Generation g = gen == 7 ? pksm::Generation::SEVEN : gen == 6 ? pksm::Generation::SIX : gen == 5 ? pksm::Generation::FIVE : pksm::Generation::FOUR;
+    std::string s = i18n::location(LangOf(lang), g, (u16)id);
+    if (s.empty()) s = i18n::location(pksm::Language::ENG, g, (u16)id);
+    return s;
+}
 int NationalFromGen3(int gen3) { return gen3 > 0 && gen3 < 440 ? (int)u16(pksm::SpeciesConverter::g3ToNational((u16)gen3)) : 0; }
 
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg)
@@ -4175,7 +4209,8 @@ bool FixPidIv(Save& save, int box, int slot, bool hgss, int& dropped, std::strin
     dropped = 0;
     auto pk = EditTarget(save, box, slot, error);
     if (!pk) return false;
-    if (pk->generation() != pksm::Generation::FOUR) { error = "ONLY FOR THE GEN 4 GAMES"; return false; }
+    if (pk->generation() != pksm::Generation::FOUR && pk->generation() != pksm::Generation::THREE) { error = "ONLY FOR THE GEN 3 AND GEN 4 GAMES"; return false; }
+    if (pk->generation() == pksm::Generation::THREE) hgss = true; // (Ruby to LeafGreen, Method H: the nature drawn is the number % 25, as HeartGold's)
     if (pk->shiny()) { error = "A SHINY ONE IS LEFT AS IT IS"; return false; }
     const u32 pid0 = pk->PID();
     const u32 nature = pid0 % 25, ability = pid0 & 1;

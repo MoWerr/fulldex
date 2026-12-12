@@ -223,7 +223,7 @@ std::string MetDateText(const Save& save, int box, int slot);
 // does not have becomes a Poke Ball. Moves, met places and the rest are left for the player. Box Pokemon only.
 // fixed: how many things changed (0: nothing to fix).
 bool FixLegal(Save& save, int box, int slot, int& fixed, std::string& error);
-// CAUGHT AS THE GAME CATCHES (Gen 4, a wild Pokémon): its personality value and IVs made to follow from one random seed
+// CAUGHT AS THE GAME CATCHES (Gen 3 and 4, a wild Pokémon; Gen 3 as Method H): its personality value and IVs made to follow from one random seed
 // the way Diamond, Pearl and Platinum (Method J; hgss: HeartGold and SoulSilver's Method K) make a wild Pokémon, so a
 // checker such as PKHeX finds how it was caught. Its nature, ability, gender and not being shiny stay; its IVs stay too,
 // or are lowered as little as can be (3 a stat at most). A shiny one is left. dropped: the IV points it lost. False with
@@ -233,6 +233,8 @@ bool FixPidIv(Save& save, int box, int slot, bool hgss, int& dropped, std::strin
 int Gen3Species(int national);
 // (And back: the GBA games' own number to the national one; 0 for none.)
 int NationalFromGen3(int gen3);
+// (A Gen 6 or 7 met location's name in a language, "en" and so on; English when it has none; "" none.)
+std::string LocationName(int gen, int id, const std::string& lang);
 bool Basics(const Save& save, int box, int slot, int& species, int& form, int& level, int moves[4], int& gen, bool& egg);
 // Within one save (or the Bank): a Pokemon to another place, swapped with what is there. Boxes only.
 bool MoveInside(Save& save, int box, int slot, int toBox, int toSlot, std::string& error);
@@ -273,6 +275,8 @@ int BagPouchOf(const Save& save, int id);
 // newest generation it holds. missing: the numbers it has none of.
 bool LivingDex(Save& bank, int& placed, int& extra, std::vector<int>& missing, std::string& error);
 bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
+// (Tests, SSR_EGG_TEST: box 1's first Pokémon made an egg with 40 cycles to go, Hatch Eggs Soon, then read again.)
+std::string EggSelfTest(const std::string& savePath);
 
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };

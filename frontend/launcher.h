@@ -5087,6 +5087,182 @@ inline std::vector<uint8_t> DexSmallRom(FILE* f, long n)
     }
     return out;
 }
+// WHERE TO CATCH in the GBA games (Ruby, Sapphire, Emerald, FireRed, LeafGreen, any language): the game's own tables,
+// found by their shape, not at fixed places, so every revision reads the same. The wild Pokémon by map (gWildMonHeaders:
+// group, map, then grass, water, rock smash and fishing), each map's region section (gMapGroups' headers, byte 0x14), and
+// that section's name (Ruby, Sapphire and Emerald: the region map's entries, x, y, width, height and the name; FireRed and
+// LeafGreen: the list of Kanto's names, found by its first two towns in each language).
+struct DexGbaFind { int species, low, high; std::string place, method; };
+inline std::vector<DexGbaFind> DexGbaWild(const std::vector<uint8_t>& rom)
+{
+    std::vector<DexGbaFind> out;
+    const size_t N = rom.size();
+    if (N < 0x200000) return out;
+    auto u16 = [&](size_t o) { return (uint32_t)rom[o] | (uint32_t)rom[o + 1] << 8; };
+    auto u32 = [&](size_t o) { return u16(o) | u16(o + 2) << 16; };
+    auto ptr = [&](uint32_t q) { return q >= 0x08000000u && q < 0x08000000u + N; };
+    // (A name in the game's letters: the letters, digits and marks a place's name has; FC xx and FE as a space; FD xx the
+    // team's name, Ruby's MAGMA HIDEOUT and Sapphire's AQUA HIDEOUT.)
+    const std::string team = rom[0xAC] == 'A' && rom[0xAD] == 'X' && rom[0xAE] == 'V' ? "MAGMA" : rom[0xAC] == 'A' && rom[0xAD] == 'X' && rom[0xAE] == 'P' ? "AQUA" : "";
+    auto text = [&](uint32_t q, std::string* to) -> bool {
+        if (!ptr(q)) return false;
+        size_t o = q - 0x08000000u;
+        std::string s;
+        for (int k = 0; k < 40 && o < N; k++)
+        {
+            const uint8_t b = rom[o];
+            if (b == 0xFF) { while (!s.empty() && s.back() == ' ') s.pop_back(); if (s.size() < 3) return false; if (to) *to = s; return true; }
+            if (b == 0xFC) { if (s.empty() || s.back() != ' ') s += ' '; o += 2; continue; }
+            if (b == 0xFD) { s += team; o += 2; continue; }
+            if (b == 0xFE || b == 0x00) { if (s.empty() || s.back() != ' ') s += ' '; o++; continue; }
+            if (b >= 0xA1 && b <= 0xAA) s += (char)('0' + b - 0xA1);
+            else if (b >= 0xBB && b <= 0xD4) s += (char)('A' + b - 0xBB);
+            else if (b >= 0xD5 && b <= 0xEE) s += (char)('a' + b - 0xD5);
+            else if (b == 0xAB) s += '!'; else if (b == 0xAC) s += '?'; else if (b == 0xAD) s += '.'; else if (b == 0xAE) s += '-';
+            else if (b == 0xB4) s += '\''; else if (b == 0xB8) s += ','; else if (b == 0xBA) s += '/'; else if (b == 0x1B) s += "\xC3\xA9";
+            else return false;
+            o++;
+        }
+        return false;
+    };
+    // (Title case, as the DS games' names read: ROUTE 101 Route 101, MT. EMBER Mt. Ember, DIGLETT'S CAVE Diglett's Cave.)
+    auto title = [](const std::string& s) {
+        std::string t;
+        bool inWord = false;
+        for (char ch : s)
+        {
+            const bool letter = isalpha((unsigned char)ch) || (unsigned char)ch >= 0x80;
+            t += inWord && isalpha((unsigned char)ch) ? (char)tolower((unsigned char)ch) : ch;
+            inWord = letter || (inWord && ch == '\'');
+        }
+        return t;
+    };
+    // 1. The wild Pokémon's table: the longest run of 20-byte entries ending in group FF.
+    auto infoOk = [&](uint32_t q, int slots) {
+        if (!q) return true;
+        if (!ptr(q)) return false;
+        const size_t o = q - 0x08000000u;
+        if (o + 8 > N || rom[o] < 1 || rom[o] > 100 || !ptr(u32(o + 4))) return false;
+        const size_t m = u32(o + 4) - 0x08000000u;
+        if (m + 4 * (size_t)slots > N) return false;
+        for (int s = 0; s < slots; s++)
+        {
+            const int lo = rom[m + s * 4], hi = rom[m + s * 4 + 1], sp = (int)u16(m + s * 4 + 2);
+            if (lo < 1 || lo > 100 || hi < lo || hi > 100 || sp < 1 || sp > 411) return false;
+        }
+        return true;
+    };
+    static const int slots[4] = { 12, 5, 5, 10 };
+    size_t W = 0; int wn = 0;
+    for (size_t o = 0; o + 20 <= N; o += 4)
+    {
+        if (rom[o] >= 0x30 || rom[o + 1] >= 0x80 || u16(o + 2) != 0 || !(u32(o + 4) | u32(o + 8) | u32(o + 12) | u32(o + 16))) continue;
+        int cnt = 0;
+        size_t k = o;
+        for (; k + 20 <= N && rom[k] != 0xFF; k += 20, cnt++)
+        {
+            bool ok = rom[k] < 0x30 && u16(k + 2) == 0 && (u32(k + 4) | u32(k + 8) | u32(k + 12) | u32(k + 16));
+            for (int j = 0; ok && j < 4; j++) ok = infoOk(u32(k + 4 + 4 * j), slots[j]);
+            if (!ok) { cnt = -1; break; }
+        }
+        if (cnt > wn) { W = o; wn = cnt; }
+        if (cnt > 0) o = k - 4 + 20; // (past this table)
+    }
+    if (wn < 40) { fprintf(stderr, "[dex] gba tables: no wild table (%d)\n", wn); return out; }
+    int groups = 0;
+    std::vector<int> maxMap(64, -1);
+    for (int i = 0; i < wn; i++) { const int g = rom[W + i * 20], n = rom[W + i * 20 + 1]; groups = std::max(groups, g + 1); maxMap[g] = std::max(maxMap[g], n); }
+    // 2. The maps' groups: pointers to lists of map headers (layout, events, scripts, connections or none; section at 0x14).
+    auto headerOk = [&](uint32_t q) {
+        if (!ptr(q)) return false;
+        const size_t h = q - 0x08000000u;
+        return h + 0x1C <= N && ptr(u32(h)) && ptr(u32(h + 4)) && ptr(u32(h + 8)) && (u32(h + 12) == 0 || ptr(u32(h + 12))) && rom[h + 0x14] < 0xD6;
+    };
+    size_t G = 0; bool haveG = false;
+    for (size_t o = 0; !haveG && o + 4 * (size_t)groups <= N; o += 4)
+    {
+        bool ok = true;
+        for (int g = 0; ok && g < groups; g++)
+        {
+            if (!ptr(u32(o + 4 * g))) { ok = false; break; }
+            const size_t t = u32(o + 4 * g) - 0x08000000u;
+            for (int n = 0; ok && n <= std::max(maxMap[g], 1); n++) ok = t + 4 * (size_t)n + 4 <= N && headerOk(u32(t + 4 * n)); // (every group: two maps at least, or a list starting one early fits)
+        }
+        if (ok) { G = o; haveG = true; }
+    }
+    if (!haveG) { fprintf(stderr, "[dex] gba tables: wild at %zx (%d maps), no map groups\n", W, wn); return out; }
+    auto section = [&](int g, int n) { const size_t t = u32(G + 4 * g) - 0x08000000u; return (int)rom[u32(t + 4 * n) - 0x08000000u + 0x14]; };
+    // 3. The sections' names.
+    std::vector<std::string> names(256);
+    {
+        // (Runs of region map entries. Ruby and Sapphire: Hoenn's, from section 0. Emerald: Hoenn's, then Kanto's from
+        // section 0x58 just after it. A list as long as the staff's credits is not one: 80 entries at least.)
+        std::vector<std::pair<size_t, int>> runs;
+        for (size_t o = 0; o + 8 <= N; o += 4)
+        {
+            if (rom[o] >= 0x40 || rom[o + 1] >= 0x20 || rom[o + 2] > 0x10 || rom[o + 3] > 0x10 || !ptr(u32(o + 4))) continue;
+            int r = 0;
+            size_t k = o;
+            for (; k + 8 <= N && rom[k] < 0x40 && rom[k + 1] < 0x20 && rom[k + 2] <= 0x10 && rom[k + 3] <= 0x10 && text(u32(k + 4), nullptr); k += 8) r++;
+            if (r >= 80) { runs.push_back({ o, r }); o = k - 4; }
+        }
+        const int bestN = runs.empty() ? 0 : runs[0].second;
+        if (bestN >= 80) // (Ruby, Sapphire, Emerald)
+        {
+            for (int s = 0; s < bestN && s < 256; s++) text(u32(runs[0].first + 8 * s + 4), &names[s]); // (Emerald: Kanto's go on after Hoenn's)
+            if (bestN <= 0x58 && runs.size() > 1 && runs[1].first < runs[0].first + 8 * (size_t)runs[0].second + 0x40)
+                for (int s = 0; s < runs[1].second && 0x58 + s < 256; s++) text(u32(runs[1].first + 8 * s + 4), &names[0x58 + s]);
+        }
+        else // (FireRed, LeafGreen: Kanto's names from section 0x58)
+        {
+            static const char* const pairs[][2] = { { "PALLET TOWN", "VIRIDIAN CITY" }, { "ALABASTIA", "VARANIA" }, { "BOURG PALETTE", "JADIELLE" },
+                                                    { "PUEBLO PALETA", "CIUDAD VERDE" }, { "BIANCAVILLA", "SMERALDOPOLI" } };
+            bool found = false;
+            for (size_t o = 0; !found && o + 8 <= N; o += 4)
+            {
+                std::string a, b;
+                if (!text(u32(o), &a)) continue;
+                for (const auto& pr : pairs)
+                    if (a == pr[0] && text(u32(o + 4), &b) && b == pr[1])
+                    {
+                        for (int s = 0x58; s < 0xC5; s++) text(u32(o + 4 * (s - 0x58)), &names[s]);
+                        found = true;
+                        break;
+                    }
+            }
+        }
+    }
+    {
+        int named = 0;
+        for (const std::string& s : names) named += !s.empty();
+        fprintf(stderr, "[dex] gba tables: wild at %zx (%d maps), groups at %zx, %d names\n", W, wn, G, named);
+    }
+    // 4. Each map's Pokémon: grass (12 slots), surfing (5), rock smash (5), fishing (10: old rod 0-1, good 2-4, super 5-9).
+    std::map<std::tuple<int, std::string, std::string>, std::pair<int, int>> merged;
+    for (int i = 0; i < wn; i++)
+    {
+        const size_t e = W + i * 20;
+        const std::string place = title(names[section(rom[e], rom[e + 1]) & 0xFF]);
+        if (place.empty()) continue;
+        for (int j = 0; j < 4; j++)
+        {
+            const uint32_t q = u32(e + 4 + 4 * j);
+            if (!q) continue;
+            const size_t m = u32(q - 0x08000000u + 4) - 0x08000000u;
+            for (int s = 0; s < slots[j]; s++)
+            {
+                const int nat = PokemonHub::NationalFromGen3((int)u16(m + s * 4 + 2));
+                if (nat <= 0) continue;
+                const char* how = j == 0 ? "GRASS" : j == 1 ? "SURF" : j == 2 ? "ROCK SMASH" : s < 2 ? "OLD ROD" : s < 5 ? "GOOD ROD" : "SUPER ROD";
+                auto& lv = merged[std::make_tuple(nat, place, std::string(how))];
+                const int lo = rom[m + s * 4], hi = rom[m + s * 4 + 1];
+                lv = lv.first ? std::make_pair(std::min(lv.first, lo), std::max(lv.second, hi)) : std::make_pair(lo, hi);
+            }
+        }
+    }
+    for (const auto& kv : merged) out.push_back({ std::get<0>(kv.first), kv.second.first, kv.second.second, std::get<1>(kv.first), std::get<2>(kv.first) });
+    return out;
+}
 struct LegalRom { std::string rom; bool ok = false; Companion::Metadata meta; };
 inline LegalRom& LegalCache() { static LegalRom r; return r; }
 inline const Companion::Metadata* LegalMeta(const Game& g)
@@ -5487,6 +5663,63 @@ inline std::vector<int> Gen3Unexplained(const Gen3Moves& t, int nationalSpecies,
 // lives in the wild (itself, else an earlier form), met at that place's lowest level (never above its own), met today;
 // then Fix It (ability, gender, ball). What it says is added to the message. A Pokemon not in the wild there keeps
 // what it had, and the message says so.
+// AUTO-LEGAL in the GBA games (Ruby to LeafGreen, not hacks): met where its line lives in that game (the game's own
+// wild tables, DexGbaWild, and its evolution table for the earlier forms), at that place's lowest level, then its
+// personality value and IVs as a wild one's (Method H), then Fix It. Gen 3 keeps no met date.
+inline std::string MoverAutoLegalGba(PokemonHub::Save& s, int box, int slot, const Game& game, int species, int level)
+{
+    const Gen3Moves* t = Gen3For(game, true);
+    if (!t || !t->ok) return "";
+    static std::string wildRom;
+    static std::vector<DexGbaFind> wild;
+    if (wildRom != t->rom) { wild = DexGbaWild(t->b); wildRom = t->rom; }
+    std::vector<int> line{ species };
+    for (int round = 0; round < 3 && t->evo; round++)
+    {
+        const int cur = PokemonHub::Gen3Species(line.back());
+        int parent = -1;
+        for (int sp = 1; sp < 412 && parent < 0; sp++)
+            for (int e = 0; e < 5; e++)
+            {
+                const uint32_t o = t->evo + sp * 40 + e * 8;
+                if (t->U16(o) && t->U16(o) != 0xFFFF && t->U16(o + 4) == cur && sp != cur) { parent = sp; break; }
+            }
+        const int nat = parent > 0 ? PokemonHub::NationalFromGen3(parent) : 0;
+        if (nat <= 0) break;
+        line.push_back(nat);
+    }
+    std::string err, place;
+    int metLevel = 0;
+    for (int sp : line)
+    {
+        for (const DexGbaFind& d : wild)
+        {
+            if (d.species != sp || d.low <= 0) continue;
+            const int low = d.low > 0 ? d.low : 1;
+            if (low > level || PokemonHub::PlaceByName(s, box, slot, d.place) < 0) continue;
+            if (place.empty() || low < metLevel) { place = d.place; metLevel = low; }
+        }
+        if (!place.empty()) break;
+    }
+    std::string said;
+    if (!place.empty())
+    {
+        PokemonHub::SetMetPlace(s, box, slot, PokemonHub::PlaceByName(s, box, slot, place), err);
+        PokemonHub::SetMetLevel(s, box, slot, metLevel, err);
+        said = "Met at " + CleanFont::Title(place) + " at Lv " + std::to_string(metLevel) + ", where it lives in this game.";
+        int dropped = 0;
+        std::string e2;
+        if (PokemonHub::FixPidIv(s, box, slot, true, dropped, e2))
+            said += dropped == 1 ? std::string(" Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).")
+                  : dropped ? " Its personality and IVs were set as a wild one's would be (IVs lowered by " + std::to_string(dropped) + " points in all)."
+                            : std::string(" Its personality was set as a wild one's would be; its IVs stayed the same.");
+    }
+    else said = "It is not in the wild in this game, so its met place was left as it was.";
+    int fixed = 0;
+    PokemonHub::FixLegal(s, box, slot, fixed, err);
+    fprintf(stderr, "[hub] auto-legal: %s (%d fixed)\n", said.c_str(), fixed);
+    return said;
+}
 inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
 {
     MoverState& m = Mover();
@@ -5496,6 +5729,8 @@ inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
     for (const HubGame& h : HubGames()) if (h.path == path) game = h.g;
     int species = 0, form = 0, level = 0, gen = 0, mv[4] = {};
     bool egg = false;
+    if (game && game->platform == GBA && !IsHack(*game) && PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) && !egg && gen == 3)
+        return MoverAutoLegalGba(s, box, slot, *game, species, level);
     if (!game || game->platform != DS || IsHack(*game) || !PokemonHub::Basics(s, box, slot, species, form, level, mv, gen, egg) || egg || (gen != 4 && gen != 5)) return "";
     const Companion::Metadata* meta = LegalMeta(*game);
     if (!meta) return "";
@@ -5514,16 +5749,19 @@ inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
     }
     std::string err, place;
     int metLevel = 0;
-    for (int sp : line)
-    {
-        for (const auto& h : meta->WhereToFind(sp))
+    // (Places with their levels first; one the game gives no level for, as the radio's, only when there is no other.)
+    for (int pass = 0; pass < 2 && place.empty(); pass++)
+        for (int sp : line)
         {
-            const int low = h.low > 0 ? h.low : 1;
-            if (low > level || PokemonHub::PlaceByName(s, box, slot, h.place) < 0) continue;
-            if (place.empty() || low < metLevel) { place = h.place; metLevel = low; }
+            for (const auto& h : meta->WhereToFind(sp))
+            {
+                if (pass == 0 && h.low <= 0) continue;
+                const int low = h.low > 0 ? h.low : 1;
+                if (low > level || PokemonHub::PlaceByName(s, box, slot, h.place) < 0) continue;
+                if (place.empty() || low < metLevel) { place = h.place; metLevel = low; }
+            }
+            if (!place.empty()) break;
         }
-        if (!place.empty()) break;
-    }
     time_t t = time(nullptr);
     std::tm lt{};
     if (const std::tm* q = std::localtime(&t)) lt = *q;
@@ -5540,7 +5778,8 @@ inline std::string MoverAutoLegal(PokemonHub::Save& s, int box, int slot)
         int dropped = 0;
         std::string e2;
         if (gen == 4 && PokemonHub::FixPidIv(s, box, slot, game->code.rfind("IPK", 0) == 0 || game->code.rfind("IPG", 0) == 0, dropped, e2))
-            said += dropped ? " Its personality and IVs were set as a wild one's would be (IVs lowered by " + std::to_string(dropped) + " points in all)."
+            said += dropped == 1 ? std::string(" Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).")
+                  : dropped ? " Its personality and IVs were set as a wild one's would be (IVs lowered by " + std::to_string(dropped) + " points in all)."
                             : std::string(" Its personality was set as a wild one's would be; its IVs stayed the same.");
     }
     else said = "It is not in the wild in this game, so its met place was left as it was.";

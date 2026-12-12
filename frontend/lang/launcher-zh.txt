@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	性�
 Hatch Eggs Soon	让蛋快点孵化
 Eggs ready to hatch: {}.	即将孵化的蛋:{}个。
 There are no eggs in your boxes to hatch.	盒子里没有可以孵化的蛋。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格值和个体值已按野生宝可梦的方式设定(个体值降低1点)。
+Horde	群体
+Wild	野生
+SOS Battle	SOS对战
+Hall Of Fame	名人堂
+The teams that became Champion	成为冠军的队伍
+No team has entered the Hall of Fame yet.	还没有队伍进入名人堂。
+Teams in the Hall of Fame: {}.	名人堂中的队伍:{}。
+The latest: {}.	最近:{}。
+The first: {}.	第一支:{}。
+Roaming Pokémon	游走宝可梦
+The legendary Pokémon that roams the region	在地区内游走的传说宝可梦
+No Pokémon roams in this game yet.	这个游戏里还没有游走的宝可梦。
+{} roams the region at Lv {}.	{}正以{}级在地区内游走。
+{} no longer roams: it was caught or defeated.	{}不再游走:已被捕获或打倒。

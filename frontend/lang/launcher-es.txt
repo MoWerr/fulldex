@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	Su pe
 Hatch Eggs Soon	Eclosionar Huevos Pronto
 Eggs ready to hatch: {}.	Huevos listos para eclosionar: {}.
 There are no eggs in your boxes to hatch.	No hay huevos en tus cajas para eclosionar.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Su personalidad y sus IV se ajustaron como los de uno salvaje (IV rebajados 1 punto).
+Horde	Horda
+Wild	Salvaje
+SOS Battle	Combate SOS
+Hall Of Fame	Salón de la Fama
+The teams that became Champion	Los equipos que llegaron a Campeón
+No team has entered the Hall of Fame yet.	Ningún equipo ha entrado aún en el Salón de la Fama.
+Teams in the Hall of Fame: {}.	Equipos en el Salón de la Fama: {}.
+The latest: {}.	El último: {}.
+The first: {}.	El primero: {}.
+Roaming Pokémon	Pokémon errante
+The legendary Pokémon that roams the region	El Pokémon legendario que vaga por la región
+No Pokémon roams in this game yet.	Aún no vaga ningún Pokémon en este juego.
+{} roams the region at Lv {}.	{} vaga por la región con nivel {}.
+{} no longer roams: it was caught or defeated.	{} ya no vaga: fue capturado o derrotado.

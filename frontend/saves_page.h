@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER, SV_SNAPSHOT };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER, SV_SNAPSHOT, SV_HOF, SV_ROAMER };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -288,6 +288,88 @@ inline void OpenSaves(const Game& g, const std::string& save)
     Hub().version++;
 }
 
+// HALL OF FAME (Ruby to LeafGreen): the teams that became Champion, kept in the save's sectors 28 and 29 (3968 bytes of
+// each: 50 teams of 6, each a trainer ID, a personality value, species (9 bits) and level (7), and a nickname), the
+// latest last. Read only. Empty: none, or not a GBA game's save.
+struct SvHofMon { int species = 0, level = 0; };
+inline std::vector<std::vector<SvHofMon>> SavesHallOfFame(const std::string& path)
+{
+    std::vector<std::vector<SvHofMon>> teams;
+    std::vector<unsigned char> d;
+    if (FILE* f = fopen(path.c_str(), "rb"))
+    {
+        d.resize(0x20000);
+        if (fread(d.data(), 1, d.size(), f) != d.size()) d.clear();
+        fclose(f);
+    }
+    auto u32 = [&](size_t o) { return (uint32_t)d[o] | (uint32_t)d[o + 1] << 8 | (uint32_t)d[o + 2] << 16 | (uint32_t)d[o + 3] << 24; };
+    if (d.size() < 0x20000 || u32(0x1CFF8) != 0x08012025u || u32(0x1DFF8) != 0x08012025u) return teams;
+    std::vector<unsigned char> h(d.begin() + 0x1C000, d.begin() + 0x1C000 + 0xF80);
+    h.insert(h.end(), d.begin() + 0x1D000, d.begin() + 0x1D000 + 0xF80);
+    for (int t = 0; t < 50; t++)
+    {
+        std::vector<SvHofMon> team;
+        for (int m = 0; m < 6; m++)
+        {
+            const size_t o = (size_t)t * 120 + m * 20;
+            const int v = h[o + 8] | h[o + 9] << 8, sp = v & 0x1FF, lv = v >> 9 & 0x7F;
+            const int nat = sp ? PokemonHub::NationalFromGen3(sp) : 0;
+            if (nat > 0 && lv > 0) team.push_back({ nat, lv });
+        }
+        if (team.empty()) break;
+        teams.push_back(team);
+    }
+    return teams;
+}
+// ROAMING POKEMON (Ruby to LeafGreen): the legendary that roams the region, in the save's large block (sectors 1 to 4
+// of the newer of its two slots, 3968 bytes each): IVs, personality value, species, HP, level, status, contest stats and
+// whether it still roams, at 0x3144 (Ruby, Sapphire), 0x31DC (Emerald) or 0x30D0 (FireRed, LeafGreen), as PKHeX reads
+// it. Read only. species 0: none (or not a GBA game's save).
+struct SvRoamer { int species = 0, level = 0, hp = 0; bool active = false; };
+inline SvRoamer SavesRoamer(const std::string& save, const std::string& rom)
+{
+    SvRoamer r;
+    char code[4] = {};
+    if (FILE* f = fopen(rom.c_str(), "rb")) { if (fseek(f, 0xAC, SEEK_SET) != 0 || fread(code, 1, 4, f) != 4) code[0] = 0; fclose(f); }
+    const std::string c(code, 3);
+    const size_t at = c == "AXV" || c == "AXP" ? 0x3144 : c == "BPE" ? 0x31DC : c == "BPR" || c == "BPG" ? 0x30D0 : 0;
+    if (!at) return r;
+    std::vector<unsigned char> d(0x20000);
+    if (FILE* f = fopen(save.c_str(), "rb")) { if (fread(d.data(), 1, d.size(), f) != d.size()) d.clear(); fclose(f); } else d.clear();
+    if (d.size() < 0x1C000) return r;
+    auto u16 = [&](size_t o) { return (int)(d[o] | d[o + 1] << 8); };
+    auto u32 = [&](size_t o) { return (uint32_t)d[o] | (uint32_t)d[o + 1] << 8 | (uint32_t)d[o + 2] << 16 | (uint32_t)d[o + 3] << 24; };
+    // (The newer slot: its sectors signed, the larger save count.)
+    int slot = -1;
+    uint32_t best = 0;
+    for (int s = 0; s < 2; s++)
+    {
+        const size_t base = (size_t)s * 14 * 0x1000;
+        if (u32(base + 0xFF8) != 0x08012025u) continue;
+        const uint32_t count = u32(base + 0xFFC);
+        if (slot < 0 || count > best) { slot = s; best = count; }
+    }
+    if (slot < 0) return r;
+    std::vector<unsigned char> large(4 * 0xF80);
+    int have = 0;
+    for (int k = 0; k < 14; k++)
+    {
+        const size_t sec = ((size_t)slot * 14 + k) * 0x1000;
+        const int id = u16(sec + 0xFF4);
+        if (id < 1 || id > 4 || u32(sec + 0xFF8) != 0x08012025u) continue;
+        std::copy(d.begin() + sec, d.begin() + sec + 0xF80, large.begin() + (id - 1) * 0xF80);
+        have++;
+    }
+    if (have < 4 || at + 0x14 > large.size()) return r;
+    const unsigned char* q = large.data() + at;
+    const int g3 = q[8] | q[9] << 8;
+    r.species = g3 ? PokemonHub::NationalFromGen3(g3) : 0;
+    r.hp = q[10] | q[11] << 8;
+    r.level = q[12];
+    r.active = q[0x13] == 1;
+    if (r.level < 1 || r.level > 100) r.species = 0;
+    return r;
+}
 inline std::vector<int> SavesRowIds()
 {
     const SavesState& s = Saves();
@@ -298,6 +380,8 @@ inline std::vector<int> SavesRowIds()
     if (s.ds && s.gameSave.empty() && !s.hack) r.push_back(SV_GIFT);
     if (SvExists(s.save)) r.push_back(SV_TRAINER);
     if (SvExists(s.save)) r.push_back(SV_NUZLOCKE);
+    if (!s.ds && !s.want && s.gameSave.empty() && SvExists(s.save) && !SavesHallOfFame(s.save).empty()) r.push_back(SV_HOF); // (the GBA games' Hall of Fame)
+    if (!s.ds && !s.want && s.gameSave.empty() && !s.hack && SvExists(s.save) && SavesRoamer(s.save, s.rom).species) r.push_back(SV_ROAMER);
 #endif
     if (s.ds && StateSlots::Exists(SavesStatePath())) r.push_back(SV_QUICK);
     if (!s.deleted.empty() && SvExists(s.deleted + ".deleted")) r.push_back(SV_UNDO);
@@ -736,6 +820,26 @@ inline bool SavesEnter(int row)
                                  (s.hack ? std::string("   \xC2\xB7   A ROM hack's save is only read here: its items and data can be its own.") : HubEditing() ? std::string() : "   \xC2\xB7   To change money or items, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.");
         if (HubEditing() && !s.hack) SavesDialog(17, "Trainer Card", text, { "Max Money", "Refill Items", "Hatch Eggs Soon", "Close" }, { "#tool:money", "#tool:items", "#tool:eggs", "#close" }, 3);
         else SavesDialog(17, "Trainer Card", text, { "Close" }, { "#close" }, 0);
+    }
+    else if (id == SV_ROAMER)
+    {
+        const SvRoamer ro = SavesRoamer(s.save, s.rom);
+        if (!ro.species) { SavesSay("No Pok\xC3\xA9mon roams in this game yet."); return true; }
+        const std::string nm = PokemonHub::SpeciesIn(ro.species, HubLangCode());
+        SavesDialog(17, "Roaming Pok\xC3\xA9mon", ro.active ? nm + " roams the region at Lv " + std::to_string(ro.level) + "." : nm + " no longer roams: it was caught or defeated.", { "Close" }, { "#close" }, 0);
+    }
+    else if (id == SV_HOF)
+    {
+        const std::vector<std::vector<SvHofMon>> teams = SavesHallOfFame(s.save);
+        if (teams.empty()) { SavesSay("No team has entered the Hall of Fame yet."); return true; }
+        auto line = [](const std::vector<SvHofMon>& t) {
+            std::string out;
+            for (const SvHofMon& m : t) out += (out.empty() ? "" : ", ") + PokemonHub::SpeciesIn(m.species, HubLangCode()) + " Lv " + std::to_string(m.level);
+            return out;
+        };
+        std::string text = "Teams in the Hall of Fame: " + std::to_string(teams.size()) + ".   \xC2\xB7   The latest: " + line(teams.back()) + ".";
+        if (teams.size() > 1) text += "   \xC2\xB7   The first: " + line(teams.front()) + ".";
+        SavesDialog(17, "Hall Of Fame", text, { "Close" }, { "#close" }, 0);
     }
     else if (id == SV_NUZLOCKE)
     {
@@ -1265,6 +1369,8 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         case SV_IMPORT: name = "Import Save"; icon = Glass::I_CHEVRON_D; sub = SavesCanPick() ? "A file you choose, the import folder, or another emulator's save" : "From the import folder, or another emulator's save"; break;
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
         case SV_TRAINER: name = "Trainer Card"; icon = Glass::I_PEOPLE; sub = "Name, ID, money, badges and time played; money and items with editing on"; break;
+        case SV_ROAMER: name = "Roaming Pok\xC3\xA9mon"; icon = Glass::I_SPARKLE; sub = "The legendary Pok\xC3\xA9mon that roams the region"; break;
+        case SV_HOF: name = "Hall Of Fame"; icon = Glass::I_SPARKLE; sub = "The teams that became Champion"; break;
         case SV_NUZLOCKE: name = "Nuzlocke Report"; icon = Glass::I_INFO; sub = "Where each Pok\xC3\xA9mon was met: the first in each place, and the rest"; break;
         case SV_GIFT: name = "Mystery Gift"; icon = Glass::I_SPARKLE; sub = "Wonder Cards from the mystery-gift folder beside your saves"; break;
         case SV_QUICK: name = "Play From Quick Save"; icon = Glass::I_PLAY; sub = "Saved " + StateSlots::Friendly(SavesStatePath()); break;

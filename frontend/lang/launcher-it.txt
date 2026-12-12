@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	La su
 Hatch Eggs Soon	Schiudi Presto Le Uova
 Eggs ready to hatch: {}.	Uova pronte a schiudersi: {}.
 There are no eggs in your boxes to hatch.	Non ci sono uova da schiudere nei tuoi box.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	La sua personalità e i suoi IV sono stati impostati come quelli di uno selvatico (IV abbassati di 1 punto).
+Horde	Orda
+Wild	Selvatico
+SOS Battle	Lotta SOS
+Hall Of Fame	Albo d'Oro
+The teams that became Champion	Le squadre che sono diventate Campione
+No team has entered the Hall of Fame yet.	Nessuna squadra è ancora entrata nell'Albo d'Oro.
+Teams in the Hall of Fame: {}.	Squadre nell'Albo d'Oro: {}.
+The latest: {}.	L'ultima: {}.
+The first: {}.	La prima: {}.
+Roaming Pokémon	Pokémon vagante
+The legendary Pokémon that roams the region	Il Pokémon leggendario che vaga per la regione
+No Pokémon roams in this game yet.	Nessun Pokémon vaga ancora in questo gioco.
+{} roams the region at Lv {}.	{} vaga per la regione al livello {}.
+{} no longer roams: it was caught or defeated.	{} non vaga più: è stato catturato o sconfitto.

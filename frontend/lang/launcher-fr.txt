@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	Sa pe
 Hatch Eggs Soon	Faire Éclore Bientôt
 Eggs ready to hatch: {}.	Œufs prêts à éclore : {}.
 There are no eggs in your boxes to hatch.	Il n'y a pas d'Œuf à faire éclore dans tes boîtes.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Sa personnalité et ses IV ont été réglés comme ceux d'un Pokémon sauvage (IV baissés d'1 point).
+Horde	Horde
+Wild	Sauvage
+SOS Battle	Combat SOS
+Hall Of Fame	Panthéon
+The teams that became Champion	Les équipes devenues Maître
+No team has entered the Hall of Fame yet.	Aucune équipe n'est encore entrée au Panthéon.
+Teams in the Hall of Fame: {}.	Équipes au Panthéon : {}.
+The latest: {}.	La dernière : {}.
+The first: {}.	La première : {}.
+Roaming Pokémon	Pokémon errant
+The legendary Pokémon that roams the region	Le Pokémon légendaire qui erre dans la région
+No Pokémon roams in this game yet.	Aucun Pokémon n'erre encore dans ce jeu.
+{} roams the region at Lv {}.	{} erre dans la région au niveau {}.
+{} no longer roams: it was caught or defeated.	{} n'erre plus : il a été capturé ou vaincu.

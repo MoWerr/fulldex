@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	性�
 Hatch Eggs Soon	タマゴをすぐかえす
 Eggs ready to hatch: {}.	もうすぐかえるタマゴ: {}こ。
 There are no eggs in your boxes to hatch.	ボックスにかえせるタマゴがありません。
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	性格値と個体値を野生のポケモンと同じ形にしました(個体値は1下がりました)。
+Horde	群れ
+Wild	野生
+SOS Battle	助けを呼ぶバトル
+Hall Of Fame	殿堂入り
+The teams that became Champion	チャンピオンになったチーム
+No team has entered the Hall of Fame yet.	殿堂入りしたチームはまだありません。
+Teams in the Hall of Fame: {}.	殿堂入りしたチーム: {}。
+The latest: {}.	最新: {}。
+The first: {}.	最初: {}。
+Roaming Pokémon	徘徊ポケモン
+The legendary Pokémon that roams the region	地方を駆け回る伝説のポケモン
+No Pokémon roams in this game yet.	このゲームではまだポケモンが駆け回っていません。
+{} roams the region at Lv {}.	{}がレベル{}で地方を駆け回っています。
+{} no longer roams: it was caught or defeated.	{}はもう駆け回っていません。捕まえたか倒しました。

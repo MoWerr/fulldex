@@ -1412,3 +1412,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	A per
 Hatch Eggs Soon	Chocar Ovos Em Breve
 Eggs ready to hatch: {}.	Ovos prontos para chocar: {}.
 There are no eggs in your boxes to hatch.	Não há ovos nas suas caixas para chocar.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	A personalidade e os IVs foram definidos como os de um selvagem (IVs reduzidos em 1 ponto).
+Horde	Horda
+Wild	Selvagem
+SOS Battle	Batalha SOS
+Hall Of Fame	Hall da Fama
+The teams that became Champion	As equipes que se tornaram Campeãs
+No team has entered the Hall of Fame yet.	Nenhuma equipe entrou no Hall da Fama ainda.
+Teams in the Hall of Fame: {}.	Equipes no Hall da Fama: {}.
+The latest: {}.	A mais recente: {}.
+The first: {}.	A primeira: {}.
+Roaming Pokémon	Pokémon errante
+The legendary Pokémon that roams the region	O Pokémon lendário que vaga pela região
+No Pokémon roams in this game yet.	Nenhum Pokémon vaga neste jogo ainda.
+{} roams the region at Lv {}.	{} vaga pela região no nível {}.
+{} no longer roams: it was caught or defeated.	{} não vaga mais: foi capturado ou derrotado.

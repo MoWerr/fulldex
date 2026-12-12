@@ -422,179 +422,190 @@ inline void DexBgThread(std::function<void()> job)
 }
 struct DexWildSet { std::mutex m; bool started = false, ready = false; int games = 0; std::vector<std::vector<DexWild>> by; };
 inline DexWildSet& DexWildAll() { static DexWildSet s; return s; }
-// WHERE TO CATCH in the GBA games (Ruby, Sapphire, Emerald, FireRed, LeafGreen, any language): the game's own tables,
-// found by their shape, not at fixed places, so every revision reads the same. The wild Pokémon by map (gWildMonHeaders:
-// group, map, then grass, water, rock smash and fishing), each map's region section (gMapGroups' headers, byte 0x14), and
-// that section's name (Ruby, Sapphire and Emerald: the region map's entries, x, y, width, height and the name; FireRed and
-// LeafGreen: the list of Kanto's names, found by its first two towns in each language).
-struct DexGbaFind { int species, low, high; std::string place, method; };
-inline std::vector<DexGbaFind> DexGbaWild(const std::vector<uint8_t>& rom)
+// WHERE TO CATCH in the 3DS games (X and Y, Omega Ruby and Alpha Sapphire, Sun to Ultra Moon), read from the game's
+// RomFS as pk3DS reads it. Gen 6: the encounter GARC's first file is the zones (56 bytes each, the met location at 0x1C,
+// 9 bits), then a file a zone with its table (X and Y: 94 slots at [0x10]+0x10, grass and flowers and rough ground,
+// surf, rock smash, three rods, hordes; Omega Ruby and Alpha Sapphire: 61 at [0x10]+0xE, grass, tall grass, swarm,
+// surf, rock smash, three rods, hordes). Gen 7: zones (0x54 bytes, the location at 0x1C) mapped to areas through the
+// world data, each area's tables packed "EA", a day and a night table each, levels for the table, the first ten
+// slots the ones met in the wild. Places named by the met location, in the player's language.
+struct DexCtrFind { int species, low, high; std::string place, method; };
+inline std::vector<DexCtrFind> DexCtrWild(const std::string& path, const std::string& lang)
 {
-    std::vector<DexGbaFind> out;
-    const size_t N = rom.size();
-    if (N < 0x200000) return out;
-    auto u16 = [&](size_t o) { return (uint32_t)rom[o] | (uint32_t)rom[o + 1] << 8; };
-    auto u32 = [&](size_t o) { return u16(o) | u16(o + 2) << 16; };
-    auto ptr = [&](uint32_t q) { return q >= 0x08000000u && q < 0x08000000u + N; };
-    // (A name in the game's letters: the letters, digits and marks a place's name has; FC xx and FE as a space; FD xx the
-    // team's name, Ruby's MAGMA HIDEOUT and Sapphire's AQUA HIDEOUT.)
-    const std::string team = rom[0xAC] == 'A' && rom[0xAD] == 'X' && rom[0xAE] == 'V' ? "MAGMA" : rom[0xAC] == 'A' && rom[0xAD] == 'X' && rom[0xAE] == 'P' ? "AQUA" : "";
-    auto text = [&](uint32_t q, std::string* to) -> bool {
-        if (!ptr(q)) return false;
-        size_t o = q - 0x08000000u;
-        std::string s;
-        for (int k = 0; k < 40 && o < N; k++)
-        {
-            const uint8_t b = rom[o];
-            if (b == 0xFF) { while (!s.empty() && s.back() == ' ') s.pop_back(); if (s.size() < 3) return false; if (to) *to = s; return true; }
-            if (b == 0xFC) { if (s.empty() || s.back() != ' ') s += ' '; o += 2; continue; }
-            if (b == 0xFD) { s += team; o += 2; continue; }
-            if (b == 0xFE || b == 0x00) { if (s.empty() || s.back() != ' ') s += ' '; o++; continue; }
-            if (b >= 0xA1 && b <= 0xAA) s += (char)('0' + b - 0xA1);
-            else if (b >= 0xBB && b <= 0xD4) s += (char)('A' + b - 0xBB);
-            else if (b >= 0xD5 && b <= 0xEE) s += (char)('a' + b - 0xD5);
-            else if (b == 0xAB) s += '!'; else if (b == 0xAC) s += '?'; else if (b == 0xAD) s += '.'; else if (b == 0xAE) s += '-';
-            else if (b == 0xB4) s += '\''; else if (b == 0xB8) s += ','; else if (b == 0xBA) s += '/'; else if (b == 0x1B) s += "\xC3\xA9";
-            else return false;
-            o++;
-        }
-        return false;
+    using namespace Icons3ds;
+    std::vector<DexCtrFind> out;
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return out;
+    std::vector<uint8_t> h, n, iv, l3;
+    RomFs fs;
+    fs.f = f;
+    uint32_t title = 0;
+    auto garc = [&](const char* p) {
+        uint64_t off = 0, size = 0;
+        std::vector<uint8_t> all;
+        if (!fs.Find(p, off, size) || size > (64u << 20) || !ReadAt(f, off, (size_t)size, all)) return std::vector<std::vector<uint8_t>>();
+        std::vector<std::vector<uint8_t>> v = GarcFiles(all);
+        for (auto& x : v) if (!x.empty() && x[0] == 0x11) { std::vector<uint8_t> u = Lz11Big(x); if (!u.empty()) x = std::move(u); }
+        return v;
     };
-    // (Title case, as the DS games' names read: ROUTE 101 Route 101, MT. EMBER Mt. Ember, DIGLETT'S CAVE Diglett's Cave.)
-    auto title = [](const std::string& s) {
-        std::string t;
-        bool inWord = false;
-        for (char ch : s)
-        {
-            const bool letter = isalpha((unsigned char)ch) || (unsigned char)ch >= 0x80;
-            t += inWord && isalpha((unsigned char)ch) ? (char)tolower((unsigned char)ch) : ch;
-            inWord = letter || (inWord && ch == '\'');
-        }
-        return t;
+    // (A GARC's file table, and then a file at a time: Ultra Sun's encounter GARC is 480 MB, each area's map models in it.)
+    struct Lazy { uint64_t base = 0; uint32_t dataOff = 0, count = 0, hs = 0, fb = 0; std::vector<uint8_t> head; };
+    auto lazy = [&](const char* p) {
+        Lazy g;
+        uint64_t off = 0, size = 0;
+        std::vector<uint8_t> h0;
+        if (!fs.Find(p, off, size) || size < 0x1C || !ReadAt(f, off, 0x1C, h0) || memcmp(h0.data(), "CRAG", 4)) return g;
+        const uint32_t dOff = U32(h0.data() + 0x10);
+        if (dOff < 0x1C || dOff > (4u << 20) || dOff > size || !ReadAt(f, off, dOff, g.head)) return g;
+        g.base = off; g.dataOff = dOff; g.hs = U32(g.head.data() + 4);
+        if (g.hs + 12 > g.head.size() || memcmp(g.head.data() + g.hs, "OTAF", 4)) return g;
+        g.fb = g.hs + U32(g.head.data() + g.hs + 4);
+        if (g.fb + 12 > g.head.size() || memcmp(g.head.data() + g.fb, "BTAF", 4)) return g;
+        g.count = U16(g.head.data() + g.hs + 8);
+        if (g.hs + 12 + (size_t)g.count * 4 > g.head.size()) g.count = 0;
+        return g;
     };
-    // 1. The wild Pokémon's table: the longest run of 20-byte entries ending in group FF.
-    auto infoOk = [&](uint32_t q, int slots) {
-        if (!q) return true;
-        if (!ptr(q)) return false;
-        const size_t o = q - 0x08000000u;
-        if (o + 8 > N || rom[o] < 1 || rom[o] > 100 || !ptr(u32(o + 4))) return false;
-        const size_t m = u32(o + 4) - 0x08000000u;
-        if (m + 4 * (size_t)slots > N) return false;
-        for (int s = 0; s < slots; s++)
-        {
-            const int lo = rom[m + s * 4], hi = rom[m + s * 4 + 1], sp = (int)u16(m + s * 4 + 2);
-            if (lo < 1 || lo > 100 || hi < lo || hi > 100 || sp < 1 || sp > 411) return false;
-        }
-        return true;
+    auto lazyGet = [&](const Lazy& g, uint32_t i) {
+        std::vector<uint8_t> out;
+        if (i >= g.count) return out;
+        const size_t e = g.fb + 12 + U32(g.head.data() + g.hs + 12 + i * 4);
+        if (e + 16 > g.head.size() || !(U32(g.head.data() + e) & 1)) return out;
+        const uint32_t st = U32(g.head.data() + e + 4), en = U32(g.head.data() + e + 8);
+        if (en <= st || en - st > (16u << 20) || !ReadAt(f, g.base + g.dataOff + st, en - st, out)) return std::vector<uint8_t>();
+        if (!out.empty() && out[0] == 0x11) { std::vector<uint8_t> u = Lz11Big(out); if (!u.empty()) out = std::move(u); }
+        return out;
     };
-    static const int slots[4] = { 12, 5, 5, 10 };
-    size_t W = 0; int wn = 0;
-    for (size_t o = 0; o + 20 <= N; o += 4)
+    bool good = false;
+    do
     {
-        if (rom[o] >= 0x30 || rom[o + 1] >= 0x80 || u16(o + 2) != 0 || !(u32(o + 4) | u32(o + 8) | u32(o + 12) | u32(o + 16))) continue;
-        int cnt = 0;
-        size_t k = o;
-        for (; k + 20 <= N && rom[k] != 0xFF; k += 20, cnt++)
-        {
-            bool ok = rom[k] < 0x30 && u16(k + 2) == 0 && (u32(k + 4) | u32(k + 8) | u32(k + 12) | u32(k + 16));
-            for (int j = 0; ok && j < 4; j++) ok = infoOk(u32(k + 4 + 4 * j), slots[j]);
-            if (!ok) { cnt = -1; break; }
-        }
-        if (cnt > wn) { W = o; wn = cnt; }
-        if (cnt > 0) o = k - 4 + 20; // (past this table)
-    }
-    if (wn < 40) { fprintf(stderr, "[dex] gba tables: no wild table (%d)\n", wn); return out; }
-    int groups = 0;
-    std::vector<int> maxMap(64, -1);
-    for (int i = 0; i < wn; i++) { const int g = rom[W + i * 20], n = rom[W + i * 20 + 1]; groups = std::max(groups, g + 1); maxMap[g] = std::max(maxMap[g], n); }
-    // 2. The maps' groups: pointers to lists of map headers (layout, events, scripts, connections or none; section at 0x14).
-    auto headerOk = [&](uint32_t q) {
-        if (!ptr(q)) return false;
-        const size_t h = q - 0x08000000u;
-        return h + 0x1C <= N && ptr(u32(h)) && ptr(u32(h + 4)) && ptr(u32(h + 8)) && (u32(h + 12) == 0 || ptr(u32(h + 12))) && rom[h + 0x14] < 0xD6;
+        if (!ReadAt(f, 0, 0x200, h) || memcmp(h.data() + 0x100, "NCSD", 4)) break;
+        const uint64_t p0 = (uint64_t)U32(h.data() + 0x120) * 0x200;
+        if (!ReadAt(f, p0, 0x200, n) || memcmp(n.data() + 0x100, "NCCH", 4)) break;
+        title = U32(n.data() + 0x118);
+        const uint64_t rfo = p0 + (uint64_t)U32(n.data() + 0x1B0) * 0x200;
+        if (!ReadAt(f, rfo, 0x60, iv) || memcmp(iv.data(), "IVFC", 4)) break;
+        const uint32_t master = U32(iv.data() + 8), bs = U32(iv.data() + 0x4C);
+        if (bs > 20) break;
+        const uint64_t l3o = rfo + ((0x60 + master + (1u << bs) - 1) & ~(uint64_t)((1u << bs) - 1));
+        if (!ReadAt(f, l3o, 0x28, l3)) break;
+        const uint32_t dmo = U32(l3.data() + 0xC), dms = U32(l3.data() + 0x10), fmo = U32(l3.data() + 0x1C), fms = U32(l3.data() + 0x20), fdo = U32(l3.data() + 0x24);
+        if (dms > (8u << 20) || fms > (8u << 20) || !ReadAt(f, l3o + dmo, dms, fs.dirs) || !ReadAt(f, l3o + fmo, fms, fs.files)) break;
+        fs.data = l3o + fdo;
+        good = true;
+    } while (false);
+    if (getenv("SSR_CTR_TEST")) fprintf(stderr, "[dex] ctr test: romfs %d, title %08x\n", (int)good, title);
+    if (!good) { fclose(f); return out; }
+    auto g16 = [](const std::vector<uint8_t>& b, size_t o) { return o + 2 <= b.size() ? (int)(b[o] | b[o + 1] << 8) : -1; };
+    auto g32 = [](const std::vector<uint8_t>& b, size_t o) { return o + 4 <= b.size() ? (uint32_t)(b[o] | b[o + 1] << 8 | b[o + 2] << 16 | (uint32_t)b[o + 3] << 24) : 0u; };
+    std::map<std::tuple<int, std::string, std::string>, std::pair<int, int>> merged;
+    auto add = [&](int sp, const std::string& place, const char* how, int lo, int hi) {
+        if (sp <= 0 || sp > 807 || place.empty() || lo <= 0) return;
+        auto& lv = merged[std::make_tuple(sp, place, std::string(how))];
+        lv = lv.first ? std::make_pair(std::min(lv.first, lo), std::max(lv.second, hi)) : std::make_pair(lo, std::max(lo, hi));
     };
-    size_t G = 0; bool haveG = false;
-    for (size_t o = 0; !haveG && o + 4 * (size_t)groups <= N; o += 4)
+    const std::vector<std::vector<uint8_t>> personal7 = garc("a/0/1/7");
+    if (personal7.size() > 800 && personal7[1].size() == 84)
     {
-        bool ok = true;
-        for (int g = 0; ok && g < groups; g++)
+        // (Sun and Ultra Sun read the first encounter GARC, Moon and Ultra Moon the second.)
+        const bool second = title == 0x00175E00u || title == 0x001B5100u;
+        const Lazy ed = lazy(second ? "a/0/8/3" : "a/0/8/2");
+        const std::vector<std::vector<uint8_t>> zd = garc("a/0/7/7"), wd = garc("a/0/9/1");
+        if (zd.size() >= 2 && !wd.empty() && ed.count >= 11)
         {
-            if (!ptr(u32(o + 4 * g))) { ok = false; break; }
-            const size_t t = u32(o + 4 * g) - 0x08000000u;
-            for (int n = 0; ok && n <= std::max(maxMap[g], 1); n++) ok = t + 4 * (size_t)n + 4 <= N && headerOk(u32(t + 4 * n)); // (every group: two maps at least, or a list starting one early fits)
-        }
-        if (ok) { G = o; haveG = true; }
-    }
-    if (!haveG) { fprintf(stderr, "[dex] gba tables: wild at %zx (%d maps), no map groups\n", W, wn); return out; }
-    auto section = [&](int g, int n) { const size_t t = u32(G + 4 * g) - 0x08000000u; return (int)rom[u32(t + 4 * n) - 0x08000000u + 0x14]; };
-    // 3. The sections' names.
-    std::vector<std::string> names(256);
-    {
-        // (Runs of region map entries. Ruby and Sapphire: Hoenn's, from section 0. Emerald: Hoenn's, then Kanto's from
-        // section 0x58 just after it. A list as long as the staff's credits is not one: 80 entries at least.)
-        std::vector<std::pair<size_t, int>> runs;
-        for (size_t o = 0; o + 8 <= N; o += 4)
-        {
-            if (rom[o] >= 0x40 || rom[o + 1] >= 0x20 || rom[o + 2] > 0x10 || rom[o + 3] > 0x10 || !ptr(u32(o + 4))) continue;
-            int r = 0;
-            size_t k = o;
-            for (; k + 8 <= N && rom[k] < 0x40 && rom[k + 1] < 0x20 && rom[k + 2] <= 0x10 && rom[k + 3] <= 0x10 && text(u32(k + 4), nullptr); k += 8) r++;
-            if (r >= 80) { runs.push_back({ o, r }); o = k - 4; }
-        }
-        const int bestN = runs.empty() ? 0 : runs[0].second;
-        if (bestN >= 80) // (Ruby, Sapphire, Emerald)
-        {
-            for (int s = 0; s < bestN && s < 256; s++) text(u32(runs[0].first + 8 * s + 4), &names[s]); // (Emerald: Kanto's go on after Hoenn's)
-            if (bestN <= 0x58 && runs.size() > 1 && runs[1].first < runs[0].first + 8 * (size_t)runs[0].second + 0x40)
-                for (int s = 0; s < runs[1].second && 0x58 + s < 256; s++) text(u32(runs[1].first + 8 * s + 4), &names[0x58 + s]);
-        }
-        else // (FireRed, LeafGreen: Kanto's names from section 0x58)
-        {
-            static const char* const pairs[][2] = { { "PALLET TOWN", "VIRIDIAN CITY" }, { "ALABASTIA", "VARANIA" }, { "BOURG PALETTE", "JADIELLE" },
-                                                    { "PUEBLO PALETA", "CIUDAD VERDE" }, { "BIANCAVILLA", "SMERALDOPOLI" } };
-            bool found = false;
-            for (size_t o = 0; !found && o + 8 <= N; o += 4)
+            auto mini = [&](const std::vector<uint8_t>& b, char a0, char a1) {
+                std::vector<std::vector<uint8_t>> r;
+                if (b.size() < 4 || b[0] != (uint8_t)a0 || b[1] != (uint8_t)a1) return r;
+                const int cnt = g16(b, 2);
+                for (int i = 0; i < cnt; i++)
+                {
+                    const uint32_t s = g32(b, 4 + 4 * i), e = g32(b, 8 + 4 * i);
+                    r.push_back(s <= e && e <= b.size() ? std::vector<uint8_t>(b.begin() + s, b.begin() + e) : std::vector<uint8_t>());
+                }
+                return r;
+            };
+            std::vector<std::vector<uint8_t>> worlds;
+            for (const auto& w : wd) { auto m = mini(w, 'W', 'D'); worlds.push_back(m.empty() ? std::vector<uint8_t>() : m[0]); }
+            const std::vector<uint8_t>& zones = zd[0];
+            const std::vector<uint8_t>& worldOf = zd[1];
+            const int nz = (int)(zones.size() / 0x54), areas = (int)(ed.count / 11);
+            std::vector<std::vector<std::string>> areaPlaces(areas);
+            std::vector<std::map<std::string, int>> areaCount(areas);
+            for (int z = 0; z < nz; z++)
             {
-                std::string a, b;
-                if (!text(u32(o), &a)) continue;
-                for (const auto& pr : pairs)
-                    if (a == pr[0] && text(u32(o + 4), &b) && b == pr[1])
+                const int wi = g16(worldOf, z * 2);
+                if (wi < 0 || wi >= (int)worlds.size()) continue;
+                const std::vector<uint8_t>& w = worlds[wi];
+                int area = -1;
+                for (size_t o = g32(w, 8); o + 4 <= w.size(); o += 4) if (g16(w, o) == z) { area = g16(w, o + 2); break; }
+                if (area < 0 || area >= areas) continue;
+                const std::string nm = PokemonHub::LocationName(7, (int)g32(zones, z * 0x54 + 0x1C), lang);
+                if (!nm.empty()) areaCount[area][nm]++;
+            }
+            for (int a = 0; a < areas; a++)
+            {
+                int most = 0;
+                for (const auto& kv : areaCount[a]) if (kv.second > most) { most = kv.second; areaPlaces[a] = { kv.first }; }
+                if (areaPlaces[a].empty()) continue;
+                for (const auto& t : mini(lazyGet(ed, 9 + 11 * a), 'E', 'A'))
+                    for (int half = 0; half < 2; half++)
                     {
-                        for (int s = 0x58; s < 0xC5; s++) text(u32(o + 4 * (s - 0x58)), &names[s]);
-                        found = true;
-                        break;
+                        const size_t base = half ? 0x168 : 4;
+                        if (t.size() < base + 0xC + 40) continue;
+                        const int lo = t[base], hi = t[base + 1];
+                        if (const char* dsp = getenv("SSR_CTR_DUMP"))
+                            for (int s = 0; s < 66 && base + 0xC + 4 * s + 4 <= t.size(); s++)
+                                if ((int)(g32(t, base + 0xC + 4 * s) & 0x7FF) == atoi(dsp)) fprintf(stderr, "[dex] 3ds dump: area %d (%s) %s slot %d Lv %d-%d\n", a, areaPlaces[a][0].c_str(), half ? "night" : "day", s, lo, hi);
+                        // (Ten slots met in the wild, then the ones that come when a wild Pokémon calls for help: seven sets of ten
+                        // and six more at 0x14C.)
+                        for (int s = 0; s < 80; s++)
+                        {
+                            const int sp = (int)(g32(t, base + 0xC + 4 * s) & 0x7FF);
+                            for (const std::string& pl : areaPlaces[a]) add(sp, pl, s < 10 ? "WILD" : "SOS BATTLE", lo, hi);
+                        }
+                        for (int s = 0; s < 6 && base + 0x14C + 4 * s + 4 <= t.size(); s++)
+                            for (const std::string& pl : areaPlaces[a]) add((int)(g32(t, base + 0x14C + 4 * s) & 0x7FF), pl, "SOS BATTLE", lo, hi);
                     }
             }
         }
     }
+    else
     {
-        int named = 0;
-        for (const std::string& s : names) named += !s.empty();
-        fprintf(stderr, "[dex] gba tables: wild at %zx (%d maps), groups at %zx, %d names\n", W, wn, G, named);
-    }
-    // 4. Each map's Pokémon: grass (12 slots), surfing (5), rock smash (5), fishing (10: old rod 0-1, good 2-4, super 5-9).
-    std::map<std::tuple<int, std::string, std::string>, std::pair<int, int>> merged;
-    for (int i = 0; i < wn; i++)
-    {
-        const size_t e = W + i * 20;
-        const std::string place = title(names[section(rom[e], rom[e + 1]) & 0xFF]);
-        if (place.empty()) continue;
-        for (int j = 0; j < 4; j++)
+        const std::vector<std::vector<uint8_t>> p6 = garc("a/1/9/5");
+        const bool oras = p6.size() > 700 && p6[1].size() == 80;
+        const std::vector<std::vector<uint8_t>> ed = garc(oras ? "a/0/1/3" : "a/0/1/2");
+        const std::vector<uint8_t>* zp = nullptr;
+        if (getenv("SSR_CTR_TEST")) fprintf(stderr, "[dex] ctr test: gen 6, oras %d (personal %zu, %zu), %zu files\n", (int)oras, p6.size(), p6.size() > 1 ? p6[1].size() : 0, ed.size());
+        for (const auto& x : ed) if (!x.empty() && x.size() % 56 == 0 && x.size() / 56 + 4 >= ed.size() && x.size() / 56 <= ed.size()) zp = &x;
+        if (ed.size() > 2 && zp)
         {
-            const uint32_t q = u32(e + 4 + 4 * j);
-            if (!q) continue;
-            const size_t m = u32(q - 0x08000000u + 4) - 0x08000000u;
-            for (int s = 0; s < slots[j]; s++)
+            const std::vector<uint8_t>& zones = *zp;
+            static const int xyGroups[][2] = { { 60, 0 }, { 5, 1 }, { 5, 2 }, { 9, 3 }, { 15, 4 } };
+            static const int orGroups[][2] = { { 24, 0 }, { 3, 5 }, { 5, 1 }, { 5, 2 }, { 9, 3 }, { 15, 4 } };
+            static const char* const hows[] = { "GRASS", "SURF", "ROCK SMASH", "FISHING", "HORDE", "SWARM" };
+            for (size_t k = 0; k < ed.size(); k++)
             {
-                const int nat = PokemonHub::NationalFromGen3((int)u16(m + s * 4 + 2));
-                if (nat <= 0) continue;
-                const char* how = j == 0 ? "GRASS" : j == 1 ? "SURF" : j == 2 ? "ROCK SMASH" : s < 2 ? "OLD ROD" : s < 5 ? "GOOD ROD" : "SUPER ROD";
-                auto& lv = merged[std::make_tuple(nat, place, std::string(how))];
-                const int lo = rom[m + s * 4], hi = rom[m + s * 4 + 1];
-                lv = lv.first ? std::make_pair(std::min(lv.first, lo), std::max(lv.second, hi)) : std::make_pair(lo, hi);
+                const std::vector<uint8_t>& b = ed[k];
+                if (b.size() < 0x18 || b[0] != 'Z' || b[1] != 'O') continue; // (a zone's pack)
+                const uint32_t off = g32(b, 0x10) + (oras ? 0xE : 0x10), next = g32(b, 0x14);
+                const uint32_t len = oras ? 0xF6 : 0x178;
+                if (off + len > b.size() || next < off || next - off < len) continue; // (shorter: no encounters on this map)
+                const size_t z = k * 56 + 0x1C;
+                if (z + 2 > zones.size()) continue;
+                const std::string place = PokemonHub::LocationName(6, zones[z] | (zones[z + 1] & 1) << 8, lang);
+                int slot = 0;
+                const auto& groups = oras ? std::vector<std::pair<int, int>>{ { 24, 0 }, { 3, 5 }, { 5, 1 }, { 5, 2 }, { 9, 3 }, { 15, 4 } }
+                                          : std::vector<std::pair<int, int>>{ { 60, 0 }, { 5, 1 }, { 5, 2 }, { 9, 3 }, { 15, 4 } };
+                for (const auto& gp : groups)
+                    for (int s = 0; s < gp.first; s++, slot++)
+                    {
+                        const size_t o = off + slot * 4;
+                        add(g16(b, o) & 0x7FF, place, hows[gp.second], b[o + 2], b[o + 3]);
+                    }
             }
+            (void)xyGroups; (void)orGroups;
         }
     }
+    fclose(f);
     for (const auto& kv : merged) out.push_back({ std::get<0>(kv.first), kv.second.first, kv.second.second, std::get<1>(kv.first), std::get<2>(kv.first) });
     return out;
 }
@@ -611,10 +622,10 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
             std::vector<std::string> fams;
             for (const Game& g : RomList())
             {
-                if (!g.known || (g.platform != DS && g.platform != GBA) || IsHack(g) || g.code.size() < 4) continue;
+                if (!g.known || (g.platform != DS && g.platform != GBA && g.platform != N3DS) || IsHack(g) || g.code.size() < 4) continue;
                 const std::string f = g.code.substr(0, 3);
                 if (f != "IPK" && f != "IPG" && f != "CPU" && f != "ADA" && f != "APA" && f != "IRB" && f != "IRA" && f != "IRE" && f != "IRD" &&
-                    f != "AXV" && f != "AXP" && f != "BPE" && f != "BPR" && f != "BPG") continue;
+                    f != "AXV" && f != "AXP" && f != "BPE" && f != "BPR" && f != "BPG" && g.platform != N3DS) continue;
                 // (One of each game: HeartGold in two languages has the same places; the first in the list is read.)
                 bool dup = false;
                 for (const std::string& had : fams) if (had == f) dup = true;
@@ -624,12 +635,33 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
             w.games = (int)roms.size();
         }
     }
+    if (start && getenv("SSR_CTR_TEST")) // (tests: a 3DS ROM's wild Pokémon, read only; SSR_CTR_SP the species to show)
+    {
+        const std::vector<DexCtrFind> v = DexCtrWild(getenv("SSR_CTR_TEST"), "en");
+        const int want = getenv("SSR_CTR_SP") ? atoi(getenv("SSR_CTR_SP")) : 0;
+        fprintf(stderr, "[dex] ctr test: %zu places\n", v.size());
+        for (const DexCtrFind& d : v) if (d.species == want) fprintf(stderr, "[dex] ctr test: %s, %s, Lv %d-%d\n", d.place.c_str(), d.method.c_str(), d.low, d.high);
+    }
+    if (start && getenv("SSR_ROAMER_TEST")) // (tests: save|rom, read only)
+    {
+        const std::string t = getenv("SSR_ROAMER_TEST");
+        const SvRoamer ro = SavesRoamer(t.substr(0, t.find('|')), t.substr(t.find('|') + 1));
+        fprintf(stderr, "[hub] roamer test: species %d, Lv %d, HP %d, roaming %d\n", ro.species, ro.level, ro.hp, (int)ro.active);
+    }
+    if (start && getenv("SSR_HOF_TEST")) // (tests: a GBA save's Hall of Fame, read only)
+    {
+        const auto teams = SavesHallOfFame(getenv("SSR_HOF_TEST"));
+        fprintf(stderr, "[hub] hof test: %zu teams\n", teams.size());
+        for (size_t t = 0; t < teams.size() && t < 3; t++) { std::string l; for (const auto& m : teams[t]) l += " " + std::to_string(m.species) + "/" + std::to_string(m.level); fprintf(stderr, "[hub] hof test:%s\n", l.c_str()); }
+    }
+    if (start && getenv("SSR_EGG_TEST")) fprintf(stderr, "[hub] egg test: %s\n", PokemonHub::EggSelfTest(getenv("SSR_EGG_TEST")).c_str()); // (tests)
     if (start && getenv("SSR_LEGAL_SUM")) // (tests: the move check's tables of every DS game, LegalMeta)
         for (const Game& g : RomList()) if (g.known && g.platform == DS) LegalMeta(g);
     if (start)
     try
     {
-        DexBgThread([roms] {
+        const std::string lang = HubLangCode();
+        DexBgThread([roms, lang] {
             std::vector<std::vector<DexWild>> by(1024);
             for (const auto& r : roms)
             try
@@ -642,6 +674,20 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
                 const long n = ftell(f);
                 fseek(f, 0, SEEK_SET);
                 const auto t0 = std::chrono::steady_clock::now();
+                {
+                    // (A 3DS game: its RomFS's files, DexCtrWild.)
+                    uint8_t ch[0x104];
+                    if (fread(ch, 1, sizeof ch, f) == sizeof ch && !memcmp(ch + 0x100, "NCSD", 4))
+                    {
+                        fclose(f); f = nullptr;
+                        const std::vector<DexCtrFind> finds = DexCtrWild(r.second, lang);
+                        for (const DexCtrFind& d : finds) if (d.species > 0 && d.species < (int)by.size()) by[d.species].push_back({ r.first, d.place, d.method, d.low, d.high });
+                        fprintf(stderr, "[dex] where to catch: %s, %zu places (3DS, %lld ms)\n", r.first.c_str(), finds.size(),
+                                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+                        continue;
+                    }
+                    fseek(f, 0, SEEK_SET);
+                }
                 {
                     // (A GBA game: 32 MB at most, read whole, its own tables, DexGbaWild.)
                     uint8_t gh[0xC0];
@@ -707,6 +753,7 @@ inline std::string DexWildMethod(std::string m)
     if (m == "GRASS / CAVE") m = "GRASS";
     if (m == "POKE RADAR") return LauncherText::Tr("Pok\xC3\xA9 Radar");
     if (m == "GBA SLOT") return LauncherText::Tr("With A GBA Game");
+    if (m == "SOS BATTLE") return LauncherText::Tr("SOS Battle");
     std::string t;
     bool up = true;
     for (char ch : m) { t += up ? ch : (char)tolower((unsigned char)ch); up = ch == ' ' || ch == '/' || ch == '('; }

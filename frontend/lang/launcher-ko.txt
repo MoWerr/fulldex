@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	성�
 Hatch Eggs Soon	알 곧 부화시키기
 Eggs ready to hatch: {}.	곧 부화할 알: {}개.
 There are no eggs in your boxes to hatch.	박스에 부화시킬 알이 없습니다.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	성격값과 개체값을 야생 포켓몬과 같은 방식으로 맞췄습니다(개체값 1 감소).
+Horde	무리
+Wild	야생
+SOS Battle	SOS 배틀
+Hall Of Fame	전당등록
+The teams that became Champion	챔피언이 된 팀
+No team has entered the Hall of Fame yet.	아직 전당등록한 팀이 없습니다.
+Teams in the Hall of Fame: {}.	전당등록한 팀: {}.
+The latest: {}.	최근: {}.
+The first: {}.	처음: {}.
+Roaming Pokémon	배회하는 포켓몬
+The legendary Pokémon that roams the region	지방을 돌아다니는 전설의 포켓몬
+No Pokémon roams in this game yet.	이 게임에는 아직 돌아다니는 포켓몬이 없습니다.
+{} roams the region at Lv {}.	{}이(가) 레벨 {}로 지방을 돌아다니고 있습니다.
+{} no longer roams: it was caught or defeated.	{}은(는) 더 이상 돌아다니지 않습니다: 잡았거나 쓰러뜨렸습니다.

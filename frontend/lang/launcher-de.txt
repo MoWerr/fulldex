@@ -1427,3 +1427,18 @@ Its personality was set as a wild one's would be; its IVs stayed the same.	Der P
 Hatch Eggs Soon	Eier Bald Schlüpfen Lassen
 Eggs ready to hatch: {}.	Eier kurz vor dem Schlüpfen: {}.
 There are no eggs in your boxes to hatch.	In deinen Boxen sind keine Eier zum Ausbrüten.
+Its personality and IVs were set as a wild one's would be (IVs lowered by 1 point).	Persönlichkeitswert und IVs wurden wie bei einem wilden Pokémon gesetzt (IVs um 1 Punkt gesenkt).
+Horde	Horde
+Wild	Wild
+SOS Battle	SOS-Kampf
+Hall Of Fame	Ruhmeshalle
+The teams that became Champion	Die Teams, die Champ wurden
+No team has entered the Hall of Fame yet.	Noch kein Team ist in der Ruhmeshalle.
+Teams in the Hall of Fame: {}.	Teams in der Ruhmeshalle: {}.
+The latest: {}.	Das letzte: {}.
+The first: {}.	Das erste: {}.
+Roaming Pokémon	Umherstreifendes Pokémon
+The legendary Pokémon that roams the region	Das legendäre Pokémon, das durch die Region streift
+No Pokémon roams in this game yet.	In diesem Spiel streift noch kein Pokémon umher.
+{} roams the region at Lv {}.	{} streift auf Level {} durch die Region.
+{} no longer roams: it was caught or defeated.	{} streift nicht mehr umher: Es wurde gefangen oder besiegt.
