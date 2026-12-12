@@ -1482,3 +1482,5 @@ A: turn it on or off.	A: activarlo o desactivarlo.
 This game has no named flags.	Este juego no tiene indicadores con nombre.
 Find A Flag	Buscar un indicador
 Part Of A Flag's Name, Or Nothing For All	Parte del nombre de un indicador, o nada para ver todos
+Route 117	Ruta 117
+Battle Resort	Complejo Batalla

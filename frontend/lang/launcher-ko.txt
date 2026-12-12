@@ -1482,3 +1482,5 @@ A: turn it on or off.	A: 켜기 또는 끄기.
 This game has no named flags.	이 게임에는 이름 있는 플래그가 없습니다.
 Find A Flag	플래그 찾기
 Part Of A Flag's Name, Or Nothing For All	플래그 이름의 일부, 비우면 전체
+Route 117	117번도로
+Battle Resort	배틀리조트

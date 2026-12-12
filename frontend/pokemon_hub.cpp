@@ -24,6 +24,10 @@
 #include "sav/SavHGSS.hpp"
 #include "sav/SavPT.hpp"
 #include "sav/SavRS.hpp"
+#include "sav/SavXY.hpp"
+#include "sav/SavORAS.hpp"
+#include "sav/SavSUMO.hpp"
+#include "sav/SavUSUM.hpp"
 #include "hub_egg_groups.h"
 #include "hub_event_flags.h"
 #include <array>
@@ -4349,9 +4353,13 @@ struct Sav3Peek : pksm::Sav3
 {
     static std::array<int, 14> pksm::Sav3::*Blocks() { return &Sav3Peek::blockOfs; }
 };
-enum class G35 { None, RS, E, FRLG, DP, Pt, HGSS, BW, B2W2 };
+enum class G35 { None, RS, E, FRLG, DP, Pt, HGSS, BW, B2W2, XY, ORAS, SM, USUM };
 G35 KindOf(pksm::Sav& sv)
 {
+    if (dynamic_cast<pksm::SavUSUM*>(&sv)) return G35::USUM;
+    if (dynamic_cast<pksm::SavSUMO*>(&sv)) return G35::SM;
+    if (dynamic_cast<pksm::SavORAS*>(&sv)) return G35::ORAS;
+    if (dynamic_cast<pksm::SavXY*>(&sv)) return G35::XY;
     if (dynamic_cast<pksm::SavE*>(&sv)) return G35::E;
     if (dynamic_cast<pksm::SavRS*>(&sv)) return G35::RS;
     if (dynamic_cast<pksm::SavFRLG*>(&sv)) return G35::FRLG;
@@ -4364,6 +4372,8 @@ G35 KindOf(pksm::Sav& sv)
 }
 bool Gen3(G35 g) { return g == G35::RS || g == G35::E || g == G35::FRLG; }
 bool Gen4(G35 g) { return g == G35::DP || g == G35::Pt || g == G35::HGSS; }
+bool Gen6(G35 g) { return g == G35::XY || g == G35::ORAS; }
+bool Gen7(G35 g) { return g == G35::SM || g == G35::USUM; }
 // (A place in a Gen 3 save's large block, counted as PKHeX counts it, its four sectors' 3968 bytes one after another:
 // where it is in the save's bytes. -1: none.)
 long G3Large(pksm::Sav& sv, int at)
@@ -4420,6 +4430,11 @@ long FlagByte(Opened& o, int number)
     }
     case G35::BW: if (number < 0xB60) at = 0x20100 + 0x13E * 2 + number / 8; break;
     case G35::B2W2: if (number < 0xBF8) at = 0x1FF00 + 0x1AF * 2 + number / 8; break;
+    // (X to Alpha Sapphire: the event block at 0x14A00, 0x178 work values, then 0xD00 flags; Sun and Moon at 0x1C00,
+    // Ultra Sun and Ultra Moon at 0x1E00: 1000 work values, then 4000 or 4960 flags.)
+    case G35::XY: case G35::ORAS: if (number < 0xD00) at = 0x14A00 + 0x178 * 2 + number / 8; break;
+    case G35::SM: if (number < 4000) at = 0x1C00 + 1000 * 2 + number / 8; break;
+    case G35::USUM: if (number < 4960) at = 0x1E00 + 1000 * 2 + number / 8; break;
     default: break;
     }
     return at >= 0 && (size_t)at < o.n ? at : -1;
@@ -4439,15 +4454,18 @@ const char* FlagGame(G35 g)
     case G35::RS: return "rs"; case G35::E: return "e"; case G35::FRLG: return "frlg";
     case G35::DP: return "dp"; case G35::Pt: return "pt"; case G35::HGSS: return "hgss";
     case G35::BW: return "bw"; case G35::B2W2: return "b2w2";
+    case G35::XY: return "xy"; case G35::ORAS: return "oras"; case G35::SM: return "sm"; case G35::USUM: return "usum";
     default: return nullptr;
     }
 }
 // THE DAY CARE: where its two Pokémon are, how long each record is, where the experience each has gained since is,
 // and where the egg's seed is (PKHeX's DaycareOffset, the slots' layout and DaycareSeed).
 struct DayCareAt { long slot[2] = { -1, -1 }, exp[2] = { -1, -1 }, seed = -1; int len = 0, seedBytes = 0, pkLen = 0; };
-DayCareAt DayCareIn(Opened& o)
+int DayCarePlaces(Opened& o) { return o.kind == G35::ORAS ? 2 : 1; }
+DayCareAt DayCareIn(Opened& o, int place = 0)
 {
     DayCareAt c;
+    if (place < 0 || place >= DayCarePlaces(o)) return c;
     if (Gen3(o.kind))
     {
         const int off = o.kind == G35::RS ? 0x2F9C : o.kind == G35::E ? 0x3030 : 0x2F80, slotLen = o.kind == G35::RS ? 80 : 80 + 0x3C;
@@ -4478,17 +4496,39 @@ DayCareAt DayCareIn(Opened& o)
         c.seedBytes = 1;
         c.pkLen = 136;
     }
+    else if (Gen6(o.kind))
+    {
+        // (X and Y at 0x1B200; Omega Ruby and Alpha Sapphire two of them from 0x1BC00, 0x1F0 each: two places of 0xF0
+        // (whether one is there, the experience gained, the Pokémon), then whether an egg waits and its seed.)
+        const long off = o.kind == G35::XY ? 0x1B200 : 0x1BC00 + place * 0x1F0;
+        for (int k = 0; k < 2; k++) { c.slot[k] = off + k * 0xF0 + 8; c.exp[k] = off + k * 0xF0 + 4; }
+        c.seed = off + 0x1E0;
+        c.seedBytes = 1;
+        c.pkLen = 0xE8;
+    }
+    else if (Gen7(o.kind))
+    {
+        // (Sun and Moon at 0x6B400, Ultra Sun and Ultra Moon at 0x6BA00: two places of 0xE9 (whether one is there, the
+        // Pokémon; they gain nothing there), then whether an egg waits and its seed.)
+        const long off = o.kind == G35::SM ? 0x6B400 : 0x6BA00;
+        for (int k = 0; k < 2; k++) c.slot[k] = off + k * 0xE9 + 1;
+        c.seed = off + 0x1D8;
+        c.seedBytes = 1;
+        c.pkLen = 0xE8;
+    }
     for (int k = 0; k < 2; k++)
-        if (c.slot[k] < 0 || c.exp[k] < 0 || (size_t)(c.slot[k] + c.pkLen) > o.n || (size_t)c.exp[k] + 4 > o.n) return DayCareAt();
-    if (c.seed < 0 || (size_t)c.seed + 12 > o.n) return DayCareAt();
+        if (c.slot[k] < 0 || (!Gen7(o.kind) && c.exp[k] < 0) || (size_t)(c.slot[k] + c.pkLen) > o.n || (size_t)c.exp[k] + 4 > o.n) return DayCareAt();
+    if (c.seed < 0 || (size_t)c.seed + 20 > o.n) return DayCareAt();
     return c;
 }
 std::unique_ptr<pksm::PKX> DayCarePk(Opened& o, const DayCareAt& c, int k)
 {
     if (o.kind == G35::BW || o.kind == G35::B2W2) { if (Rd32(o.d + c.slot[k] - 4) != 1) return nullptr; }
+    if (Gen6(o.kind)) { if (Rd32(o.d + c.slot[k] - 8) != 1) return nullptr; }
+    if (Gen7(o.kind)) { if (!o.d[c.slot[k] - 1]) return nullptr; }
     std::vector<u8> raw(o.d + c.slot[k], o.d + c.slot[k] + c.pkLen);
     if (Rd32(raw.data()) == 0 && Rd32(raw.data() + 4) == 0) return nullptr;
-    auto pk = pksm::PKX::getPKM(Gen3(o.kind) ? pksm::Generation::THREE : Gen4(o.kind) ? pksm::Generation::FOUR : pksm::Generation::FIVE, raw.data(), raw.size());
+    auto pk = pksm::PKX::getPKM(Gen3(o.kind) ? pksm::Generation::THREE : Gen4(o.kind) ? pksm::Generation::FOUR : Gen6(o.kind) ? pksm::Generation::SIX : Gen7(o.kind) ? pksm::Generation::SEVEN : pksm::Generation::FIVE, raw.data(), raw.size());
     if (!pk || !(int)u16(pk->species())) return nullptr;
     return pk;
 }
@@ -4503,7 +4543,7 @@ bool EggWaiting(Opened& o, const DayCareAt& c)
 bool CanBreed(const pksm::PKX& a, const pksm::PKX& b)
 {
     const int sa = (int)u16(a.species()), sb = (int)u16(b.species());
-    if (sa <= 0 || sb <= 0 || sa >= 650 || sb >= 650 || a.egg() || b.egg()) return false;
+    if (sa <= 0 || sb <= 0 || sa >= 808 || sb >= 808 || a.egg() || b.egg()) return false;
     const HubEggInfo &ea = kHubEggInfo[sa], &eb = kHubEggInfo[sb];
     if (ea.group1 == 15 || eb.group1 == 15) return false;
     const bool da = ea.group1 == 13, db = eb.group1 == 13;
@@ -4534,6 +4574,12 @@ void EggReady(Opened& o, const DayCareAt& c)
     {
         o.d[c.seed] |= 1;
         if (o.kind == G35::B2W2 && Rd32(o.d + c.seed + 4) == 0 && Rd32(o.d + c.seed + 8) == 0) { Put32(o.d + c.seed + 4, seed); Put32(o.d + c.seed + 8, rng() | 1); }
+        // (X to Alpha Sapphire: an 8-byte seed 8 on; Sun to Ultra Moon: 16 bytes 4 on. A new one where there is none.)
+        const long sd = Gen6(o.kind) ? c.seed + 8 : Gen7(o.kind) ? c.seed + 4 : -1;
+        const int words = Gen6(o.kind) ? 2 : 4;
+        bool none = sd >= 0;
+        for (int w = 0; sd >= 0 && w < words; w++) none = none && Rd32(o.d + sd + 4 * w) == 0;
+        for (int w = 0; none && w < words; w++) Put32(o.d + sd + 4 * w, w ? (u32)rng() : seed);
     }
 }
 }
@@ -4581,6 +4627,31 @@ std::vector<HofTeam> HallOfFame(const std::string& savePath)
         }
         records = 15; maxSpecies = 649;
     }
+    else if (Gen6(o.kind))
+    {
+        // (X and Y at 0x19400, Omega Ruby and Alpha Sapphire at 0x19E00: 16 records, the first clear then the newest,
+        // each six of 0x48 (species, level in bits 7 to 13 of the word at 0x14) and a word: kept (bit 31), the date
+        // (year from 2000 in bits 14 to 21, month, day).)
+        const size_t at = o.kind == G35::XY ? 0x19400 : 0x19E00;
+        if (at + 16 * 0x1B4 > o.n) return teams;
+        for (int r = 0; r < 16; r++)
+        {
+            const u8* rec = o.d + at + r * 0x1B4;
+            const u32 w = Rd32(rec + 0x1B0);
+            if (!(w >> 31)) break;
+            HofTeam team;
+            for (int m = 0; m < 6; m++)
+            {
+                const u8* e = rec + m * 0x48;
+                const int sp = Rd16(e) & 0x7FF, lv = (int)(Rd32(e + 0x14) >> 7 & 0x7F);
+                if (sp > 0 && sp <= 721 && lv > 0 && lv <= 100) team.mons.push_back({ sp, lv });
+            }
+            const int mo = (int)(w >> 22 & 0xF), d = (int)(w >> 26 & 0x1F);
+            if (mo >= 1 && mo <= 12 && d >= 1) { team.year = 2000 + (int)(w >> 14 & 0xFF); team.month = mo; team.day = d; }
+            if (!team.mons.empty()) teams.push_back(team);
+        }
+        return teams;
+    }
     if (!best) return teams;
     const u32 next = Rd32(best + records * 0x16C) % records, wins = Rd32(best + records * 0x16C + 4);
     const u32 have = std::min<u32>(wins, records);
@@ -4620,6 +4691,18 @@ std::vector<Roamer> Roamers(const std::string& savePath)
         count = o.kind == G35::Pt ? 6 : o.kind == G35::DP ? 3 : 4;
     }
     else if (o.kind == G35::BW || o.kind == G35::B2W2) { at = (o.kind == G35::BW ? 0x21B00 : 0x21900) + 4; count = 2; }
+    else if (Gen6(o.kind))
+    {
+        // (X and Y: the legendary bird; Omega Ruby and Alpha Sapphire keep the same in their encounter block, at 0x1C:
+        // species (10 bits), level at 4, its state in the top of the byte at 7: 1 roaming, 2 waiting, 3 defeated,
+        // 4 caught.)
+        const size_t e = (o.kind == G35::XY ? 0x17E00 : 0x18800) + 0x1C;
+        if (e + 0x28 > o.n) return out;
+        const u8* r = o.d + e;
+        const int sp = Rd16(r) & 0x3FF, lv = r[4], st = r[7] >> 4;
+        if (sp > 0 && sp <= 721 && lv > 0 && lv <= 100 && st >= 1 && st <= 4) out.push_back({ sp, lv, st <= 2 });
+        return out;
+    }
     if (at < 0 || (size_t)at + count * 0x14 > o.n) return out;
     for (int k = 0; k < count; k++)
     {
@@ -4633,13 +4716,20 @@ std::vector<Roamer> Roamers(const std::string& savePath)
     return out;
 }
 
-Daycare DaycareOf(const std::string& savePath)
+int DaycarePlaces(const std::string& savePath)
+{
+    std::string err;
+    Opened o = OpenFor(savePath, err);
+    return o.kind == G35::None ? 0 : DayCarePlaces(o);
+}
+
+Daycare DaycareOf(const std::string& savePath, int place)
 {
     Daycare dc;
     std::string err;
     Opened o = OpenFor(savePath, err);
     if (o.kind == G35::None) return dc;
-    const DayCareAt c = DayCareIn(o);
+    const DayCareAt c = DayCareIn(o, place);
     if (!c.pkLen) return dc;
     dc.ok = true;
     std::unique_ptr<pksm::PKX> pk[2];
@@ -4654,7 +4744,7 @@ Daycare DaycareOf(const std::string& savePath)
         m.nickname = pk[k]->nickname();
         // (Its level now: the experience it has gained in the Day Care added, as the game adds it when it is taken out.)
         auto now = pk[k]->clone();
-        now->experience(pk[k]->experience() + Rd32(o.d + c.exp[k]));
+        now->experience(pk[k]->experience() + (c.exp[k] >= 0 ? Rd32(o.d + c.exp[k]) : 0));
         m.levelNow = std::max(m.level, (int)now->level());
         dc.mons.push_back(m);
     }
@@ -4663,12 +4753,12 @@ Daycare DaycareOf(const std::string& savePath)
     return dc;
 }
 
-bool DaycareEggNow(const std::string& savePath, std::string& error)
+bool DaycareEggNow(const std::string& savePath, std::string& error, int place)
 {
     Opened o = OpenFor(savePath, error);
     if (!o.save) return false;
     if (o.kind == G35::None || o.save->ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
-    const DayCareAt c = DayCareIn(o);
+    const DayCareAt c = DayCareIn(o, place);
     auto a = c.pkLen ? DayCarePk(o, c, 0) : nullptr, b = c.pkLen ? DayCarePk(o, c, 1) : nullptr;
     if (!a || !b || !CanBreed(*a, *b)) { error = "THESE TWO CANNOT HAVE AN EGG TOGETHER"; return false; }
     if (EggWaiting(o, c)) return true;
@@ -4745,12 +4835,15 @@ std::string DaycareSelfTest(const std::string& path)
             e->encrypt();
             if (e->rawData().size() < (size_t)c.pkLen) return "record too short";
             std::memcpy(o.d + c.slot[k], e->rawData().data(), (size_t)c.pkLen);
-            Put32(o.d + c.exp[k], 1000);
+            if (c.exp[k] >= 0) Put32(o.d + c.exp[k], 1000);
             if (o.kind == G35::BW || o.kind == G35::B2W2) Put32(o.d + c.slot[k] - 4, 1);
+            if (Gen6(o.kind)) Put32(o.d + c.slot[k] - 8, 1);
+            if (Gen7(o.kind)) o.d[c.slot[k] - 1] = 1;
             k++;
         }
         if (Gen3(o.kind)) FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, false);
         else if (Gen4(o.kind)) Put32(o.d + c.seed, 0);
+        else if (Gen6(o.kind) || Gen7(o.kind)) o.d[c.seed] = 0;
         else o.d[c.seed] = (u8)(o.d[c.seed] & ~1);
         if (force) EggReady(o, c);
         o.save->d->changed = true;

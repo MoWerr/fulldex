@@ -277,17 +277,19 @@ bool LivingDex(Save& bank, int& placed, int& extra, std::vector<int>& missing, s
 bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
 // (Tests, SSR_EGG_TEST: box 1's first Pokémon made an egg with 40 cycles to go, Hatch Eggs Soon, then read again.)
 std::string EggSelfTest(const std::string& savePath);
-// HALL OF FAME, ROAMING POKEMON, THE DAY CARE AND EVENT FLAGS of Ruby to White 2 (the official games' saves; Ruby to
-// LeafGreen's Hall of Fame and roamer are read by the Saves page itself). The flags' names are PKHeX's.
+// HALL OF FAME, ROAMING POKEMON, THE DAY CARE AND EVENT FLAGS of Ruby to Ultra Moon (the official games' saves; Ruby to
+// LeafGreen's Hall of Fame and roamer are read by the Saves page itself; Sun to Ultra Moon keep no Hall of Fame PKHeX
+// knows). The flags' names are PKHeX's.
 struct HofMon { int species = 0, level = 0; };
 struct HofTeam { std::vector<HofMon> mons; int year = 0, month = 0, day = 0; };
-std::vector<HofTeam> HallOfFame(const std::string& savePath); // (Diamond to White 2: the teams that became Champion and when, the oldest first)
+std::vector<HofTeam> HallOfFame(const std::string& savePath); // (Diamond to Alpha Sapphire: the teams that became Champion and when, the oldest first)
 struct Roamer { int species = 0, level = 0; bool active = false; };
-std::vector<Roamer> Roamers(const std::string& savePath); // (Diamond to White 2)
+std::vector<Roamer> Roamers(const std::string& savePath); // (Diamond to Alpha Sapphire)
 struct DaycareMon { int species = 0, level = 0, levelNow = 0, gender = 2; std::string nickname; };
 struct Daycare { bool ok = false; std::vector<DaycareMon> mons; bool eggWaiting = false, canBreed = false; };
-Daycare DaycareOf(const std::string& savePath);
-bool DaycareEggNow(const std::string& savePath, std::string& error); // (an egg waits at the Day Care, as if found: backed up first)
+int DaycarePlaces(const std::string& savePath); // (Omega Ruby and Alpha Sapphire: 2, Route 117 and the Battle Resort; the others 1)
+Daycare DaycareOf(const std::string& savePath, int place = 0);
+bool DaycareEggNow(const std::string& savePath, std::string& error, int place = 0); // (an egg waits at the Day Care, as if found: backed up first)
 struct EventFlag { int number = 0; char kind = 0; std::string name; bool on = false; }; // (kind: s story, g gifts and trades, e events, r legendary Pokemon, * useful)
 std::vector<EventFlag> EventFlags(const std::string& savePath, const std::string& lang);
 bool SetEventFlag(const std::string& savePath, int number, bool on, std::string& error);

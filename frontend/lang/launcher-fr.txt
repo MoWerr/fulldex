@@ -1482,3 +1482,5 @@ A: turn it on or off.	A : l'activer ou le désactiver.
 This game has no named flags.	Ce jeu n'a pas de drapeaux nommés.
 Find A Flag	Trouver un drapeau
 Part Of A Flag's Name, Or Nothing For All	Une partie du nom d'un drapeau, ou rien pour tout voir
+Route 117	Route 117
+Battle Resort	Resort de Combat

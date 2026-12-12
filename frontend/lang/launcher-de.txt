@@ -1482,3 +1482,5 @@ A: turn it on or off.	A: ein- oder ausschalten.
 This game has no named flags.	Dieses Spiel hat keine benannten Flags.
 Find A Flag	Flag finden
 Part Of A Flag's Name, Or Nothing For All	Teil eines Flag-Namens, oder nichts für alle
+Route 117	Route 117
+Battle Resort	Kampfresort

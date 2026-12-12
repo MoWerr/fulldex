@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make frontend/hub_event_flags.h: the named event flags of the Gen 3 to 5 games, from PKHeX's lists.
+"""Make frontend/hub_event_flags.h: the named event flags of the Gen 3 to 7 games, from PKHeX's lists.
 
 Usage: python3 tools/hub/mkflags.py <PKHeX checkout> [out.h]
 
@@ -10,7 +10,7 @@ legendary Pokemon and rematches (r) and useful ones (*). Languages: PKHeX's own;
 """
 import os, sys
 
-GAMES = [('gen3', 'rs'), ('gen3', 'e'), ('gen3', 'frlg'), ('gen4', 'dp'), ('gen4', 'pt'), ('gen4', 'hgss'), ('gen5', 'bw'), ('gen5', 'b2w2')]
+GAMES = [('gen3', 'rs'), ('gen3', 'e'), ('gen3', 'frlg'), ('gen4', 'dp'), ('gen4', 'pt'), ('gen4', 'hgss'), ('gen5', 'bw'), ('gen5', 'b2w2'), ('gen6', 'xy'), ('gen6', 'oras'), ('gen7', 'sm'), ('gen7', 'usum')]
 LANGS = [('en', 'en'), ('es', 'es'), ('fr', 'fr'), ('ja', 'ja'), ('ko', 'ko'), ('zh', 'zh-Hans')]
 KEEP = 'sger*'
 
@@ -36,7 +36,7 @@ def main():
     root = os.path.join(sys.argv[1], 'PKHeX.Core', 'Resources', 'text', 'script')
     out = sys.argv[2] if len(sys.argv) > 2 else 'frontend/hub_event_flags.h'
     w = ['#pragma once',
-         '// THE NAMED EVENT FLAGS of Ruby to White 2, for the Hub\'s Event Flags (made by tools/hub/mkflags.py: do not edit).',
+         '// THE NAMED EVENT FLAGS of Ruby to Ultra Moon, for the Hub\'s Event Flags (made by tools/hub/mkflags.py: do not edit).',
          '// The names are PKHeX\'s (kwsch and contributors, GPL-3.0, PKHeX.Core/Resources/text/script). Each line: the flag\'s',
          '// number, a tab, its kind (s story, g gifts and trades, e events, r legendary Pokemon and rematches, * useful), a',
          '// tab and its name. A language PKHeX has no names in: nullptr (the English names are used).',

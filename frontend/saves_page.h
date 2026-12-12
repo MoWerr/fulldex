@@ -375,25 +375,29 @@ inline SvRoamer SavesRoamer(const std::string& save, const std::string& rom)
 // (Which of the Hall of Fame, Roaming Pokemon, Day Care and Event Flags rows this save has: each opens the save, and the
 // rows are asked for every frame, so it is found once while the save stays the same file.)
 struct SvExtras { std::string key; bool hof = false, roam = false, day = false, flags = false; };
+// (The save these read and change: a 3DS game's own save where it has one, else the save Fulldex keeps.)
+inline std::string SvExtrasPath() { const SavesState& s = Saves(); return s.gameSave.empty() ? s.save : s.gameSave; }
 inline const SvExtras& SavesExtras()
 {
     static SvExtras e;
     const SavesState& s = Saves();
     std::error_code ec;
-    const std::filesystem::path p = std::filesystem::u8path(s.save);
+    const std::filesystem::path p = std::filesystem::u8path(SvExtrasPath());
     const uintmax_t size = std::filesystem::file_size(p, ec);
     const long long when = ec ? 0 : (long long)std::filesystem::last_write_time(p, ec).time_since_epoch().count();
     const std::string key = s.save + "|" + s.rom + "|" + std::to_string(ec ? 0 : size) + "|" + std::to_string(when) + "|" + (s.hack ? "h" : "") + (s.ds ? "d" : "") + std::to_string(s.want) + s.gameSave;
     if (key == e.key) return e;
     e = SvExtras();
     e.key = key;
-    if (s.want || !s.gameSave.empty() || !SvExists(s.save)) return e;
-    if (!s.ds) e.hof = !SavesHallOfFame(s.save).empty(); // (the GBA games' Hall of Fame: a hack's too)
+    const std::string sp = SvExtrasPath();
+    const bool gba = !s.ds && !s.want;
+    if (!SvExists(sp)) return e;
+    if (gba) e.hof = !SavesHallOfFame(sp).empty(); // (the GBA games' Hall of Fame: a hack's too)
     if (s.hack) return e;
-    if (!s.ds) e.roam = SavesRoamer(s.save, s.rom).species != 0;
-    else { e.hof = !PokemonHub::HallOfFame(s.save).empty(); e.roam = !PokemonHub::Roamers(s.save).empty(); }
-    e.day = PokemonHub::DaycareOf(s.save).ok;
-    e.flags = !PokemonHub::EventFlags(s.save, "en").empty();
+    if (gba) e.roam = SavesRoamer(sp, s.rom).species != 0;
+    else { e.hof = !PokemonHub::HallOfFame(sp).empty(); e.roam = !PokemonHub::Roamers(sp).empty(); }
+    e.day = PokemonHub::DaycareOf(sp).ok;
+    e.flags = !PokemonHub::EventFlags(sp, "en").empty();
     return e;
 }
 #endif
@@ -449,6 +453,7 @@ struct SvPanel
     std::vector<std::string> hofDate;       // (when each became Champion, "18 Sep 2021"; "" not kept)
     std::vector<PokemonHub::Roamer> roamers;
     PokemonHub::Daycare dc;
+    int place = 0, places = 1; // (the Day Care shown: Omega Ruby and Alpha Sapphire have two)
     char tab = 0;      // (Event Flags' kind shown; 0: the first it has)
     std::string query; // (Event Flags' search: every kind, by name)
     std::string msg;   // (what the last thing done here came to)
@@ -471,7 +476,9 @@ inline void SvPanelLoad(int id)
     const int bit = id == SV_FLAGS ? 1 : id == SV_HOF ? 2 : id == SV_ROAMER ? 4 : 8;
     if (p.loaded & bit) return;
     p.loaded |= bit;
-    if (id == SV_FLAGS) p.flags = PokemonHub::EventFlags(s.save, HubLangCode());
+    const std::string sp = SvExtrasPath();
+    const bool gba = !s.ds && !s.want;
+    if (id == SV_FLAGS) p.flags = PokemonHub::EventFlags(sp, HubLangCode());
     else if (id == SV_HOF)
     {
         p.hof.clear();
@@ -490,9 +497,9 @@ inline void SvPanelLoad(int id)
             const char* const* t = l == "es" ? es : l == "it" ? it : l == "fr" ? fr : l == "de" ? de : l == "pt" ? pt : en;
             return (l == "de" ? D + ". " : D + " ") + t[m - 1] + " " + Y;
         };
-        if (!s.ds) { p.hof = SavesHallOfFame(s.save); p.hofDate.resize(p.hof.size()); }
+        if (gba) { p.hof = SavesHallOfFame(sp); p.hofDate.resize(p.hof.size()); }
         else
-            for (const auto& t : PokemonHub::HallOfFame(s.save))
+            for (const auto& t : PokemonHub::HallOfFame(sp))
             {
                 p.hof.emplace_back();
                 for (const auto& m : t.mons) p.hof.back().push_back({ m.species, m.level });
@@ -504,10 +511,15 @@ inline void SvPanelLoad(int id)
     else if (id == SV_ROAMER)
     {
         p.roamers.clear();
-        if (s.ds) p.roamers = PokemonHub::Roamers(s.save);
-        else { const SvRoamer ro = SavesRoamer(s.save, s.rom); if (ro.species) p.roamers.push_back({ ro.species, ro.level, ro.active }); }
+        if (!gba) p.roamers = PokemonHub::Roamers(sp);
+        else { const SvRoamer ro = SavesRoamer(sp, s.rom); if (ro.species) p.roamers.push_back({ ro.species, ro.level, ro.active }); }
     }
-    else p.dc = PokemonHub::DaycareOf(s.save);
+    else
+    {
+        p.places = std::max(1, PokemonHub::DaycarePlaces(sp));
+        p.place = std::max(0, std::min(p.place, p.places - 1));
+        p.dc = PokemonHub::DaycareOf(sp, p.place);
+    }
 }
 inline const char* SvFlagKinds() { return "rsge*"; }
 inline std::string SvFlagKindName(char k)
@@ -544,7 +556,7 @@ inline int SvPanelFirst(int id)
     const SvPanel& p = SvP();
     if (id == SV_FLAGS) { SvFlagView(); const std::string tabs = SvFlagTabs(); const size_t k = tabs.find(p.tab); return p.query.empty() && k != std::string::npos ? (int)k : (int)tabs.size(); }
     if (id == SV_HOF) return p.hof.empty() ? -1 : 0;
-    if (id == SV_DAYCARE) return SvCanEgg() ? 0 : -1;
+    if (id == SV_DAYCARE) return p.places > 1 ? 20 + p.place : SvCanEgg() ? 0 : -1;
     return -1;
 }
 inline void SavesFlagSearch(const std::string& t)
@@ -594,6 +606,19 @@ inline bool SvPanelMove(int id, int dir)
         else if (dir == 4) F.pact = std::min((int)p.hof.size() - 1, F.pact + 1);
         else if (dir == 1) F.pact = -1;
     }
+    else if (id == SV_DAYCARE && p.places > 1)
+    {
+        // (Omega Ruby and Alpha Sapphire: the two Day Cares as chips, Egg Ready Now under them.)
+        if (F.pact >= 20)
+        {
+            if (dir == 1) { if (F.pact == 20) F.pact = -1; else F.pact--; }
+            else if (dir == 2) F.pact = std::min(20 + p.places - 1, F.pact + 1);
+            else if (dir == 4 && SvCanEgg()) F.pact = 0;
+            if (F.pact >= 20 && F.pact - 20 != p.place) { p.place = F.pact - 20; p.loaded &= ~8; p.msg.clear(); SvPanelLoad(id); }
+        }
+        else if (dir == 3) F.pact = 20 + p.place;
+        else if (dir == 1) F.pact = -1;
+    }
     else if (dir == 1 || dir == 3) F.pact = -1;
     Hub().version++;
     return true;
@@ -618,7 +643,7 @@ inline void SvPanelDo(int id, int act)
             const PokemonHub::EventFlag f = p.flags[v[act - 100]];
             std::string error;
             if (s.hack || !HubEditing()) p.msg = "To change one, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.";
-            else if (!PokemonHub::SetEventFlag(s.save, f.number, !f.on, error)) p.msg = "Not changed: " + SettingSentence(error);
+            else if (!PokemonHub::SetEventFlag(SvExtrasPath(), f.number, !f.on, error)) p.msg = "Not changed: " + SettingSentence(error);
             else
             {
                 p.loaded = 0; // (read again: the save is a new file now)
@@ -627,10 +652,11 @@ inline void SvPanelDo(int id, int act)
             }
         }
     }
+    else if (id == SV_DAYCARE && act >= 20 && act - 20 < p.places) { p.place = act - 20; p.loaded &= ~8; p.msg.clear(); SvPanelLoad(id); }
     else if (id == SV_DAYCARE && act == 0 && SvCanEgg())
     {
         std::string error;
-        if (!PokemonHub::DaycareEggNow(s.save, error)) p.msg = "Not changed: " + SettingSentence(error);
+        if (!PokemonHub::DaycareEggNow(SvExtrasPath(), error, p.place)) p.msg = "Not changed: " + SettingSentence(error);
         else
         {
             p.loaded = 0;
@@ -805,9 +831,27 @@ inline void SvDrawPanel(Canvas& c, bool solid, float u, int id, int dx, int dy, 
     }
     else
     {
-        // DAY CARE: its two places side by side, then the egg.
+        // DAY CARE: its two places side by side, then the egg. (Omega Ruby and Alpha Sapphire: which of its two Day
+        // Cares, as chips first.)
         y += (int)(44 * u);
-        const int cg = (int)(12 * u), cw = (w0 - cg) / 2, rh = (int)(196 * u);
+        if (p.places > 1)
+        {
+            const int ch = (int)(34 * u);
+            int cx = x0;
+            for (int k = 0; k < p.places; k++)
+            {
+                const std::string nm = k == 0 ? "Route 117" : "Battle Resort";
+                const int w = GW(nm, 13 * u, true) + (int)(28 * u);
+                const bool cur = k == p.place, foc = focus && F.pact == 20 + k;
+                if (foc) Glass::Glow(c, cx, y, w, ch, ch * 0.5f, u);
+                Glass::Round(c, cx, y, w, ch, ch * 0.5f, cur ? 0xF2F2F5F9u : foc ? Menu::FrostChosen : 0x1FFFFFFFu, foc ? Glass::ChosenEdge() : cur ? 0 : 0x33FFFFFFu, (foc ? 1.5f : 1.0f) * u);
+                GT(c, cx + (int)(14 * u), y + ch * 0.5f, nm, 13 * u, cur ? 0xFF101826u : text, true);
+                p.hits.push_back({ cx, y, w, ch, 20 + k });
+                cx += w + (int)(8 * u);
+            }
+            y += ch + (int)(14 * u);
+        }
+        const int cg = (int)(12 * u), cw = (w0 - cg) / 2, rh = (int)((p.places > 1 ? 180 : 196) * u);
         for (int k = 0; k < 2; k++)
         {
             const int cx = x0 + k * (cw + cg);

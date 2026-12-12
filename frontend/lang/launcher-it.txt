@@ -1482,3 +1482,5 @@ A: turn it on or off.	A: attivarlo o disattivarlo.
 This game has no named flags.	Questo gioco non ha flag con nome.
 Find A Flag	Trova un flag
 Part Of A Flag's Name, Or Nothing For All	Parte del nome di un flag, o niente per tutti
+Route 117	Percorso 117
+Battle Resort	Resort Lotta

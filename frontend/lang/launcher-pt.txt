@@ -1467,3 +1467,5 @@ A: turn it on or off.	A: ligar ou desligar.
 This game has no named flags.	Este jogo não tem flags com nome.
 Find A Flag	Procurar uma flag
 Part Of A Flag's Name, Or Nothing For All	Parte do nome de uma flag, ou nada para todas
+Route 117	Rota 117
+Battle Resort	Resort de Batalha

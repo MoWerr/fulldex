@@ -1482,3 +1482,5 @@ A: turn it on or off.	A：オン・オフを切り替え。
 This game has no named flags.	このゲームには名前のあるフラグがありません。
 Find A Flag	フラグを探す
 Part Of A Flag's Name, Or Nothing For All	フラグの名前の一部（空ならすべて）
+Route 117	117ばんどうろ
+Battle Resort	バトルリゾート

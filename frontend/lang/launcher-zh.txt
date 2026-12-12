@@ -1482,3 +1482,5 @@ A: turn it on or off.	A：开启或关闭。
 This game has no named flags.	这个游戏没有有名称的标志。
 Find A Flag	查找标志
 Part Of A Flag's Name, Or Nothing For All	标志名称的一部分，留空显示全部
+Route 117	117号道路
+Battle Resort	对战度假区
