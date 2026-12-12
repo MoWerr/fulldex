@@ -2537,7 +2537,7 @@ inline void Menu::DrawSettings(Canvas& c, const std::string& title, const std::s
     {
         // (FPS's film strips are wide: one above the other, each with its name beside it.)
         const bool side = it.preview == P_MOTION;
-        const int cols = side ? 1 : choices <= 3 ? choices : choices <= 6 ? 3 : 4, rows = (choices + cols - 1) / cols;
+        const int cols = side ? 1 : choices <= 3 ? choices : choices == 4 ? 2 : choices <= 6 ? 3 : 4, rows = (choices + cols - 1) / cols;
         const int gapX = K(14), gapY = K(12), labelH = K(28), labelGap = K(10), sideW = side ? K(58) : 0;
         const int captionH = side ? K(26) : 0; // (under the strips: what the white edge means)
         const int regionW = innerW, regionH = regionBottom - regionTop - captionH;
