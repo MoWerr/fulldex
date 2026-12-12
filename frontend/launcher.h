@@ -3842,6 +3842,7 @@ inline void MoverOpenSaves(bool again = false)
     const auto t0 = std::chrono::steady_clock::now();
     if (again || !m.a || m.aPath != gs[m.from].path) { m.aPath = gs[m.from].path; m.aErr.clear(); m.a = PokemonHub::Save::Open(m.aPath, m.aErr, gs[m.from].hack); }
     if (again || !m.b || m.bPath != gs[m.to].path) { m.bPath = gs[m.to].path; m.bErr.clear(); m.b = PokemonHub::Save::Open(m.bPath, m.bErr, gs[m.to].hack); }
+    SentenceName("Bank");
     if (m.a) SentenceName(m.a->GameName());
     if (m.b) SentenceName(m.b->GameName());
     const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
