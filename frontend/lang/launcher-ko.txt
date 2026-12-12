@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	지방을 돌아다니는 전설의
 No Pokémon roams in this game yet.	이 게임에는 아직 돌아다니는 포켓몬이 없습니다.
 {} roams the region at Lv {}.	{}이(가) 레벨 {}로 지방을 돌아다니고 있습니다.
 {} no longer roams: it was caught or defeated.	{}은(는) 더 이상 돌아다니지 않습니다: 잡았거나 쓰러뜨렸습니다.
+Day Care	키우미집
+Who is in the Day Care, and its egg; an egg made ready with editing on	키우미집에 있는 포켓몬과 알, 편집을 켜면 알을 준비할 수 있음
+Event Flags	이벤트 플래그
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	스토리, 선물, 전설의 포켓몬(PKHeX의 이름), 편집을 켜면 변경 가능
+Nobody is in the Day Care.	키우미집에 아무도 없습니다.
+{} Lv {}, left at Lv {}	{} Lv.{}, 맡겼을 때 Lv.{}
+{} Lv {}	{} Lv.{}
+An egg is waiting at the Day Care.	키우미집에서 알이 기다리고 있습니다.
+These two can have an egg.	이 둘은 알을 낳을 수 있습니다.
+These two cannot have an egg together.	이 둘은 함께 알을 낳을 수 없습니다.
+Egg Ready Now	지금 알 준비
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	알을 준비하려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+An egg is waiting: take it from the Day Care man.	알이 기다리고 있습니다: 키우미집 할아버지에게 받으세요.
+Legendary Pokémon	전설의 포켓몬
+Story	스토리
+Gifts And Trades	선물과 교환
+Events	이벤트
+Useful	유용한 것
+Named flags: {#}, {#} of them on.	이름 있는 플래그: {}개, 켜진 것 {}개.
+Choose one to turn it on or off.	하나를 선택하면 켜거나 끕니다.
+Changing one can confuse the story: your save is backed up first.	변경하면 스토리가 꼬일 수 있습니다: 먼저 세이브를 백업합니다.
+To change one, turn on editing: Bank, a Pokémon, Edit.	변경하려면 편집을 켜세요: 뱅크, 포켓몬, 편집.
+Page {#} of {#}.	{}/{} 페이지.
+Turned on: {}.	켰습니다: {}.
+Turned off: {}.	껐습니다: {}.
+These two cannot have an egg together	이 둘은 함께 알을 낳을 수 없습니다
+No such flag in this game	이 게임에는 그 플래그가 없습니다

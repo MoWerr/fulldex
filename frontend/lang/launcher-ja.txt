@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	地方を駆け回る伝説のポ�
 No Pokémon roams in this game yet.	このゲームではまだポケモンが駆け回っていません。
 {} roams the region at Lv {}.	{}がレベル{}で地方を駆け回っています。
 {} no longer roams: it was caught or defeated.	{}はもう駆け回っていません。捕まえたか倒しました。
+Day Care	そだてや
+Who is in the Day Care, and its egg; an egg made ready with editing on	そだてやにいるポケモンとタマゴ。へんしゅうをオンにするとタマゴを用意できます
+Event Flags	イベントフラグ
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	ストーリー、もらいもの、伝説のポケモン（PKHeXの名前）。へんしゅうをオンにすると変更できます
+Nobody is in the Day Care.	そだてやには誰もいません。
+{} Lv {}, left at Lv {}	{} Lv.{}（預けたときLv.{}）
+{} Lv {}	{} Lv.{}
+An egg is waiting at the Day Care.	そだてやでタマゴが待っています。
+These two can have an egg.	この2匹はタマゴをつくれます。
+These two cannot have an egg together.	この2匹はタマゴをつくれません。
+Egg Ready Now	今すぐタマゴを用意
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	タマゴを用意するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+An egg is waiting: take it from the Day Care man.	タマゴが待っています：そだてやのおじいさんから受け取ってください。
+Legendary Pokémon	伝説のポケモン
+Story	ストーリー
+Gifts And Trades	もらいものと交換
+Events	イベント
+Useful	便利なもの
+Named flags: {#}, {#} of them on.	名前のあるフラグ：{}個、オンは{}個。
+Choose one to turn it on or off.	選ぶとオン・オフが切り替わります。
+Changing one can confuse the story: your save is backed up first.	変更するとストーリーがおかしくなることがあります：先にセーブのバックアップを作ります。
+To change one, turn on editing: Bank, a Pokémon, Edit.	変更するには、へんしゅうをオンにしてください: バンク、ポケモン、へんしゅう。
+Page {#} of {#}.	{} / {} ページ。
+Turned on: {}.	オンにしました：{}。
+Turned off: {}.	オフにしました：{}。
+These two cannot have an egg together	この2匹はタマゴをつくれません
+No such flag in this game	このゲームにはそのフラグがありません

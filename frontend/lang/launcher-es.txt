@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	El Pokémon legendario que vaga por
 No Pokémon roams in this game yet.	Aún no vaga ningún Pokémon en este juego.
 {} roams the region at Lv {}.	{} vaga por la región con nivel {}.
 {} no longer roams: it was caught or defeated.	{} ya no vaga: fue capturado o derrotado.
+Day Care	Guardería
+Who is in the Day Care, and its egg; an egg made ready with editing on	Quién está en la Guardería y su huevo; un huevo listo con la edición activada
+Event Flags	Indicadores de eventos
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Historia, regalos y Pokémon legendarios, con los nombres de PKHeX; se cambian con la edición activada
+Nobody is in the Day Care.	No hay nadie en la Guardería.
+{} Lv {}, left at Lv {}	{} Nv {}, dejado con Nv {}
+{} Lv {}	{} Nv {}
+An egg is waiting at the Day Care.	Hay un huevo esperando en la Guardería.
+These two can have an egg.	Estos dos pueden tener un huevo.
+These two cannot have an egg together.	Estos dos no pueden tener un huevo juntos.
+Egg Ready Now	Huevo listo ya
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Para tener un huevo listo, activa la edición: Banco, un Pokémon, Editar.
+An egg is waiting: take it from the Day Care man.	Hay un huevo esperando: recógelo del encargado de la Guardería.
+Legendary Pokémon	Pokémon legendarios
+Story	Historia
+Gifts And Trades	Regalos e intercambios
+Events	Eventos
+Useful	Útiles
+Named flags: {#}, {#} of them on.	Indicadores con nombre: {}, {} activados.
+Choose one to turn it on or off.	Elige uno para activarlo o desactivarlo.
+Changing one can confuse the story: your save is backed up first.	Cambiar uno puede confundir la historia: antes se hace una copia de tu partida.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Para cambiar uno, activa la edición: Banco, un Pokémon, Editar.
+Page {#} of {#}.	Página {} de {}.
+Turned on: {}.	Activado: {}.
+Turned off: {}.	Desactivado: {}.
+These two cannot have an egg together	Estos dos no pueden tener un huevo juntos
+No such flag in this game	Este juego no tiene ese indicador

@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	Le Pokémon légendaire qui erre da
 No Pokémon roams in this game yet.	Aucun Pokémon n'erre encore dans ce jeu.
 {} roams the region at Lv {}.	{} erre dans la région au niveau {}.
 {} no longer roams: it was caught or defeated.	{} n'erre plus : il a été capturé ou vaincu.
+Day Care	Pension
+Who is in the Day Care, and its egg; an egg made ready with editing on	Qui est à la Pension et son Œuf ; un Œuf prêt avec la modification activée
+Event Flags	Drapeaux d'événements
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Histoire, cadeaux et Pokémon légendaires, avec les noms de PKHeX ; modifiables avec la modification activée
+Nobody is in the Day Care.	Il n'y a personne à la Pension.
+{} Lv {}, left at Lv {}	{} Niv. {}, laissé au Niv. {}
+{} Lv {}	{} Niv. {}
+An egg is waiting at the Day Care.	Un Œuf attend à la Pension.
+These two can have an egg.	Ces deux-là peuvent avoir un Œuf.
+These two cannot have an egg together.	Ces deux-là ne peuvent pas avoir d'Œuf ensemble.
+Egg Ready Now	Œuf prêt maintenant
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Pour qu'un Œuf soit prêt, activez la modification : Banque, un Pokémon, Modifier.
+An egg is waiting: take it from the Day Care man.	Un Œuf attend : récupérez-le auprès du responsable de la Pension.
+Legendary Pokémon	Pokémon légendaires
+Story	Histoire
+Gifts And Trades	Cadeaux et échanges
+Events	Événements
+Useful	Utiles
+Named flags: {#}, {#} of them on.	Drapeaux nommés : {}, dont {} activés.
+Choose one to turn it on or off.	Choisissez-en un pour l'activer ou le désactiver.
+Changing one can confuse the story: your save is backed up first.	En changer un peut perturber l'histoire : votre sauvegarde est d'abord copiée.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Pour en changer un, activez la modification : Banque, un Pokémon, Modifier.
+Page {#} of {#}.	Page {} sur {}.
+Turned on: {}.	Activé : {}.
+Turned off: {}.	Désactivé : {}.
+These two cannot have an egg together	Ces deux-là ne peuvent pas avoir d'Œuf ensemble
+No such flag in this game	Ce jeu n'a pas ce drapeau

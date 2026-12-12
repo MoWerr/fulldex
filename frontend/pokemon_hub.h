@@ -277,6 +277,21 @@ bool LivingDex(Save& bank, int& placed, int& extra, std::vector<int>& missing, s
 bool UseSaveTool(const std::string& savePath, SaveTool what, int& changed, std::string& error);
 // (Tests, SSR_EGG_TEST: box 1's first Pokémon made an egg with 40 cycles to go, Hatch Eggs Soon, then read again.)
 std::string EggSelfTest(const std::string& savePath);
+// HALL OF FAME, ROAMING POKEMON, THE DAY CARE AND EVENT FLAGS of Ruby to White 2 (the official games' saves; Ruby to
+// LeafGreen's Hall of Fame and roamer are read by the Saves page itself). The flags' names are PKHeX's.
+struct HofMon { int species = 0, level = 0; };
+std::vector<std::vector<HofMon>> HallOfFame(const std::string& savePath); // (Diamond to SoulSilver: the teams that became Champion, the oldest first)
+struct Roamer { int species = 0, level = 0; bool active = false; };
+std::vector<Roamer> Roamers(const std::string& savePath); // (Diamond to White 2)
+struct DaycareMon { int species = 0, level = 0, levelNow = 0, gender = 2; std::string nickname; };
+struct Daycare { bool ok = false; std::vector<DaycareMon> mons; bool eggWaiting = false, canBreed = false; };
+Daycare DaycareOf(const std::string& savePath);
+bool DaycareEggNow(const std::string& savePath, std::string& error); // (an egg waits at the Day Care, as if found: backed up first)
+struct EventFlag { int number = 0; char kind = 0; std::string name; bool on = false; }; // (kind: s story, g gifts and trades, e events, r legendary Pokemon, * useful)
+std::vector<EventFlag> EventFlags(const std::string& savePath, const std::string& lang);
+bool SetEventFlag(const std::string& savePath, int number, bool on, std::string& error);
+std::string ExtrasSelfTest(const std::string& savePath);
+std::string DaycareSelfTest(const std::string& savePath); // (a test, on a copy: two from the boxes put in the Day Care, then Egg Ready Now)
 
 // SORT a box (not the party): by National Pokedex number, level, IVs in all, type, or the order they were caught in.
 enum class SortBy { Dex, Level, Ivs, Type, Caught };

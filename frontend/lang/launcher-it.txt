@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	Il Pokémon leggendario che vaga pe
 No Pokémon roams in this game yet.	Nessun Pokémon vaga ancora in questo gioco.
 {} roams the region at Lv {}.	{} vaga per la regione al livello {}.
 {} no longer roams: it was caught or defeated.	{} non vaga più: è stato catturato o sconfitto.
+Day Care	Pensione
+Who is in the Day Care, and its egg; an egg made ready with editing on	Chi c'è nella Pensione e il suo uovo; un uovo pronto con la modifica attiva
+Event Flags	Flag degli eventi
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Storia, regali e Pokémon leggendari, con i nomi di PKHeX; si cambiano con la modifica attiva
+Nobody is in the Day Care.	Non c'è nessuno nella Pensione.
+{} Lv {}, left at Lv {}	{} Lv {}, lasciato al Lv {}
+{} Lv {}	{} Lv {}
+An egg is waiting at the Day Care.	C'è un uovo che aspetta alla Pensione.
+These two can have an egg.	Questi due possono avere un uovo.
+These two cannot have an egg together.	Questi due non possono avere un uovo insieme.
+Egg Ready Now	Uovo pronto ora
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Per avere un uovo pronto, attiva la modifica: Banca, un Pokémon, Modifica.
+An egg is waiting: take it from the Day Care man.	C'è un uovo che aspetta: ritiralo dal gestore della Pensione.
+Legendary Pokémon	Pokémon leggendari
+Story	Storia
+Gifts And Trades	Regali e scambi
+Events	Eventi
+Useful	Utili
+Named flags: {#}, {#} of them on.	Flag con nome: {}, {} attivi.
+Choose one to turn it on or off.	Scegline uno per attivarlo o disattivarlo.
+Changing one can confuse the story: your save is backed up first.	Cambiarne uno può confondere la storia: prima viene fatto un backup del salvataggio.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Per cambiarne uno, attiva la modifica: Banca, un Pokémon, Modifica.
+Page {#} of {#}.	Pagina {} di {}.
+Turned on: {}.	Attivato: {}.
+Turned off: {}.	Disattivato: {}.
+These two cannot have an egg together	Questi due non possono avere un uovo insieme
+No such flag in this game	Questo gioco non ha questo flag

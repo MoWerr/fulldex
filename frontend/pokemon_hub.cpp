@@ -14,6 +14,19 @@
 #include "personal/personal.hpp"
 #include "pkx/PKX.hpp"
 #include "sav/Sav.hpp"
+#include "sav/Sav3.hpp"
+#include "sav/Sav4.hpp"
+#include "sav/SavB2W2.hpp"
+#include "sav/SavBW.hpp"
+#include "sav/SavDP.hpp"
+#include "sav/SavE.hpp"
+#include "sav/SavFRLG.hpp"
+#include "sav/SavHGSS.hpp"
+#include "sav/SavPT.hpp"
+#include "sav/SavRS.hpp"
+#include "hub_egg_groups.h"
+#include "hub_event_flags.h"
+#include <array>
 #include "utils/crypto.hpp"
 #include "utils/i18n.hpp"
 #include "wcx/PCD.hpp"
@@ -4325,6 +4338,427 @@ bool SortBox(Save& save, int box, SortBy by, std::string& error)
     }
     return true;
 }
+// HALL OF FAME, ROAMING POKEMON, THE DAY CARE AND EVENT FLAGS (Ruby to White 2, the official games' saves), where
+// PKHeX finds them: SAV3/SAV4/SAV5 and their blocks (PKHeX, kwsch and contributors, GPL-3.0). Each read opens the save
+// as everything else here does; a change is backed up, written and read back by Commit, as every edit.
+namespace
+{
+// (Where a Gen 3 save's sectors are in the bytes PKSM-Core holds: its own, kept from the Hub as protected. A pointer to
+// that member, taken in a class that derives from it, is how C++ lets it be read; nothing of Sav3 is changed.)
+struct Sav3Peek : pksm::Sav3
+{
+    static std::array<int, 14> pksm::Sav3::*Blocks() { return &Sav3Peek::blockOfs; }
+};
+enum class G35 { None, RS, E, FRLG, DP, Pt, HGSS, BW, B2W2 };
+G35 KindOf(pksm::Sav& sv)
+{
+    if (dynamic_cast<pksm::SavE*>(&sv)) return G35::E;
+    if (dynamic_cast<pksm::SavRS*>(&sv)) return G35::RS;
+    if (dynamic_cast<pksm::SavFRLG*>(&sv)) return G35::FRLG;
+    if (dynamic_cast<pksm::SavHGSS*>(&sv)) return G35::HGSS;
+    if (dynamic_cast<pksm::SavPT*>(&sv)) return G35::Pt;
+    if (dynamic_cast<pksm::SavDP*>(&sv)) return G35::DP;
+    if (dynamic_cast<pksm::SavB2W2*>(&sv)) return G35::B2W2;
+    if (dynamic_cast<pksm::SavBW*>(&sv)) return G35::BW;
+    return G35::None;
+}
+bool Gen3(G35 g) { return g == G35::RS || g == G35::E || g == G35::FRLG; }
+bool Gen4(G35 g) { return g == G35::DP || g == G35::Pt || g == G35::HGSS; }
+// (A place in a Gen 3 save's large block, counted as PKHeX counts it, its four sectors' 3968 bytes one after another:
+// where it is in the save's bytes. -1: none.)
+long G3Large(pksm::Sav& sv, int at)
+{
+    auto* s3 = dynamic_cast<pksm::Sav3*>(&sv);
+    if (!s3 || at < 0 || at >= 4 * 0xF80) return -1;
+    const int base = ((*s3).*Sav3Peek::Blocks())[1 + at / 0xF80];
+    return base < 0 ? -1 : (long)base + at % 0xF80;
+}
+// (The general block's start in a Gen 4 save, the newer copy's, as PKSM-Core chose it.)
+long G4General(pksm::Sav& sv)
+{
+    auto* s4 = dynamic_cast<pksm::Sav4*>(&sv);
+    return s4 ? s4->getGBO() : -1;
+}
+// (A save opened for these, if it is one of Ruby to White 2's: not the Bank, not a hack's own layout.)
+struct Opened
+{
+    std::unique_ptr<Save> save;
+    pksm::Sav* sv = nullptr;
+    G35 kind = G35::None;
+    u8* d = nullptr;
+    size_t n = 0;
+};
+Opened OpenFor(const std::string& path, std::string& error)
+{
+    Opened o;
+    o.save = Save::Open(path, error, false);
+    if (!o.save || o.save->IsBank() || o.save->d->cfru || !o.save->d->sav) return o;
+    o.sv = o.save->d->sav.get();
+    o.kind = KindOf(*o.sv);
+    o.d = o.sv->rawData().get();
+    o.n = o.sv->getLength();
+    return o;
+}
+// THE EVENT FLAGS: where each game keeps them (PKHeX's EventFlag offsets) and how many there are. -1: not a flag of it.
+long FlagByte(Opened& o, int number)
+{
+    if (number < 0) return -1;
+    long at = -1;
+    switch (o.kind)
+    {
+    case G35::RS: case G35::E: case G35::FRLG:
+        if (number >= (o.kind == G35::E ? 300 : 288) * 8) return -1;
+        at = G3Large(*o.sv, (o.kind == G35::RS ? 0x1220 : o.kind == G35::E ? 0x1270 : 0xEE0) + number / 8);
+        break;
+    case G35::DP: case G35::Pt: case G35::HGSS:
+    {
+        if (number >= 0xB60) return -1;
+        const long g = G4General(*o.sv);
+        if (g < 0) return -1;
+        at = g + (o.kind == G35::DP ? 0xFDC : o.kind == G35::Pt ? 0xFEC : 0x10C4) + number / 8;
+        break;
+    }
+    case G35::BW: if (number < 0xB60) at = 0x20100 + 0x13E * 2 + number / 8; break;
+    case G35::B2W2: if (number < 0xBF8) at = 0x1FF00 + 0x1AF * 2 + number / 8; break;
+    default: break;
+    }
+    return at >= 0 && (size_t)at < o.n ? at : -1;
+}
+bool FlagOn(Opened& o, int number) { const long at = FlagByte(o, number); return at >= 0 && (o.d[at] >> (number & 7) & 1); }
+void FlagSet(Opened& o, int number, bool on)
+{
+    const long at = FlagByte(o, number);
+    if (at < 0) return;
+    if (on) o.d[at] = (u8)(o.d[at] | 1 << (number & 7));
+    else o.d[at] = (u8)(o.d[at] & ~(1 << (number & 7)));
+}
+const char* FlagGame(G35 g)
+{
+    switch (g)
+    {
+    case G35::RS: return "rs"; case G35::E: return "e"; case G35::FRLG: return "frlg";
+    case G35::DP: return "dp"; case G35::Pt: return "pt"; case G35::HGSS: return "hgss";
+    case G35::BW: return "bw"; case G35::B2W2: return "b2w2";
+    default: return nullptr;
+    }
+}
+// THE DAY CARE: where its two Pokémon are, how long each record is, where the experience each has gained since is,
+// and where the egg's seed is (PKHeX's DaycareOffset, the slots' layout and DaycareSeed).
+struct DayCareAt { long slot[2] = { -1, -1 }, exp[2] = { -1, -1 }, seed = -1; int len = 0, seedBytes = 0, pkLen = 0; };
+DayCareAt DayCareIn(Opened& o)
+{
+    DayCareAt c;
+    if (Gen3(o.kind))
+    {
+        const int off = o.kind == G35::RS ? 0x2F9C : o.kind == G35::E ? 0x3030 : 0x2F80, slotLen = o.kind == G35::RS ? 80 : 80 + 0x3C;
+        for (int k = 0; k < 2; k++)
+        {
+            c.slot[k] = G3Large(*o.sv, off + k * slotLen);
+            c.exp[k] = G3Large(*o.sv, o.kind == G35::RS ? off + 2 * 80 + 2 * 0x38 + 4 * k : off + (k + 1) * slotLen - 4);
+        }
+        c.seed = G3Large(*o.sv, o.kind == G35::RS ? 0x30B4 : o.kind == G35::E ? 0x3148 : 0x3098);
+        c.seedBytes = o.kind == G35::E ? 4 : 2;
+        c.pkLen = 80;
+    }
+    else if (Gen4(o.kind))
+    {
+        const long g = G4General(*o.sv);
+        if (g < 0) return c;
+        const long off = g + (o.kind == G35::DP ? 0x141C : o.kind == G35::Pt ? 0x1654 : 0x15FC);
+        for (int k = 0; k < 2; k++) { c.slot[k] = off + k * 0xEC; c.exp[k] = off + (k + 1) * 0xEC - 4; }
+        c.seed = off + 2 * 0xEC;
+        c.seedBytes = 4;
+        c.pkLen = 136;
+    }
+    else if (o.kind == G35::BW || o.kind == G35::B2W2)
+    {
+        const long off = o.kind == G35::BW ? 0x20E00 : 0x20D00;
+        for (int k = 0; k < 2; k++) { c.slot[k] = off + k * 0xE4 + 4; c.exp[k] = off + k * 0xE4 + 4 + 0xDC; }
+        c.seed = off + 0x1C8; // (Black and White to White 2: the egg's bit; the seed, White 2 only, after it)
+        c.seedBytes = 1;
+        c.pkLen = 136;
+    }
+    for (int k = 0; k < 2; k++)
+        if (c.slot[k] < 0 || c.exp[k] < 0 || (size_t)(c.slot[k] + c.pkLen) > o.n || (size_t)c.exp[k] + 4 > o.n) return DayCareAt();
+    if (c.seed < 0 || (size_t)c.seed + 12 > o.n) return DayCareAt();
+    return c;
+}
+std::unique_ptr<pksm::PKX> DayCarePk(Opened& o, const DayCareAt& c, int k)
+{
+    if (o.kind == G35::BW || o.kind == G35::B2W2) { if (Rd32(o.d + c.slot[k] - 4) != 1) return nullptr; }
+    std::vector<u8> raw(o.d + c.slot[k], o.d + c.slot[k] + c.pkLen);
+    if (Rd32(raw.data()) == 0 && Rd32(raw.data() + 4) == 0) return nullptr;
+    auto pk = pksm::PKX::getPKM(Gen3(o.kind) ? pksm::Generation::THREE : Gen4(o.kind) ? pksm::Generation::FOUR : pksm::Generation::FIVE, raw.data(), raw.size());
+    if (!pk || !(int)u16(pk->species())) return nullptr;
+    return pk;
+}
+bool EggWaiting(Opened& o, const DayCareAt& c)
+{
+    if (Gen3(o.kind)) return FlagOn(o, o.kind == G35::FRLG ? 0x266 : 0x86);
+    if (Gen4(o.kind)) return Rd32(o.d + c.seed) != 0;
+    return (o.d[c.seed] & 1) != 0;
+}
+// (Whether two Pokémon can have an egg, as the games decide: neither Undiscovered; Ditto with anything but Ditto;
+// otherwise a male and a female that share an Egg Group.)
+bool CanBreed(const pksm::PKX& a, const pksm::PKX& b)
+{
+    const int sa = (int)u16(a.species()), sb = (int)u16(b.species());
+    if (sa <= 0 || sb <= 0 || sa >= 650 || sb >= 650 || a.egg() || b.egg()) return false;
+    const HubEggInfo &ea = kHubEggInfo[sa], &eb = kHubEggInfo[sb];
+    if (ea.group1 == 15 || eb.group1 == 15) return false;
+    const bool da = ea.group1 == 13, db = eb.group1 == 13;
+    if (da || db) return !(da && db);
+    const int ga = (int)u8(a.gender()), gb = (int)u8(b.gender());
+    if (ga == 2 || gb == 2 || ga == gb) return false;
+    return ea.group1 == eb.group1 || ea.group1 == eb.group2 || ea.group2 == eb.group1 || ea.group2 == eb.group2;
+}
+}
+
+std::vector<std::vector<HofMon>> HallOfFame(const std::string& savePath)
+{
+    std::vector<std::vector<HofMon>> teams;
+    std::string err;
+    Opened o = OpenFor(savePath, err);
+    if (!Gen4(o.kind)) return teams;
+    // (Diamond to SoulSilver: a block of its own after the general and box blocks, in both halves of the save, its
+    // footer's count telling the newer; 30 records of 6 Pokémon (species, level, form, PID, IDs, names) and the date,
+    // then which record is written next and how many times the game was won.)
+    const size_t at = o.kind == G35::HGSS ? 0x23000 : 0x20000, len = 0x2AC0;
+    const u8* best = nullptr;
+    u32 bestRev = 0;
+    for (size_t half : { (size_t)0, (size_t)0x40000 })
+    {
+        if (half + at + len > o.n) continue;
+        const u8* b = o.d + half + at;
+        const u8* f = b + len - 0x10;
+        const u32 rev = Rd32(f + 4);
+        if (rev == 0xFFFFFFFFu || Rd32(f + 8) + 0x10 != len || Ccitt16(b, len - 2) != Rd16(f + 0xE)) continue;
+        if (!best || rev > bestRev) { best = b; bestRev = rev; }
+    }
+    if (!best) return teams;
+    const u32 next = Rd32(best + 30 * 0x16C) % 30, wins = Rd32(best + 30 * 0x16C + 4);
+    const u32 have = std::min<u32>(wins, 30);
+    for (u32 i = 0; i < have; i++)
+    {
+        const u32 r = wins > 30 ? (next + i) % 30 : i;
+        std::vector<HofMon> team;
+        for (int m = 0; m < 6; m++)
+        {
+            const u8* e = best + r * 0x16C + m * 0x3C;
+            const int sp = Rd16(e), lv = e[2];
+            if (sp > 0 && sp <= 493 && lv > 0 && lv <= 100) team.push_back({ sp, lv });
+        }
+        if (!team.empty()) teams.push_back(team);
+    }
+    return teams;
+}
+
+std::vector<Roamer> Roamers(const std::string& savePath)
+{
+    std::vector<Roamer> out;
+    std::string err;
+    Opened o = OpenFor(savePath, err);
+    long at = -1;
+    int count = 0;
+    // (Diamond to SoulSilver: in the general block, PKHeX's Roamer4: Mesprit, Cresselia and an unused one; Platinum
+    // also Moltres, Zapdos, Articuno; HeartGold and SoulSilver Raikou, Entei, Latias, Latios. Black and White, White 2:
+    // two in the encounter block, Roamer5 (Tornadus, Thundurus).) Each: species at 0xC, HP, level at 0x10, still
+    // roaming at 0x12.
+    if (Gen4(o.kind))
+    {
+        const long g = G4General(*o.sv);
+        if (g >= 0) at = g + (o.kind == G35::DP ? 0x73A0 : o.kind == G35::Pt ? 0x7FF4 : 0x68B4);
+        count = o.kind == G35::Pt ? 6 : o.kind == G35::DP ? 3 : 4;
+    }
+    else if (o.kind == G35::BW || o.kind == G35::B2W2) { at = (o.kind == G35::BW ? 0x21B00 : 0x21900) + 4; count = 2; }
+    if (at < 0 || (size_t)at + count * 0x14 > o.n) return out;
+    for (int k = 0; k < count; k++)
+    {
+        const u8* r = o.d + at + k * 0x14;
+        Roamer x;
+        x.species = Rd16(r + 0xC);
+        x.level = r[0x10];
+        x.active = r[0x12] != 0;
+        if (x.species > 0 && x.species <= 649 && x.level > 0 && x.level <= 100) out.push_back(x);
+    }
+    return out;
+}
+
+Daycare DaycareOf(const std::string& savePath)
+{
+    Daycare dc;
+    std::string err;
+    Opened o = OpenFor(savePath, err);
+    if (o.kind == G35::None) return dc;
+    const DayCareAt c = DayCareIn(o);
+    if (!c.pkLen) return dc;
+    dc.ok = true;
+    std::unique_ptr<pksm::PKX> pk[2];
+    for (int k = 0; k < 2; k++)
+    {
+        pk[k] = DayCarePk(o, c, k);
+        if (!pk[k]) continue;
+        DaycareMon m;
+        m.species = (int)u16(pk[k]->species());
+        m.level = pk[k]->level();
+        m.gender = (int)u8(pk[k]->gender());
+        m.nickname = pk[k]->nickname();
+        // (Its level now: the experience it has gained in the Day Care added, as the game adds it when it is taken out.)
+        auto now = pk[k]->clone();
+        now->experience(pk[k]->experience() + Rd32(o.d + c.exp[k]));
+        m.levelNow = std::max(m.level, (int)now->level());
+        dc.mons.push_back(m);
+    }
+    dc.eggWaiting = EggWaiting(o, c);
+    dc.canBreed = pk[0] && pk[1] && CanBreed(*pk[0], *pk[1]);
+    return dc;
+}
+
+bool DaycareEggNow(const std::string& savePath, std::string& error)
+{
+    Opened o = OpenFor(savePath, error);
+    if (!o.save) return false;
+    if (o.kind == G35::None || o.save->ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    const DayCareAt c = DayCareIn(o);
+    auto a = c.pkLen ? DayCarePk(o, c, 0) : nullptr, b = c.pkLen ? DayCarePk(o, c, 1) : nullptr;
+    if (!a || !b || !CanBreed(*a, *b)) { error = "THESE TWO CANNOT HAVE AN EGG TOGETHER"; return false; }
+    if (EggWaiting(o, c)) return true;
+    // (As the game does when the egg is found: a new seed for it, never 0, and in Ruby to LeafGreen the flag the Day
+    // Care man checks; Black to White 2 keep a bit for it.)
+    std::mt19937 rng((unsigned)std::random_device{}() ^ (unsigned)time(nullptr));
+    u32 seed = 0;
+    while (seed == 0 || (c.seedBytes == 2 && (seed & 0xFFFF) == 0)) seed = rng();
+    if (Gen3(o.kind))
+    {
+        if (c.seedBytes == 4) Put32(o.d + c.seed, seed);
+        else { o.d[c.seed] = (u8)seed; o.d[c.seed + 1] = (u8)(seed >> 8); }
+        FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, true);
+    }
+    else if (Gen4(o.kind)) Put32(o.d + c.seed, seed);
+    else
+    {
+        o.d[c.seed] |= 1;
+        if (o.kind == G35::B2W2 && Rd32(o.d + c.seed + 4) == 0 && Rd32(o.d + c.seed + 8) == 0) { Put32(o.d + c.seed + 4, seed); Put32(o.d + c.seed + 8, rng() | 1); }
+    }
+    o.save->d->changed = true;
+    return Commit(*o.save, error);
+}
+
+std::vector<EventFlag> EventFlags(const std::string& savePath, const std::string& lang)
+{
+    std::vector<EventFlag> out;
+    std::string err;
+    Opened o = OpenFor(savePath, err);
+    const char* game = FlagGame(o.kind);
+    if (!game) return out;
+    const char* text = HubEventFlagNames(game, lang.c_str());
+    if (!text) text = HubEventFlagNames(game, "en");
+    if (!text) return out;
+    for (const char* p = text; *p;)
+    {
+        const char* e = strchr(p, '\n');
+        const std::string line(p, e ? (size_t)(e - p) : strlen(p));
+        p = e ? e + 1 : p + line.size();
+        const size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+        if (t2 == std::string::npos || t2 != t1 + 2) continue;
+        EventFlag f;
+        f.number = atoi(line.c_str());
+        f.kind = line[t1 + 1];
+        f.name = line.substr(t2 + 1);
+        if (FlagByte(o, f.number) < 0) continue;
+        f.on = FlagOn(o, f.number);
+        out.push_back(f);
+    }
+    return out;
+}
+
+bool SetEventFlag(const std::string& savePath, int number, bool on, std::string& error)
+{
+    Opened o = OpenFor(savePath, error);
+    if (!o.save) return false;
+    if (o.kind == G35::None || o.save->ReadOnly()) { error = "THE HUB CANNOT CHANGE THIS GAME'S SAVE YET"; return false; }
+    if (FlagByte(o, number) < 0) { error = "NO SUCH FLAG IN THIS GAME"; return false; }
+    if (FlagOn(o, number) == on) return true;
+    FlagSet(o, number, on);
+    o.save->d->changed = true;
+    return Commit(*o.save, error);
+}
+
+// (A test, SSR_EXTRAS_EGG, on a copy: two Pokemon from the boxes or the party that can have an egg put in the Day Care,
+// 1000 experience gained each, then Egg Ready Now; each step read back.)
+std::string DaycareSelfTest(const std::string& path)
+{
+    std::string err;
+    {
+        Opened o = OpenFor(path, err);
+        if (o.kind == G35::None) return "not one of Ruby to White 2's saves";
+        const DayCareAt c = DayCareIn(o);
+        if (!c.pkLen) return "no Day Care found";
+        std::vector<std::unique_ptr<pksm::PKX>> mons;
+        for (int i = 0; i < (int)o.sv->partyCount(); i++) { auto pk = o.sv->pkm((u8)i); if (pk && (int)u16(pk->species()) && !pk->egg()) mons.push_back(std::move(pk)); }
+        for (int b = 0; b < (int)o.sv->maxBoxes() && mons.size() < 120; b++)
+            for (int i = 0; i < 30; i++) { auto pk = o.sv->pkm((u8)b, (u8)i); if (pk && (int)u16(pk->species()) && !pk->egg()) mons.push_back(std::move(pk)); }
+        int x = -1, y = -1;
+        for (int i = 0; i < (int)mons.size() && x < 0; i++)
+            for (int j = i + 1; j < (int)mons.size(); j++) if (CanBreed(*mons[i], *mons[j])) { x = i; y = j; break; }
+        if (x < 0) return "no two of " + std::to_string(mons.size()) + " can have an egg";
+        int k = 0;
+        for (int w : { x, y })
+        {
+            auto e = mons[w]->clone();
+            e->encrypt();
+            if (e->rawData().size() < (size_t)c.pkLen) return "record too short";
+            std::memcpy(o.d + c.slot[k], e->rawData().data(), (size_t)c.pkLen);
+            Put32(o.d + c.exp[k], 1000);
+            if (o.kind == G35::BW || o.kind == G35::B2W2) Put32(o.d + c.slot[k] - 4, 1);
+            k++;
+        }
+        if (Gen3(o.kind)) FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, false);
+        else if (Gen4(o.kind)) Put32(o.d + c.seed, 0);
+        else o.d[c.seed] = (u8)(o.d[c.seed] & ~1);
+        o.save->d->changed = true;
+        if (!Commit(*o.save, err)) return "commit: " + err;
+    }
+    const Daycare a = DaycareOf(path);
+    std::string out = "in the Day Care:";
+    for (const DaycareMon& m : a.mons) out += " " + std::to_string(m.species) + " Lv " + std::to_string(m.level) + "->" + std::to_string(m.levelNow) + " g" + std::to_string(m.gender);
+    out += std::string(", can breed ") + (a.canBreed ? "yes" : "no") + ", egg " + (a.eggWaiting ? "yes" : "no");
+    if (!DaycareEggNow(path, err)) return out + ", egg now: " + err;
+    const Daycare b = DaycareOf(path);
+    return out + ", after Egg Ready Now: egg " + (b.eggWaiting ? "yes" : "no") + ", mons " + std::to_string(b.mons.size());
+}
+// (A test, SSR_EXTRAS_TEST: each of these on a copy, read back.)
+std::string ExtrasSelfTest(const std::string& path)
+{
+    std::string out, err;
+    const std::vector<EventFlag> flags = EventFlags(path, "en");
+    out += "flags " + std::to_string(flags.size());
+    if (!flags.empty())
+    {
+        const EventFlag f = flags.front();
+        if (!SetEventFlag(path, f.number, !f.on, err)) return out + ", set: " + err;
+        const std::vector<EventFlag> again = EventFlags(path, "en");
+        const bool flipped = !again.empty() && again.front().on == !f.on;
+        SetEventFlag(path, f.number, f.on, err);
+        const std::vector<EventFlag> back = EventFlags(path, "en");
+        out += ", first '" + f.name + "' " + (f.on ? "on" : "off") + (flipped ? " flipped" : " NOT FLIPPED") + (!back.empty() && back.front().on == f.on ? " and back" : " NOT BACK");
+        int on = 0;
+        for (const EventFlag& x : flags) on += x.on;
+        out += ", on " + std::to_string(on);
+    }
+    const Daycare dc = DaycareOf(path);
+    out += std::string(", daycare ") + (dc.ok ? "yes" : "no") + " mons " + std::to_string(dc.mons.size());
+    for (const DaycareMon& m : dc.mons) out += " [" + std::to_string(m.species) + " Lv " + std::to_string(m.level) + "->" + std::to_string(m.levelNow) + " g" + std::to_string(m.gender) + "]";
+    out += std::string(" egg ") + (dc.eggWaiting ? "yes" : "no") + " breed " + (dc.canBreed ? "yes" : "no");
+    const std::vector<std::vector<HofMon>> hof = HallOfFame(path);
+    out += ", hof " + std::to_string(hof.size());
+    if (!hof.empty()) { out += " latest"; for (const HofMon& m : hof.back()) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level); }
+    const std::vector<Roamer> ro = Roamers(path);
+    out += ", roamers " + std::to_string(ro.size());
+    for (const Roamer& r : ro) out += " " + std::to_string(r.species) + "/" + std::to_string(r.level) + (r.active ? "a" : "x");
+    return out;
+}
+
 }
 
 PokemonHub::DexSpecies PokemonHub::DexSpeciesInfo(int n)

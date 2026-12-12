@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	在地区内游走的传说宝可�
 No Pokémon roams in this game yet.	这个游戏里还没有游走的宝可梦。
 {} roams the region at Lv {}.	{}正以{}级在地区内游走。
 {} no longer roams: it was caught or defeated.	{}不再游走:已被捕获或打倒。
+Day Care	培育屋
+Who is in the Day Care, and its egg; an egg made ready with editing on	培育屋里的宝可梦和蛋；开启编辑后可以准备好蛋
+Event Flags	事件标志
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	剧情、赠送和传说的宝可梦（PKHeX 的名称）；开启编辑后可以更改
+Nobody is in the Day Care.	培育屋里没有宝可梦。
+{} Lv {}, left at Lv {}	{} LV {}，寄放时 LV {}
+{} Lv {}	{} LV {}
+An egg is waiting at the Day Care.	培育屋里有蛋在等着。
+These two can have an egg.	这两只可以生蛋。
+These two cannot have an egg together.	这两只不能一起生蛋。
+Egg Ready Now	立即准备好蛋
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	要准备好蛋，请开启编辑：银行、宝可梦、编辑。
+An egg is waiting: take it from the Day Care man.	有蛋在等着：去找培育屋的老爷爷领取。
+Legendary Pokémon	传说的宝可梦
+Story	剧情
+Gifts And Trades	赠送和交换
+Events	事件
+Useful	实用
+Named flags: {#}, {#} of them on.	有名称的标志：{} 个，其中 {} 个开启。
+Choose one to turn it on or off.	选择一个即可开启或关闭。
+Changing one can confuse the story: your save is backed up first.	更改可能会打乱剧情：会先备份你的存档。
+To change one, turn on editing: Bank, a Pokémon, Edit.	要更改，请开启编辑：银行、宝可梦、编辑。
+Page {#} of {#}.	第 {} 页，共 {} 页。
+Turned on: {}.	已开启：{}。
+Turned off: {}.	已关闭：{}。
+These two cannot have an egg together	这两只不能一起生蛋
+No such flag in this game	这个游戏没有这个标志

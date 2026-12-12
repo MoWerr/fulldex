@@ -1442,3 +1442,30 @@ The legendary Pokémon that roams the region	Das legendäre Pokémon, das durch 
 No Pokémon roams in this game yet.	In diesem Spiel streift noch kein Pokémon umher.
 {} roams the region at Lv {}.	{} streift auf Level {} durch die Region.
 {} no longer roams: it was caught or defeated.	{} streift nicht mehr umher: Es wurde gefangen oder besiegt.
+Day Care	Pension
+Who is in the Day Care, and its egg; an egg made ready with editing on	Wer in der Pension ist und ihr Ei; ein Ei bereit mit eingeschaltetem Bearbeiten
+Event Flags	Ereignis-Flags
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	Geschichte, Geschenke und legendäre Pokémon, mit den Namen von PKHeX; änderbar mit eingeschaltetem Bearbeiten
+Nobody is in the Day Care.	Niemand ist in der Pension.
+{} Lv {}, left at Lv {}	{} Lv. {}, abgegeben mit Lv. {}
+{} Lv {}	{} Lv. {}
+An egg is waiting at the Day Care.	In der Pension wartet ein Ei.
+These two can have an egg.	Diese beiden können ein Ei bekommen.
+These two cannot have an egg together.	Diese beiden können zusammen kein Ei bekommen.
+Egg Ready Now	Ei jetzt bereit
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Um ein Ei bereitzumachen, schalte Bearbeiten ein: Bank, ein Pokémon, Bearbeiten.
+An egg is waiting: take it from the Day Care man.	Ein Ei wartet: Hol es beim Pensionsleiter ab.
+Legendary Pokémon	Legendäre Pokémon
+Story	Geschichte
+Gifts And Trades	Geschenke und Tausche
+Events	Ereignisse
+Useful	Nützliches
+Named flags: {#}, {#} of them on.	Benannte Flags: {}, davon {} an.
+Choose one to turn it on or off.	Wähle eines, um es ein- oder auszuschalten.
+Changing one can confuse the story: your save is backed up first.	Eines zu ändern kann die Geschichte durcheinanderbringen: Dein Spielstand wird zuerst gesichert.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Um eines zu ändern, schalte Bearbeiten ein: Bank, ein Pokémon, Bearbeiten.
+Page {#} of {#}.	Seite {} von {}.
+Turned on: {}.	Eingeschaltet: {}.
+Turned off: {}.	Ausgeschaltet: {}.
+These two cannot have an egg together	Diese beiden können zusammen kein Ei bekommen
+No such flag in this game	Dieses Spiel hat dieses Flag nicht

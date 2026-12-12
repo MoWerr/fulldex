@@ -16,7 +16,7 @@
 // The platform does what only it can (Saves().request): open a folder, choose a file (Windows),
 // start the game from a state (PlayState). Included by launcher.h, inside namespace Launcher.
 
-enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER, SV_SNAPSHOT, SV_HOF, SV_ROAMER };
+enum { SV_SAVE, SV_RESTORE, SV_EXPORT, SV_IMPORT, SV_QUICK, SV_UNDO, SV_FOLDER, SV_DELETE, SV_LINK, SV_INFO, SV_GIFT, SV_NUZLOCKE, SV_TRAINER, SV_SNAPSHOT, SV_HOF, SV_ROAMER, SV_DAYCARE, SV_FLAGS };
 struct SaveHealth { int state = 0; std::string label, why; }; // 0 no save yet, 1 looks right, 2 a problem
 struct SavesState
 {
@@ -370,6 +370,32 @@ inline SvRoamer SavesRoamer(const std::string& save, const std::string& rom)
     if (r.level < 1 || r.level > 100) r.species = 0;
     return r;
 }
+#ifdef SSR_POKEMON_HUB
+// (Which of the Hall of Fame, Roaming Pokemon, Day Care and Event Flags rows this save has: each opens the save, and the
+// rows are asked for every frame, so it is found once while the save stays the same file.)
+struct SvExtras { std::string key; bool hof = false, roam = false, day = false, flags = false; };
+inline const SvExtras& SavesExtras()
+{
+    static SvExtras e;
+    const SavesState& s = Saves();
+    std::error_code ec;
+    const std::filesystem::path p = std::filesystem::u8path(s.save);
+    const uintmax_t size = std::filesystem::file_size(p, ec);
+    const long long when = ec ? 0 : (long long)std::filesystem::last_write_time(p, ec).time_since_epoch().count();
+    const std::string key = s.save + "|" + s.rom + "|" + std::to_string(ec ? 0 : size) + "|" + std::to_string(when) + "|" + (s.hack ? "h" : "") + (s.ds ? "d" : "") + std::to_string(s.want) + s.gameSave;
+    if (key == e.key) return e;
+    e = SvExtras();
+    e.key = key;
+    if (s.want || !s.gameSave.empty() || !SvExists(s.save)) return e;
+    if (!s.ds) e.hof = !SavesHallOfFame(s.save).empty(); // (the GBA games' Hall of Fame: a hack's too)
+    if (s.hack) return e;
+    if (!s.ds) e.roam = SavesRoamer(s.save, s.rom).species != 0;
+    else { e.hof = !PokemonHub::HallOfFame(s.save).empty(); e.roam = !PokemonHub::Roamers(s.save).empty(); }
+    e.day = PokemonHub::DaycareOf(s.save).ok;
+    e.flags = !PokemonHub::EventFlags(s.save, "en").empty();
+    return e;
+}
+#endif
 inline std::vector<int> SavesRowIds()
 {
     const SavesState& s = Saves();
@@ -380,8 +406,11 @@ inline std::vector<int> SavesRowIds()
     if (s.ds && s.gameSave.empty() && !s.hack) r.push_back(SV_GIFT);
     if (SvExists(s.save)) r.push_back(SV_TRAINER);
     if (SvExists(s.save)) r.push_back(SV_NUZLOCKE);
-    if (!s.ds && !s.want && s.gameSave.empty() && SvExists(s.save) && !SavesHallOfFame(s.save).empty()) r.push_back(SV_HOF); // (the GBA games' Hall of Fame)
-    if (!s.ds && !s.want && s.gameSave.empty() && !s.hack && SvExists(s.save) && SavesRoamer(s.save, s.rom).species) r.push_back(SV_ROAMER);
+    const SvExtras& ex = SavesExtras();
+    if (ex.hof) r.push_back(SV_HOF);
+    if (ex.roam) r.push_back(SV_ROAMER);
+    if (ex.day) r.push_back(SV_DAYCARE);
+    if (ex.flags) r.push_back(SV_FLAGS);
 #endif
     if (s.ds && StateSlots::Exists(SavesStatePath())) r.push_back(SV_QUICK);
     if (!s.deleted.empty() && SvExists(s.deleted + ".deleted")) r.push_back(SV_UNDO);
@@ -405,6 +434,79 @@ inline void SavesDialog(int d, const std::string& t, const std::string& m, std::
     GlassFocus& F = Focus();
     F.dTitle = t; F.dMsg = m; F.dItems = std::move(items); F.dPaths = std::move(paths); F.dialog = d; F.drow = first;
 }
+#ifdef SSR_POKEMON_HUB
+// THE DAY CARE: who is in it, the level each is at now, and whether an egg waits; with editing on, Egg Ready Now (two
+// that can have one: an egg waits as if it had been found, the save backed up first).
+inline void SavesDayCareDialog(const std::string& said)
+{
+    const SavesState& s = Saves();
+    const PokemonHub::Daycare dc = PokemonHub::DaycareOf(s.save);
+    std::string text = said.empty() ? std::string() : said + "   \xC2\xB7   ";
+    if (dc.mons.empty()) text += "Nobody is in the Day Care.";
+    for (size_t k = 0; k < dc.mons.size(); k++)
+    {
+        const PokemonHub::DaycareMon& m = dc.mons[k];
+        const std::string nm = PokemonHub::SpeciesIn(m.species, HubLangCode());
+        text += (k ? "   \xC2\xB7   " : "") + (m.levelNow > m.level ? nm + " Lv " + std::to_string(m.levelNow) + ", left at Lv " + std::to_string(m.level) : nm + " Lv " + std::to_string(m.level));
+    }
+    if (dc.eggWaiting) text += "   \xC2\xB7   An egg is waiting at the Day Care.";
+    else if (dc.mons.size() == 2) text += dc.canBreed ? "   \xC2\xB7   These two can have an egg." : "   \xC2\xB7   These two cannot have an egg together.";
+    const bool can = HubEditing() && !s.hack && dc.canBreed && !dc.eggWaiting;
+    if (can) SavesDialog(17, "Day Care", text, { "Egg Ready Now", "Close" }, { "#daycare:egg", "#close" }, 0);
+    else SavesDialog(17, "Day Care", text + (dc.canBreed && !dc.eggWaiting && !HubEditing() ? std::string("   \xC2\xB7   To make an egg ready, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.") : std::string()), { "Close" }, { "#close" }, 0);
+}
+// EVENT FLAGS: what has happened in the game, as PKHeX names it (story, gifts and trades, events, legendary Pokemon,
+// useful ones): the kinds, then each kind five to a page. With editing on, choosing one turns it on or off; the save
+// is backed up first, as every edit.
+inline const char* SvFlagKinds() { return "rsge*"; }
+inline std::string SvFlagKindName(char k)
+{
+    return k == 'r' ? "Legendary Pok\xC3\xA9mon" : k == 's' ? "Story" : k == 'g' ? "Gifts And Trades" : k == 'e' ? "Events" : "Useful";
+}
+inline std::string SvFlagLabel(const std::string& name)
+{
+    // (A long name cut, a whole character at a time, so the row's words fit.)
+    size_t chars = 0, i = 0;
+    while (i < name.size() && chars < 40) { i++; while (i < name.size() && ((unsigned char)name[i] & 0xC0) == 0x80) i++; chars++; }
+    return i < name.size() ? name.substr(0, i) + "..." : name;
+}
+inline void SavesFlagsDialog(char kind, int page, const std::string& said)
+{
+    const SavesState& s = Saves();
+    const std::vector<PokemonHub::EventFlag> all = PokemonHub::EventFlags(s.save, HubLangCode());
+    const bool edit = HubEditing() && !s.hack;
+    const std::string how = edit ? "Choose one to turn it on or off. Changing one can confuse the story: your save is backed up first." : "To change one, turn on editing: Bank, a Pok\xC3\xA9mon, Edit.";
+    std::vector<std::string> items, paths;
+    if (!kind)
+    {
+        int on = 0;
+        for (const auto& f : all) on += f.on;
+        for (const char* k = SvFlagKinds(); *k; k++)
+        {
+            int n = 0;
+            for (const auto& f : all) n += f.kind == *k;
+            if (!n) continue;
+            items.push_back(SvFlagKindName(*k) + "   \xC2\xB7   " + std::to_string(n));
+            paths.push_back(std::string("#flags:") + *k + ":0");
+        }
+        items.push_back("Close"); paths.push_back("#close");
+        SavesDialog(17, "Event Flags", (said.empty() ? std::string() : said + "   \xC2\xB7   ") + "Named flags: " + std::to_string(all.size()) + ", " + std::to_string(on) + " of them on.   \xC2\xB7   " + how, items, paths, 0);
+        return;
+    }
+    std::vector<PokemonHub::EventFlag> these;
+    for (const auto& f : all) if (f.kind == kind) these.push_back(f);
+    const int per = 5, pages = std::max(1, ((int)these.size() + per - 1) / per);
+    page = std::max(0, std::min(page, pages - 1));
+    for (int i = page * per; i < (int)these.size() && i < (page + 1) * per; i++)
+    {
+        items.push_back(SvFlagLabel(these[i].name) + (these[i].on ? "   \xC2\xB7   On" : "   \xC2\xB7   Off"));
+        paths.push_back(std::string("#flag:") + kind + ":" + std::to_string(page) + ":" + std::to_string(these[i].number));
+    }
+    if (pages > 1) { items.push_back("Next Page"); paths.push_back(std::string("#flags:") + kind + ":" + std::to_string((page + 1) % pages)); }
+    items.push_back("Back"); paths.push_back("#flags");
+    SavesDialog(17, SvFlagKindName(kind), (said.empty() ? std::string() : said + "   \xC2\xB7   ") + "Page " + std::to_string(page + 1) + " of " + std::to_string(pages) + ".   \xC2\xB7   " + how, items, paths, 0);
+}
+#endif
 // The files Import Save offers: the import folder's .sav and .dsv.
 inline std::vector<std::string> SavesImports()
 {
@@ -823,14 +925,25 @@ inline bool SavesEnter(int row)
     }
     else if (id == SV_ROAMER)
     {
-        const SvRoamer ro = SavesRoamer(s.save, s.rom);
-        if (!ro.species) { SavesSay("No Pok\xC3\xA9mon roams in this game yet."); return true; }
-        const std::string nm = PokemonHub::SpeciesIn(ro.species, HubLangCode());
-        SavesDialog(17, "Roaming Pok\xC3\xA9mon", ro.active ? nm + " roams the region at Lv " + std::to_string(ro.level) + "." : nm + " no longer roams: it was caught or defeated.", { "Close" }, { "#close" }, 0);
+        std::vector<PokemonHub::Roamer> ros;
+        if (s.ds) ros = PokemonHub::Roamers(s.save);
+        else { const SvRoamer ro = SavesRoamer(s.save, s.rom); if (ro.species) ros.push_back({ ro.species, ro.level, ro.active }); }
+        if (ros.empty()) { SavesSay("No Pok\xC3\xA9mon roams in this game yet."); return true; }
+        std::string text;
+        for (const PokemonHub::Roamer& ro : ros)
+        {
+            const std::string nm = PokemonHub::SpeciesIn(ro.species, HubLangCode());
+            text += (text.empty() ? "" : "   \xC2\xB7   ") + (ro.active ? nm + " roams the region at Lv " + std::to_string(ro.level) + "." : nm + " no longer roams: it was caught or defeated.");
+        }
+        SavesDialog(17, "Roaming Pok\xC3\xA9mon", text, { "Close" }, { "#close" }, 0);
     }
+    else if (id == SV_DAYCARE) SavesDayCareDialog("");
+    else if (id == SV_FLAGS) SavesFlagsDialog(0, 0, "");
     else if (id == SV_HOF)
     {
-        const std::vector<std::vector<SvHofMon>> teams = SavesHallOfFame(s.save);
+        std::vector<std::vector<SvHofMon>> teams;
+        if (!s.ds) teams = SavesHallOfFame(s.save);
+        else for (const auto& t : PokemonHub::HallOfFame(s.save)) { teams.emplace_back(); for (const auto& m : t) teams.back().push_back({ m.species, m.level }); }
         if (teams.empty()) { SavesSay("No team has entered the Hall of Fame yet."); return true; }
         auto line = [](const std::vector<SvHofMon>& t) {
             std::string out;
@@ -1070,6 +1183,33 @@ inline void SavesPick(const std::string& pick)
         if (eggs) { after(changed ? "Eggs ready to hatch: " + std::to_string(changed) + ". Your save before it is in the backups." : std::string("There are no eggs in your boxes to hatch.")); return; }
         after(money ? std::string("Money set to the most. Your save before it is in the backups.")
                     : changed ? std::to_string(changed) + " items refilled to 99. Your save before it is in the backups." : std::string("Every item is at 99 already."));
+        return;
+    }
+    if (pick == "#daycare:egg")
+    {
+        std::string error;
+        if (s.hack || !HubEditing()) { close(); return; }
+        if (!PokemonHub::DaycareEggNow(s.save, error)) { SavesDayCareDialog("Not changed: " + SettingSentence(error)); Hub().version++; return; }
+        if (SavesCloudOn()) SavesSync(-1);
+        SavesDayCareDialog("An egg is waiting: take it from the Day Care man. Your save before it is in the backups.");
+        Hub().version++;
+        return;
+    }
+    if (pick == "#flags" || pick.rfind("#flags:", 0) == 0) { SavesFlagsDialog(pick.size() > 7 ? pick[7] : 0, pick.size() > 9 ? atoi(pick.c_str() + 9) : 0, ""); Hub().version++; return; }
+    if (pick.rfind("#flag:", 0) == 0)
+    {
+        // (#flag:<kind>:<page>:<number>)
+        const char kind = pick.size() > 6 ? pick[6] : 0;
+        const size_t c2 = pick.find(':', 8);
+        const int page = atoi(pick.c_str() + 8), number = c2 == std::string::npos ? -1 : atoi(pick.c_str() + c2 + 1);
+        if (s.hack || !HubEditing()) { SavesFlagsDialog(kind, page, ""); Hub().version++; return; }
+        std::string name, error;
+        bool on = false, found = false;
+        for (const auto& f : PokemonHub::EventFlags(s.save, HubLangCode())) if (f.number == number) { name = f.name; on = f.on; found = true; }
+        if (!found || !PokemonHub::SetEventFlag(s.save, number, !on, error)) { SavesFlagsDialog(kind, page, "Not changed: " + SettingSentence(error)); Hub().version++; return; }
+        if (SavesCloudOn()) SavesSync(-1);
+        SavesFlagsDialog(kind, page, (on ? "Turned off: " : "Turned on: ") + SvFlagLabel(name) + ".");
+        Hub().version++;
         return;
     }
     if (pick == "#nuzlocke")
@@ -1370,7 +1510,9 @@ inline void DrawSavesPage(Canvas& c, bool solid, float u, int L, int R, int top,
         case SV_LINK: name = "Memory Link"; icon = Glass::I_SPARKLE; sub = SavesLinkSub(); break;
         case SV_TRAINER: name = "Trainer Card"; icon = Glass::I_PEOPLE; sub = "Name, ID, money, badges and time played; money and items with editing on"; break;
         case SV_ROAMER: name = "Roaming Pok\xC3\xA9mon"; icon = Glass::I_SPARKLE; sub = "The legendary Pok\xC3\xA9mon that roams the region"; break;
-        case SV_HOF: name = "Hall Of Fame"; icon = Glass::I_SPARKLE; sub = "The teams that became Champion"; break;
+        case SV_HOF: name = "Hall Of Fame"; icon = Glass::I_TROPHY; sub = "The teams that became Champion"; break;
+        case SV_DAYCARE: name = "Day Care"; icon = Glass::I_POKEBALL; sub = "Who is in the Day Care, and its egg; an egg made ready with editing on"; break;
+        case SV_FLAGS: name = "Event Flags"; icon = Glass::I_GRID; sub = "Story, gifts and legendary Pok\xC3\xA9mon, as PKHeX names them; changed with editing on"; break;
         case SV_NUZLOCKE: name = "Nuzlocke Report"; icon = Glass::I_INFO; sub = "Where each Pok\xC3\xA9mon was met: the first in each place, and the rest"; break;
         case SV_GIFT: name = "Mystery Gift"; icon = Glass::I_SPARKLE; sub = "Wonder Cards from the mystery-gift folder beside your saves"; break;
         case SV_QUICK: name = "Play From Quick Save"; icon = Glass::I_PLAY; sub = "Saved " + StateSlots::Friendly(SavesStatePath()); break;

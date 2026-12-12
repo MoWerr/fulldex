@@ -1427,3 +1427,30 @@ The legendary Pokémon that roams the region	O Pokémon lendário que vaga pela 
 No Pokémon roams in this game yet.	Nenhum Pokémon vaga neste jogo ainda.
 {} roams the region at Lv {}.	{} vaga pela região no nível {}.
 {} no longer roams: it was caught or defeated.	{} não vaga mais: foi capturado ou derrotado.
+Day Care	Creche
+Who is in the Day Care, and its egg; an egg made ready with editing on	Quem está na Creche e o seu ovo; um ovo pronto com a edição ativada
+Event Flags	Flags de eventos
+Story, gifts and legendary Pokémon, as PKHeX names them; changed with editing on	História, presentes e Pokémon lendários, com os nomes do PKHeX; alterados com a edição ativada
+Nobody is in the Day Care.	Não há ninguém na Creche.
+{} Lv {}, left at Lv {}	{} Nv. {}, deixado no Nv. {}
+{} Lv {}	{} Nv. {}
+An egg is waiting at the Day Care.	Há um ovo à espera na Creche.
+These two can have an egg.	Estes dois podem ter um ovo.
+These two cannot have an egg together.	Estes dois não podem ter um ovo juntos.
+Egg Ready Now	Ovo pronto agora
+To make an egg ready, turn on editing: Bank, a Pokémon, Edit.	Para deixar um ovo pronto, ative a edição: Banco, um Pokémon, Editar.
+An egg is waiting: take it from the Day Care man.	Há um ovo à espera: vai buscá-lo ao senhor da Creche.
+Legendary Pokémon	Pokémon lendários
+Story	História
+Gifts And Trades	Presentes e trocas
+Events	Eventos
+Useful	Úteis
+Named flags: {#}, {#} of them on.	Flags com nome: {}, {} ligadas.
+Choose one to turn it on or off.	Escolhe uma para a ligar ou desligar.
+Changing one can confuse the story: your save is backed up first.	Mudar uma pode confundir a história: antes é feita uma cópia do teu save.
+To change one, turn on editing: Bank, a Pokémon, Edit.	Para mudar uma, ative a edição: Banco, um Pokémon, Editar.
+Page {#} of {#}.	Página {} de {}.
+Turned on: {}.	Ligada: {}.
+Turned off: {}.	Desligada: {}.
+These two cannot have an egg together	Estes dois não podem ter um ovo juntos
+No such flag in this game	Este jogo não tem essa flag

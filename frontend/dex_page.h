@@ -668,6 +668,30 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
         fprintf(stderr, "[hub] hof test: %zu teams\n", teams.size());
         for (size_t t = 0; t < teams.size() && t < 3; t++) { std::string l; for (const auto& m : teams[t]) l += " " + std::to_string(m.species) + "/" + std::to_string(m.level); fprintf(stderr, "[hub] hof test:%s\n", l.c_str()); }
     }
+    if (start && getenv("SSR_EXTRAS_TEST")) // (tests: flags flipped and back, Day Care, Hall of Fame, roamers; copies only)
+    {
+        const std::string all = getenv("SSR_EXTRAS_TEST");
+        for (size_t a = 0; a < all.size();)
+        {
+            size_t b = all.find(';', a);
+            if (b == std::string::npos) b = all.size();
+            const std::string p = all.substr(a, b - a);
+            fprintf(stderr, "[hub] extras test: %s: %s\n", p.substr(p.find_last_of("/\\") + 1).c_str(), PokemonHub::ExtrasSelfTest(p).c_str());
+            a = b + 1;
+        }
+    }
+    if (start && getenv("SSR_EXTRAS_EGG")) // (tests: an egg made ready, on a copy)
+    {
+        const std::string all = getenv("SSR_EXTRAS_EGG");
+        for (size_t a = 0; a < all.size();)
+        {
+            size_t b = all.find(';', a);
+            if (b == std::string::npos) b = all.size();
+            const std::string p = all.substr(a, b - a);
+            fprintf(stderr, "[hub] extras egg: %s: %s\n", p.substr(p.find_last_of("/\\") + 1).c_str(), PokemonHub::DaycareSelfTest(p).c_str());
+            a = b + 1;
+        }
+    }
     if (start && getenv("SSR_EGG_TEST")) fprintf(stderr, "[hub] egg test: %s\n", PokemonHub::EggSelfTest(getenv("SSR_EGG_TEST")).c_str()); // (tests)
     if (start && getenv("SSR_LEGAL_SUM")) // (tests: the move check's tables of every DS game, LegalMeta)
         for (const Game& g : RomList()) if (g.known && g.platform == DS) LegalMeta(g);
