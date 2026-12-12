@@ -280,7 +280,8 @@ std::string EggSelfTest(const std::string& savePath);
 // HALL OF FAME, ROAMING POKEMON, THE DAY CARE AND EVENT FLAGS of Ruby to White 2 (the official games' saves; Ruby to
 // LeafGreen's Hall of Fame and roamer are read by the Saves page itself). The flags' names are PKHeX's.
 struct HofMon { int species = 0, level = 0; };
-std::vector<std::vector<HofMon>> HallOfFame(const std::string& savePath); // (Diamond to SoulSilver: the teams that became Champion, the oldest first)
+struct HofTeam { std::vector<HofMon> mons; int year = 0, month = 0, day = 0; };
+std::vector<HofTeam> HallOfFame(const std::string& savePath); // (Diamond to White 2: the teams that became Champion and when, the oldest first)
 struct Roamer { int species = 0, level = 0; bool active = false; };
 std::vector<Roamer> Roamers(const std::string& savePath); // (Diamond to White 2)
 struct DaycareMon { int species = 0, level = 0, levelNow = 0, gender = 2; std::string nickname; };

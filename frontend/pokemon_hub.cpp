@@ -4514,41 +4514,90 @@ bool CanBreed(const pksm::PKX& a, const pksm::PKX& b)
 }
 }
 
-std::vector<std::vector<HofMon>> HallOfFame(const std::string& savePath)
+namespace
 {
-    std::vector<std::vector<HofMon>> teams;
+// (An egg waiting at the Day Care, as the game makes one when it is found: a new seed for it, never 0; Ruby to
+// LeafGreen also set the flag the Day Care man checks; Black to White 2 keep a bit for it.)
+void EggReady(Opened& o, const DayCareAt& c)
+{
+    std::mt19937 rng((unsigned)std::random_device{}() ^ (unsigned)time(nullptr));
+    u32 seed = 0;
+    while (seed == 0 || (c.seedBytes == 2 && (seed & 0xFFFF) == 0)) seed = rng();
+    if (Gen3(o.kind))
+    {
+        if (c.seedBytes == 4) Put32(o.d + c.seed, seed);
+        else { o.d[c.seed] = (u8)seed; o.d[c.seed + 1] = (u8)(seed >> 8); }
+        FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, true);
+    }
+    else if (Gen4(o.kind)) Put32(o.d + c.seed, seed);
+    else
+    {
+        o.d[c.seed] |= 1;
+        if (o.kind == G35::B2W2 && Rd32(o.d + c.seed + 4) == 0 && Rd32(o.d + c.seed + 8) == 0) { Put32(o.d + c.seed + 4, seed); Put32(o.d + c.seed + 8, rng() | 1); }
+    }
+}
+}
+
+std::vector<HofTeam> HallOfFame(const std::string& savePath)
+{
+    std::vector<HofTeam> teams;
     std::string err;
     Opened o = OpenFor(savePath, err);
-    if (!Gen4(o.kind)) return teams;
     // (Diamond to SoulSilver: a block of its own after the general and box blocks, in both halves of the save, its
-    // footer's count telling the newer; 30 records of 6 Pokémon (species, level, form, PID, IDs, names) and the date,
-    // then which record is written next and how many times the game was won.)
-    const size_t at = o.kind == G35::HGSS ? 0x23000 : 0x20000, len = 0x2AC0;
+    // footer's count telling the newer; Black to White 2: a block after the save in two copies, a count and checksum
+    // after it. Either way: records of 6 Pokémon (species, level, form, PID, IDs, names, and in Black to White 2 their
+    // moves), 0x3C each, then the date (year, month, day), then which record is written next and how many times the
+    // game was won: 30 records in Diamond to SoulSilver, 15 in Black to White 2, as the saves hold them.)
     const u8* best = nullptr;
-    u32 bestRev = 0;
-    for (size_t half : { (size_t)0, (size_t)0x40000 })
+    int records = 0, maxSpecies = 0;
+    if (Gen4(o.kind))
     {
-        if (half + at + len > o.n) continue;
-        const u8* b = o.d + half + at;
-        const u8* f = b + len - 0x10;
-        const u32 rev = Rd32(f + 4);
-        if (rev == 0xFFFFFFFFu || Rd32(f + 8) + 0x10 != len || Ccitt16(b, len - 2) != Rd16(f + 0xE)) continue;
-        if (!best || rev > bestRev) { best = b; bestRev = rev; }
+        const size_t at = o.kind == G35::HGSS ? 0x23000 : 0x20000, len = 0x2AC0;
+        u32 bestRev = 0;
+        for (size_t half : { (size_t)0, (size_t)0x40000 })
+        {
+            if (half + at + len > o.n) continue;
+            const u8* b = o.d + half + at;
+            const u8* f = b + len - 0x10;
+            const u32 rev = Rd32(f + 4);
+            if (rev == 0xFFFFFFFFu || Rd32(f + 8) + 0x10 != len || Ccitt16(b, len - 2) != Rd16(f + 0xE)) continue;
+            if (!best || rev > bestRev) { best = b; bestRev = rev; }
+        }
+        records = 30; maxSpecies = 493;
+    }
+    else if (o.kind == G35::BW || o.kind == G35::B2W2)
+    {
+        const size_t len = 0x155C;
+        int bestCount = -1;
+        // (Black and White keep it at 0x7C800, White 2 and Black 2 at 0x74000, each with its copy 0x1800 on.)
+        const size_t copies[2] = { o.kind == G35::BW ? (size_t)0x7C800 : (size_t)0x74000, o.kind == G35::BW ? (size_t)0x7E000 : (size_t)0x75800 };
+        for (size_t at : copies)
+        {
+            if (at + len + 4 > o.n) continue;
+            const u8* b = o.d + at;
+            const int count = Rd16(b + len);
+            if (Ccitt16(b, len) != Rd16(b + len + 2) || count > 0xFFF0) continue;
+            if (count > bestCount) { best = b; bestCount = count; }
+        }
+        records = 15; maxSpecies = 649;
     }
     if (!best) return teams;
-    const u32 next = Rd32(best + 30 * 0x16C) % 30, wins = Rd32(best + 30 * 0x16C + 4);
-    const u32 have = std::min<u32>(wins, 30);
+    const u32 next = Rd32(best + records * 0x16C) % records, wins = Rd32(best + records * 0x16C + 4);
+    const u32 have = std::min<u32>(wins, records);
     for (u32 i = 0; i < have; i++)
     {
-        const u32 r = wins > 30 ? (next + i) % 30 : i;
-        std::vector<HofMon> team;
+        const u32 r = wins > (u32)records ? (next + i) % records : i;
+        const u8* rec = best + r * 0x16C;
+        HofTeam team;
         for (int m = 0; m < 6; m++)
         {
-            const u8* e = best + r * 0x16C + m * 0x3C;
+            const u8* e = rec + m * 0x3C;
             const int sp = Rd16(e), lv = e[2];
-            if (sp > 0 && sp <= 493 && lv > 0 && lv <= 100) team.push_back({ sp, lv });
+            if (sp > 0 && sp <= maxSpecies && lv > 0 && lv <= 100) team.mons.push_back({ sp, lv });
         }
-        if (!team.empty()) teams.push_back(team);
+        const int y = Rd16(rec + 0x168), mo = rec[0x16A], d = rec[0x16B];
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) { team.year = y < 100 ? 2000 + y : y; team.month = mo; team.day = d; }
+        if (!team.mons.empty()) teams.push_back(team);
     }
     return teams;
 }
@@ -4623,23 +4672,7 @@ bool DaycareEggNow(const std::string& savePath, std::string& error)
     auto a = c.pkLen ? DayCarePk(o, c, 0) : nullptr, b = c.pkLen ? DayCarePk(o, c, 1) : nullptr;
     if (!a || !b || !CanBreed(*a, *b)) { error = "THESE TWO CANNOT HAVE AN EGG TOGETHER"; return false; }
     if (EggWaiting(o, c)) return true;
-    // (As the game does when the egg is found: a new seed for it, never 0, and in Ruby to LeafGreen the flag the Day
-    // Care man checks; Black to White 2 keep a bit for it.)
-    std::mt19937 rng((unsigned)std::random_device{}() ^ (unsigned)time(nullptr));
-    u32 seed = 0;
-    while (seed == 0 || (c.seedBytes == 2 && (seed & 0xFFFF) == 0)) seed = rng();
-    if (Gen3(o.kind))
-    {
-        if (c.seedBytes == 4) Put32(o.d + c.seed, seed);
-        else { o.d[c.seed] = (u8)seed; o.d[c.seed + 1] = (u8)(seed >> 8); }
-        FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, true);
-    }
-    else if (Gen4(o.kind)) Put32(o.d + c.seed, seed);
-    else
-    {
-        o.d[c.seed] |= 1;
-        if (o.kind == G35::B2W2 && Rd32(o.d + c.seed + 4) == 0 && Rd32(o.d + c.seed + 8) == 0) { Put32(o.d + c.seed + 4, seed); Put32(o.d + c.seed + 8, rng() | 1); }
-    }
+    EggReady(o, c);
     o.save->d->changed = true;
     return Commit(*o.save, error);
 }
@@ -4701,7 +4734,10 @@ std::string DaycareSelfTest(const std::string& path)
         int x = -1, y = -1;
         for (int i = 0; i < (int)mons.size() && x < 0; i++)
             for (int j = i + 1; j < (int)mons.size(); j++) if (CanBreed(*mons[i], *mons[j])) { x = i; y = j; break; }
-        if (x < 0) return "no two of " + std::to_string(mons.size()) + " can have an egg";
+        // (None of them can have an egg together: the first twice, only to try the save's Day Care and its egg.)
+        const bool force = x < 0;
+        if (force && mons.empty()) return "no Pokemon to put in the Day Care";
+        if (force) { x = 0; y = 0; }
         int k = 0;
         for (int w : { x, y })
         {
@@ -4716,8 +4752,14 @@ std::string DaycareSelfTest(const std::string& path)
         if (Gen3(o.kind)) FlagSet(o, o.kind == G35::FRLG ? 0x266 : 0x86, false);
         else if (Gen4(o.kind)) Put32(o.d + c.seed, 0);
         else o.d[c.seed] = (u8)(o.d[c.seed] & ~1);
+        if (force) EggReady(o, c);
         o.save->d->changed = true;
         if (!Commit(*o.save, err)) return "commit: " + err;
+        if (force)
+        {
+            const Daycare f = DaycareOf(path);
+            return "the same one twice: mons " + std::to_string(f.mons.size()) + ", egg " + (f.eggWaiting ? "yes" : "no") + ", can breed " + (f.canBreed ? "yes (wrong)" : "no (right)");
+        }
     }
     const Daycare a = DaycareOf(path);
     std::string out = "in the Day Care:";
@@ -4750,9 +4792,13 @@ std::string ExtrasSelfTest(const std::string& path)
     out += std::string(", daycare ") + (dc.ok ? "yes" : "no") + " mons " + std::to_string(dc.mons.size());
     for (const DaycareMon& m : dc.mons) out += " [" + std::to_string(m.species) + " Lv " + std::to_string(m.level) + "->" + std::to_string(m.levelNow) + " g" + std::to_string(m.gender) + "]";
     out += std::string(" egg ") + (dc.eggWaiting ? "yes" : "no") + " breed " + (dc.canBreed ? "yes" : "no");
-    const std::vector<std::vector<HofMon>> hof = HallOfFame(path);
+    const std::vector<HofTeam> hof = HallOfFame(path);
     out += ", hof " + std::to_string(hof.size());
-    if (!hof.empty()) { out += " latest"; for (const HofMon& m : hof.back()) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level); }
+    if (!hof.empty())
+    {
+        out += " latest " + std::to_string(hof.back().year) + "-" + std::to_string(hof.back().month) + "-" + std::to_string(hof.back().day);
+        for (const HofMon& m : hof.back().mons) out += " " + std::to_string(m.species) + "/" + std::to_string(m.level);
+    }
     const std::vector<Roamer> ro = Roamers(path);
     out += ", roamers " + std::to_string(ro.size());
     for (const Roamer& r : ro) out += " " + std::to_string(r.species) + "/" + std::to_string(r.level) + (r.active ? "a" : "x");

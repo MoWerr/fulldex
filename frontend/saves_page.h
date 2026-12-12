@@ -446,6 +446,7 @@ struct SvPanel
     int loaded = 0; // (bits: 1 flags, 2 Hall of Fame, 4 roamers, 8 Day Care)
     std::vector<PokemonHub::EventFlag> flags;
     std::vector<std::vector<SvHofMon>> hof; // (the newest first)
+    std::vector<std::string> hofDate;       // (when each became Champion, "18 Sep 2021"; "" not kept)
     std::vector<PokemonHub::Roamer> roamers;
     PokemonHub::Daycare dc;
     char tab = 0;      // (Event Flags' kind shown; 0: the first it has)
@@ -474,9 +475,31 @@ inline void SvPanelLoad(int id)
     else if (id == SV_HOF)
     {
         p.hof.clear();
-        if (!s.ds) p.hof = SavesHallOfFame(s.save);
-        else for (const auto& t : PokemonHub::HallOfFame(s.save)) { p.hof.emplace_back(); for (const auto& m : t) p.hof.back().push_back({ m.species, m.level }); }
+        p.hofDate.clear();
+        // (The date in the player's language: "18 Sep 2021", "18 sept. 2021", "2021年9月18日".)
+        auto when = [](int y, int m, int d) -> std::string {
+            const std::string l = HubLangCode(), Y = std::to_string(y), M = std::to_string(m), D = std::to_string(d);
+            if (l == "ja" || l == "zh") return Y + "å¹´" + M + "æ" + D + "æ¥";
+            if (l == "ko") return Y + "ë " + M + "ì " + D + "ì¼";
+            static const char* const en[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+            static const char* const es[] = { "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic" };
+            static const char* const it[] = { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" };
+            static const char* const fr[] = { "janv.", "fÃ©vr.", "mars", "avr.", "mai", "juin", "juil.", "aoÃ»t", "sept.", "oct.", "nov.", "dÃ©" "c." };
+            static const char* const de[] = { "Jan.", "Feb.", "MÃ¤rz", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez." };
+            static const char* const pt[] = { "jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez." };
+            const char* const* t = l == "es" ? es : l == "it" ? it : l == "fr" ? fr : l == "de" ? de : l == "pt" ? pt : en;
+            return (l == "de" ? D + ". " : D + " ") + t[m - 1] + " " + Y;
+        };
+        if (!s.ds) { p.hof = SavesHallOfFame(s.save); p.hofDate.resize(p.hof.size()); }
+        else
+            for (const auto& t : PokemonHub::HallOfFame(s.save))
+            {
+                p.hof.emplace_back();
+                for (const auto& m : t.mons) p.hof.back().push_back({ m.species, m.level });
+                p.hofDate.push_back(t.month ? when(t.year, t.month, t.day) : std::string());
+            }
         std::reverse(p.hof.begin(), p.hof.end());
+        std::reverse(p.hofDate.begin(), p.hofDate.end());
     }
     else if (id == SV_ROAMER)
     {
@@ -739,7 +762,9 @@ inline void SvDrawPanel(Canvas& c, bool solid, float u, int id, int dx, int dy, 
         {
             const int t = p.first + r, ry = y + r * (rh + rg);
             chosen(x0, ry, w0, rh, 14 * u, F.pact == t);
-            GT(c, x0 + (int)(16 * u), ry + (int)(20 * u), "Entry " + std::to_string((int)p.hof.size() - t), 14 * u, text, true);
+            const std::string entry = "Entry " + std::to_string((int)p.hof.size() - t);
+            GT(c, x0 + (int)(16 * u), ry + (int)(20 * u), entry, 14 * u, text, true);
+            if (t < (int)p.hofDate.size() && !p.hofDate[t].empty()) GT(c, x0 + (int)(16 * u) + GW(entry, 14 * u, true) + (int)(12 * u), ry + (int)(20 * u), p.hofDate[t], 12 * u, hint, false);
             if (t == 0) { const std::string nw = "Newest"; const int nw2 = GW(nw, 11 * u, true) + (int)(18 * u); Glass::Round(c, x0 + w0 - nw2 - (int)(14 * u), ry + (int)(9 * u), nw2, (int)(22 * u), 11 * u, 0x24FFFFFFu); GT(c, x0 + w0 - nw2 - (int)(5 * u), ry + (int)(20 * u), nw, 11 * u, green, true); }
             const int slotW = (w0 - (int)(32 * u)) / 6, is = std::min((int)(64 * u), slotW - (int)(8 * u));
             for (size_t m = 0; m < p.hof[t].size() && m < 6; m++)
