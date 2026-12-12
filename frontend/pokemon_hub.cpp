@@ -2319,6 +2319,30 @@ std::unique_ptr<Save> Save::Open(const std::string& path, std::string& error, bo
         std::lock_guard<std::mutex> l(HackRomLock());
         gbaHack = HackRoms().count(path) != 0;
     }
+    // (The security key at 0xAC of the newest copy's first section: none in Ruby and Sapphire.)
+    auto G3Key = [](const std::vector<u8>& f) -> u32 {
+        u32 best = 0, key = 0;
+        for (size_t o = 0; o + 0x1000 <= std::min<size_t>(f.size(), 0x20000); o += 0x1000)
+            if (Rd16(&f[o + 0xFF4]) == 0 && Rd32(&f[o + 0xFF8]) == 0x08012025 && Rd32(&f[o + 0xFFC]) + 1 > best) { best = Rd32(&f[o + 0xFFC]) + 1; key = Rd32(&f[o + 0xAC]); }
+        return key;
+    };
+    if (gbaHack && size == 0x20000 && (s->d->sav->version() == GameVersion::R || s->d->sav->version() == GameVersion::S))
+    {
+        std::string rom;
+        {
+            std::lock_guard<std::mutex> l(HackRomLock());
+            auto it = HackRoms().find(path);
+            if (it != HackRoms().end()) rom = it->second;
+        }
+        std::string low;
+        for (char c : S(P(rom).filename())) low += (char)tolower((unsigned char)c);
+        if (low.find("emerald") != std::string::npos && G3Key(s->d->original) != 0)
+        {
+            auto e = std::shared_ptr<u8[]>(new u8[size]);
+            std::copy(s->d->original.begin(), s->d->original.begin() + size, e.get());
+            s->d->sav = std::make_unique<pksm::SavE>(e);
+        }
+    }
     if ((romHack || gbaHack) && GenNumber(s->d->sav->generation()) == 3 && size >= 0x20000) G3ProveWindows(*s->d, s->d->original);
     if (romHack && GenNumber(s->d->sav->generation()) == 3)
     {
