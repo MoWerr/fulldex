@@ -3641,6 +3641,9 @@ inline std::vector<HubGame> HubGamesScan()
         bool dup = false;
         for (const HubGame& h : r) if (h.path == p) dup = true;
         if (!dup) r.push_back({ ShortName(g), p, &g });
+#ifdef SSR_POKEMON_HUB
+        if (!dup && (g.platform == GBA || g.platform == DS) && IsHack(g) ) PokemonHub::Save::SetHackRom(p, g.rom);
+#endif
     }
     return r;
 }
