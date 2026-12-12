@@ -622,15 +622,29 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
             std::vector<std::string> fams;
             for (const Game& g : RomList())
             {
-                if (!g.known || (g.platform != DS && g.platform != GBA && g.platform != N3DS) || IsHack(g) || g.code.size() < 4) continue;
-                const std::string f = g.code.substr(0, 3);
+                if (!g.known || (g.platform != DS && g.platform != GBA && g.platform != N3DS) || IsHack(g) || (g.code.size() < 4 && g.platform != N3DS)) continue;
+                const std::string f = g.code.size() >= 3 ? g.code.substr(0, 3) : ShortName(g);
+                // (A 3DS game on the Switch is a native port: its game.3ds is in its folder beside the .nro.)
+                std::string romFile = g.rom;
+                if (g.platform == N3DS)
+                {
+                    std::string low = romFile;
+                    for (char& ch : low) ch = (char)tolower((unsigned char)ch);
+                    if (low.size() < 4 || (low.compare(low.size() - 4, 4, ".3ds") != 0 && low.compare(low.size() - 4, 4, ".cci") != 0))
+                    {
+                        std::error_code ec;
+                        const std::string dir = !g.folder.empty() ? g.folder : romFile.substr(0, romFile.find_last_of("/\\") == std::string::npos ? 0 : romFile.find_last_of("/\\"));
+                        if (std::filesystem::is_regular_file(std::filesystem::u8path(dir + "/game.3ds"), ec)) romFile = dir + "/game.3ds";
+                        else continue;
+                    }
+                }
                 if (f != "IPK" && f != "IPG" && f != "CPU" && f != "ADA" && f != "APA" && f != "IRB" && f != "IRA" && f != "IRE" && f != "IRD" &&
                     f != "AXV" && f != "AXP" && f != "BPE" && f != "BPR" && f != "BPG" && g.platform != N3DS) continue;
                 // (One of each game: HeartGold in two languages has the same places; the first in the list is read.)
                 bool dup = false;
                 for (const std::string& had : fams) if (had == f) dup = true;
                 fams.push_back(f);
-                if (!dup && roms.size() < 10) roms.push_back({ ShortName(g), g.rom });
+                if (!dup && roms.size() < 12) roms.push_back({ ShortName(g), romFile });
             }
             w.games = (int)roms.size();
         }
@@ -961,6 +975,9 @@ inline int DrawDexWhere(Canvas& c, float u, int sp, int x, int yy, int w, int bo
                     }
                     if (used < g.places.size()) line += "   +" + std::to_string(g.places.size() - used) + " " + LauncherText::Tr(g.places.size() - used == 1 ? "more place" : "more places");
                     GTFit(c, x + col, yy + 8 * u, line, 12 * u, pw, text, false);
+                    // (The ways met in the wild first; called for help in an SOS battle last.)
+                    const std::string sos = LauncherText::Tr("SOS Battle");
+                    std::stable_partition(g.ways.begin(), g.ways.end(), [&](const std::string& w) { return w != sos; });
                     std::string how;
                     for (size_t k = 0; k < g.ways.size(); k++) how += (k ? ", " : "") + g.ways[k];
                     if (g.low) how += "   \xC2\xB7   Lv " + std::to_string(g.low) + (g.high > g.low ? "-" + std::to_string(g.high) : std::string());
