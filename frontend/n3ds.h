@@ -1,4 +1,4 @@
-// Pokemon X, Y, Omega Ruby, Alpha Sapphire, Ultra Sun and Ultra Moon (3DS) in FullDex's game list.
+// Pokemon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun and Ultra Moon (3DS) in FullDex's game list.
 //
 // The games are the omega-nx programs, each in a folder of its own with its saves and settings:
 // FullDex lists them and starts them, and they come back to the list when the player quits.
@@ -96,6 +96,8 @@ inline const Title kTitles[] = {
     { "EK2A", "0004000000055E00", "POKEMON Y" },
     { "ECRA", "000400000011C400", "POKEMON OMEGA RUBY" },
     { "ECLA", "000400000011C500", "POKEMON ALPHA SAPPHIRE" },
+    { "BNDA", "0004000000164800", "POKEMON SUN" },
+    { "BNEA", "0004000000175E00", "POKEMON MOON" },
     { "A2AA", "00040000001B5000", "POKEMON ULTRA SUN" },
     { "A2BA", "00040000001B5100", "POKEMON ULTRA MOON" },
 };
@@ -486,24 +488,24 @@ inline Launcher::Game Make(const Title& t, const std::string& rom, const std::st
 // of the player's own and cloud saves use. SyncSave makes the two the same: whichever was written last
 // wins (a game played, or a save brought in by Import Save or cloud saves), the one it replaces backed up first.
 // (beforePlay: a backup of the save the game is about to start with, as the DS games make.)
-// (X and Y: 0x65600 bytes; Omega Ruby and Alpha Sapphire: 0x76000; Ultra Sun and Ultra Moon: 0x6CC00.)
-inline bool SaveSizeOk(uintmax_t n) { return n == 0x65600 || n == 0x76000 || n == 0x6CC00; }
+// (X and Y: 0x65600 bytes; Omega Ruby and Alpha Sapphire: 0x76000; Sun and Moon: 0x6BE00; Ultra Sun and Ultra Moon: 0x6CC00.)
+inline bool SaveSizeOk(uintmax_t n) { return n == 0x65600 || n == 0x76000 || n == 0x6BE00 || n == 0x6CC00; }
 inline std::string SaveName(const std::string& code)
 {
-    return code == "EKJA" ? "pokemonx.sav" : code == "EK2A" ? "pokemony.sav" : code == "ECLA" ? "alphasapphire.sav" : code == "A2AA" ? "ultrasun.sav" : code == "A2BA" ? "ultramoon.sav" : "omegaruby.sav";
+    return code == "EKJA" ? "pokemonx.sav" : code == "EK2A" ? "pokemony.sav" : code == "ECLA" ? "alphasapphire.sav" : code == "BNDA" ? "pokemonsun.sav" : code == "BNEA" ? "pokemonmoon.sav" : code == "A2AA" ? "ultrasun.sav" : code == "A2BA" ? "ultramoon.sav" : "omegaruby.sav";
 }
 // (A ROM hack's save is its own, named after its file as a DS hack's is: hack-pokemon-x-legacy.sav.)
 inline std::string SaveName(const Launcher::Game& g) { return g.hack ? Launcher::HackSave(g.rom) : SaveName(g.code); }
 // The game's folder in /switch on a Switch (the FullDex Builder's), and its program's name.
 inline std::string SwitchFolder(const std::string& code)
 {
-    return code == "EKJA" ? "pokemon-x" : code == "EK2A" ? "pokemon-y" : code == "ECLA" ? "pokemon-alpha-sapphire" : code == "A2AA" ? "pokemon-ultra-sun" : code == "A2BA" ? "pokemon-ultra-moon" : "omega-nx";
+    return code == "EKJA" ? "pokemon-x" : code == "EK2A" ? "pokemon-y" : code == "ECLA" ? "pokemon-alpha-sapphire" : code == "BNDA" ? "pokemon-sun" : code == "BNEA" ? "pokemon-moon" : code == "A2AA" ? "pokemon-ultra-sun" : code == "A2BA" ? "pokemon-ultra-moon" : "omega-nx";
 }
-// (The dump's size, as the notes say it: X, Y, Omega Ruby and Alpha Sapphire 2 GB, Ultra Sun and Ultra Moon 4 GB.)
-inline std::string DumpGb(const Launcher::Game& g) { return g.code == "A2AA" || g.code == "A2BA" ? "4" : "2"; }
+// (The dump's size, as the notes say it: X, Y, Omega Ruby and Alpha Sapphire 2 GB, Sun, Moon, Ultra Sun and Ultra Moon 4 GB.)
+inline std::string DumpGb(const Launcher::Game& g) { return g.code == "A2AA" || g.code == "A2BA" || g.code == "BNDA" || g.code == "BNEA" ? "4" : "2"; }
 inline std::string ProgramName(const std::string& code)
 {
-    return code == "EKJA" ? "Pokemon X" : code == "EK2A" ? "Pokemon Y" : code == "ECLA" ? "Pokemon Alpha Sapphire" : code == "A2AA" ? "Pokemon Ultra Sun" : code == "A2BA" ? "Pokemon Ultra Moon" : "Pokemon Omega Ruby";
+    return code == "EKJA" ? "Pokemon X" : code == "EK2A" ? "Pokemon Y" : code == "ECLA" ? "Pokemon Alpha Sapphire" : code == "BNDA" ? "Pokemon Sun" : code == "BNEA" ? "Pokemon Moon" : code == "A2AA" ? "Pokemon Ultra Sun" : code == "A2BA" ? "Pokemon Ultra Moon" : "Pokemon Omega Ruby";
 }
 inline std::string GameSave(const Launcher::Game& g) { return g.folder + "/data/user/savedata/" + IdOf(g) + "/main"; }
 inline bool ReadSave(const std::string& p, std::vector<unsigned char>& d)
