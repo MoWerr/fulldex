@@ -670,6 +670,7 @@ inline const std::vector<DexWild>* DexWhere(int species, int* games = nullptr)
     }
     if (start && getenv("SSR_EXTRAS_TEST")) // (tests: flags flipped and back, Day Care, Hall of Fame, roamers; copies only)
     {
+        (void)HubGames(); // (the hacks' ROMs told to the Hub, as the app has done before its saves page)
         const std::string all = getenv("SSR_EXTRAS_TEST");
         for (size_t a = 0; a < all.size();)
         {
