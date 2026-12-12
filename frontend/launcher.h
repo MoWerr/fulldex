@@ -3664,6 +3664,15 @@ inline bool HubOnLocked(const HubState& h) { return h.set.provider != "off" && !
 inline const char* HubProvider(const std::string& p) { return p == "google" ? "Google Drive" : p == "webdav" ? "WebDAV" : p == "folder" ? "A Synced Folder" : "Off"; }
 inline std::string HubSig() { return std::to_string(Hub().version.load()) + "." + std::to_string(HubLink::Version()); }
 inline std::string SettingSentence(const std::string& s); // (below: capitals made a sentence)
+// (Names SettingSentence keeps as written when it meets them in capitals: the games the Hub has open.)
+inline std::vector<std::string>& SentenceNames() { static std::vector<std::string> v; return v; }
+inline void SentenceName(const std::string& n)
+{
+    if (n.size() < 3) return; // (X and Y: too like other words)
+    for (const std::string& x : SentenceNames()) if (x == n) return;
+    SentenceNames().push_back(n);
+    std::sort(SentenceNames().begin(), SentenceNames().end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
+}
 // MOVE POKEMON (the Hub's second row): the Pokémon in a box of one of the player's games, and moving
 // one to another of them (pokemon_hub.h: the rules, the conversion, both saves backed up first).
 // Its rows: 0 the game they come from, 1 its box, 2 the game they go to, then that box's Pokémon.
@@ -3833,6 +3842,8 @@ inline void MoverOpenSaves(bool again = false)
     const auto t0 = std::chrono::steady_clock::now();
     if (again || !m.a || m.aPath != gs[m.from].path) { m.aPath = gs[m.from].path; m.aErr.clear(); m.a = PokemonHub::Save::Open(m.aPath, m.aErr, gs[m.from].hack); }
     if (again || !m.b || m.bPath != gs[m.to].path) { m.bPath = gs[m.to].path; m.bErr.clear(); m.b = PokemonHub::Save::Open(m.bPath, m.bErr, gs[m.to].hack); }
+    if (m.a) SentenceName(m.a->GameName());
+    if (m.b) SentenceName(m.b->GameName());
     const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
     if (ms > 50) fprintf(stderr, "[hub] saves opened in %lld ms: %s, %s\n", ms, m.aPath.c_str(), m.bPath.c_str());
     if (m.a && m.box != PokemonHub::PARTY) m.box = std::max(0, std::min(m.box, m.a->Boxes() - 1));
@@ -14130,6 +14141,32 @@ struct SettingsPage
 inline std::string SettingSentence(const std::string& s)
 {
     for (char ch : s) if (ch >= 'a' && ch <= 'z') return s;
+    {
+        // (A game's name in it: kept as written, by a mark in its place while the rest is made a sentence.)
+        std::vector<std::string> kept;
+        std::string t = s;
+        for (const std::string& n : SentenceNames())
+        {
+            std::string up;
+            for (char ch : n) up += (ch >= 'a' && ch <= 'z') ? (char)(ch - 'a' + 'A') : ch;
+            for (size_t at = t.find(up); at != std::string::npos; at = t.find(up))
+            {
+                kept.push_back(n);
+                t.replace(at, up.size(), std::string(kept.size(), '\x01') + "\x02");
+            }
+        }
+        if (!kept.empty())
+        {
+            std::string r = SettingSentence(t);
+            for (size_t k = kept.size(); k-- > 0;)
+            {
+                const std::string mark = std::string(k + 1, '\x01') + "\x02";
+                const size_t at = r.find(mark);
+                if (at != std::string::npos) r.replace(at, mark.size(), kept[k]);
+            }
+            return r;
+        }
+    }
     static const char* const keep[] = { "FPS", "HUD", "GBA", "DS", "3D", "2D", "PC", "OK", "B", "X", "L", "R", "ZL", "ZR", "MB", "GPU",
                                         "CPU", "JIT", "LCD", "ROM", "ROMS", "SD", "HOME", "USB", "AUTO", "PS", "NDS", "UI", "4X", "2X", "16:9", "API",
                                         // (game codes, file kinds and the like)
