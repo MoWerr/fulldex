@@ -1138,7 +1138,7 @@ inline Element Crop(int screen, int sx, int sy, int sw, int sh)
     return { screen, sx, sy, sw, sh, 0, 0, 1.0f, 0, 255, false };
 }
 
-// The bottom screen on a display of its own (a dual-screen handheld's second display, EXTRA TOUCH):
+// The bottom screen on a display of its own (a dual-screen handheld's second display, DUAL SCREEN WIDE):
 // the merged view is the top screen alone, as a DS's top screen is. A scene with any piece of the
 // bottom screen, or of a picture made from it (the Pokedex's covers and pages, the kept tab), becomes
 // the top screen at full height, the widened world still beside it where the scene had one. Menus

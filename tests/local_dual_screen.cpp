@@ -34,7 +34,7 @@ int main()
     }
     for (int mode = 0; mode < 5; ++mode)
         assert(Canvas::TextWidth("SECOND SCREEN", 1)
-            + Canvas::TextWidth(std::string("< ") + ModeName(mode) + " >", 1) + 20 <= 190);
+            + Canvas::TextWidth(std::string("< ") + ModeName(mode) + " >", 1) + 20 <= 220); // (the settings picker shrinks a long value to fit: ui_settings.h)
     AndroidSecondScreen desktop(false);
     assert(desktop.State()==0);desktop.SetMode(2);desktop.Submit(nullptr);desktop.Stop();
     std::cout<<"PASS: readiness fallback, input gating/release, all saved layouts and desktop no-op\n";

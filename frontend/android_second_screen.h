@@ -9,11 +9,11 @@ constexpr uint64_t AcceptingFrames = 1ULL << 33;
 inline int Mode(uint64_t state) { return (state >> 28) & 7; }
 inline const char* ModeName(int mode)
 {
-    return mode == 4 ? "COMPANION" : mode == 3 ? "DS SWAPPED" : mode == 2 ? "DS SPLIT" : mode == 1 ? "EXTRA TOUCH" : "OFF";
+    return mode == 4 ? "COMPANION" : mode == 3 ? "DS SWAPPED" : mode == 2 ? "DS SPLIT" : mode == 1 ? "DUAL SCREEN WIDE" : "OFF";
 }
 inline bool Physical(uint64_t state) { return (state & Ready) && (Mode(state) == 2 || Mode(state) == 3); }
 inline bool Swapped(uint64_t state) { return (state & Ready) && Mode(state) == 3; }
-// EXTRA TOUCH: the bottom screen is on the second display while this one keeps its layout (#340).
+// DUAL SCREEN WIDE: the bottom screen is on the second display, and this one shows the merged widescreen view (#340).
 inline bool BottomShown(uint64_t state) { return (state & Ready) && Mode(state) == 1; }
 inline bool Touch(uint64_t state, int& x, int& y)
 {

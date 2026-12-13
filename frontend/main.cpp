@@ -7804,7 +7804,7 @@ int main(int argc, char** argv)
             section("SCREEN & LAYOUT", Glass::I_MONITOR);
 #if defined(__ANDROID__) && defined(SSR_PC_LAUNCHER)
             picker(M_SECOND_SCREEN, "SECOND SCREEN", Glass::I_SCREENS, Menu::P_SECOND,
-                   { "OFF", "EXTRA TOUCH", "DS SPLIT", "DS SWAPPED", "COMPANION" }, DsDisplayState::Mode(secondDisplay.State()),
+                   { "OFF", "DUAL SCREEN WIDE", "DS SPLIT", "DS SWAPPED", "COMPANION" }, DsDisplayState::Mode(secondDisplay.State()),
                    "What a second display shows, on dual-screen phones and handhelds.",
                    "DS Split puts the bottom screen on the second display, like a real DS.");
 #endif
@@ -14582,6 +14582,10 @@ int main(int argc, char** argv)
             if (battleLayoutOn != was) { was = battleLayoutOn; fprintf(stderr, "[layout] battle layout %s (%s)\n", was ? "on" : "off", cfg.battleLayout.c_str()); }
         }
         if (DsDisplayState::Physical(secondScreenState)) effectiveLayout.mode = DsDisplayState::Swapped(secondScreenState) ? LayoutMode::Bottom : LayoutMode::Top;
+        // (DUAL SCREEN WIDE: the widescreen view on this display whatever LAYOUT or BATTLE LAYOUT say, as the bottom screen
+        // is on the second display. Not for a build with one screen, whose ROM says what it shows, nor for a layout given
+        // on the command line.)
+        else if (DsDisplayState::BottomShown(secondScreenState) && !singleScreenRom && !opt.layoutGiven) effectiveLayout.mode = LayoutMode::Merged;
         auto placeScreens = [&]() {
             const int controlPanel = touchPadUsed && touchPad.visible && effectiveLayout.mode == LayoutMode::Vertical
                                    ? TouchPad::PortraitHeight(outW, outH) : 0;
@@ -16449,7 +16453,7 @@ int main(int argc, char** argv)
                 }
             }
         }
-        // (EXTRA TOUCH on a dual-screen handheld: the bottom screen is on the second display already.)
+        // (DUAL SCREEN WIDE on a dual-screen handheld: the bottom screen is on the second display already.)
         if (merged && DsDisplayState::BottomShown(secondScreenState)) MergedTopScreenOnly(scene);
         MergedPrepareEdgeWindows(scene, screenImages);
         sceneMark(1);
@@ -17025,8 +17029,9 @@ int main(int argc, char** argv)
         }
         // Platinum's Pokedex list: name the face buttons on SEARCH, SWITCH and CHECK, as the
         // connected pad prints them (Xbox, PlayStation or Nintendo). Hidden with no pad, and
-        // on a phone while the on-screen buttons are up (Android's own keys look like a pad).
-        if (merged && !paused && g_ptDexBtns && !pads.Empty() && !(touchPadUsed && touchPad.visible))
+        // on a phone while the on-screen buttons are up (Android's own keys look like a pad), and while the touch screen
+        // is on the second display (DUAL SCREEN WIDE: its buttons are not on this one).
+        if (merged && !paused && g_ptDexBtns && !DsDisplayState::BottomShown(secondScreenState) && !pads.Empty() && !(touchPadUsed && touchPad.visible))
         {
             const Element* body = nullptr;
             for (const Element& e : scene.items)

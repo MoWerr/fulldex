@@ -1,5 +1,5 @@
 // ROM-free regression for #340: a dual-screen handheld with the bottom screen on its second display
-// (EXTRA TOUCH) and the merged widescreen view on its own screen. Menus that the merged view lays out
+// (DUAL SCREEN WIDE) and the merged widescreen view on its own screen. Menus that the merged view lays out
 // with both screens (Black 2's Bag and Summary, a screen shown alone, a corner panel) show only the
 // top screen there. Build with C++17 and SDL2 headers.
 #include "merged.h"
@@ -23,7 +23,7 @@ int main()
     using namespace DsDisplayState;
     // Which second-display states put the bottom screen there while this screen keeps its layout.
     assert(!BottomShown(0));
-    assert(!BottomShown(1ULL << 28));                  // EXTRA TOUCH before its first frame is shown
+    assert(!BottomShown(1ULL << 28));                  // DUAL SCREEN WIDE before its first frame is shown
     assert(BottomShown((1ULL << 28) | Ready));
     assert(BottomShown((1ULL << 28) | Ready | AcceptingFrames | (1ULL << 24)));
     assert(!BottomShown(Ready));                       // OFF
@@ -114,5 +114,5 @@ int main()
         (void)keep;
     }
     assert(changedScenes == 4 * 8);
-    std::cout << "PASS: EXTRA TOUCH shows the top screen alone in " << changedScenes << " merged menu scenes; top-only scenes untouched\n";
+    std::cout << "PASS: DUAL SCREEN WIDE shows the top screen alone in " << changedScenes << " merged menu scenes; top-only scenes untouched\n";
 }

@@ -729,7 +729,7 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
         }
         break;
     }
-    case Menu::P_SECOND: // OFF, EXTRA TOUCH, DS SPLIT, DS SWAPPED, COMPANION: the phone's screen over its second display
+    case Menu::P_SECOND: // OFF, DUAL SCREEN WIDE, DS SPLIT, DS SWAPPED, COMPANION: the phone's screen over its second display
     {
         const int mh = (int)(ih * 0.54f), sh = ih - mh - gap * 2;
         int mx, my, mw, mh2, sx, sy, sw, sh2;
@@ -740,8 +740,9 @@ inline void Picture(Canvas& c, int kind, int art, int x, int y, int w, int h, fl
         else
         {
             WideTop(c, mx, my, mw, mh2, 2 * k);
+            // (DUAL SCREEN WIDE, art 1: the touch screen is on the second display, so not in a corner of this one.)
             const int bw = (int)(mw * 0.3f), bh = (int)(bw / ds);
-            Inset(c, Bottom(c), mx + mw - bw - gap, my + mh2 - bh - gap, bw, bh, k);
+            if (art != 1) Inset(c, Bottom(c), mx + mw - bw - gap, my + mh2 - bh - gap, bw, bh, k);
         }
         if (art == 1 || art == 2) Whole(c, Bottom(c), sx, sy, sw, sh2, 2 * k);
         else if (art == 3) Whole(c, Top(c), sx, sy, sw, sh2, 2 * k);
