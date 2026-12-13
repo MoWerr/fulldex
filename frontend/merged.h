@@ -1138,6 +1138,29 @@ inline Element Crop(int screen, int sx, int sy, int sw, int sh)
     return { screen, sx, sy, sw, sh, 0, 0, 1.0f, 0, 255, false };
 }
 
+// The bottom screen on a display of its own (a dual-screen handheld's second display, EXTRA TOUCH):
+// the merged view is the top screen alone, as a DS's top screen is. A scene with any piece of the
+// bottom screen, or of a picture made from it (the Pokedex's covers and pages, the kept tab), becomes
+// the top screen at full height, the widened world still beside it where the scene had one. Menus
+// such as Black 2's Bag and Summary then no longer split the view into both screens, shrink the
+// touch screen into a corner or show it alone (#340). True if the scene was changed.
+inline bool MergedTopScreenOnly(Scene& scene)
+{
+    if (std::none_of(scene.items.begin(), scene.items.end(), [](const Element& e) { return e.screen >= 1; }))
+        return false;
+    scene.items = { FullScreen(0) };
+    if (!scene.wide) scene.softBars = true;
+    if (scene.bgScreen >= 1) scene.bgScreen = -1;
+    for (int s = 0; s < 2; s++)
+    {
+        scene.extraRows[s] = 0;
+        scene.redrawSkip[s] = -1;
+        scene.redrawUnscroll[s] = -1;
+    }
+    scene.black2MegaShown = false;
+    return true;
+}
+
 // A battle's question ("Use next Pokemon?") stays at full size on the top screen. The two
 // answers from the touch screen sit at the right end of the message bar, under the text,
 // so nothing covers the battle or the question.

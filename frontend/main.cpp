@@ -16449,6 +16449,8 @@ int main(int argc, char** argv)
                 }
             }
         }
+        // (EXTRA TOUCH on a dual-screen handheld: the bottom screen is on the second display already.)
+        if (merged && DsDisplayState::BottomShown(secondScreenState)) MergedTopScreenOnly(scene);
         MergedPrepareEdgeWindows(scene, screenImages);
         sceneMark(1);
         // A picture in 2D covering the world (Black 2's Surf and Fly cut-ins; the snapshot of the world that
