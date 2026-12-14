@@ -171,6 +171,13 @@ if [ -n "$ICON" ]; then
 <key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array><key>CFBundleIconName</key><string>AppIcon</string></dict></dict>"
 fi
 PLATFORM=iPhoneOS; [ "$SDK" = iphonesimulator ] && PLATFORM=iPhoneSimulator
+# The app's version and build number, which AltStore and SideStore compare with their source to
+# offer an update: CFBundleShortVersionString is FullDex's version (frontend/version.h,
+# FULLDEX_VERSION) and CFBundleVersion comes from it (1.9.3 is 10903). Until now every release
+# said 1.0 (1), so no release looked newer than the one before. tools/ios/bundle_version.py.
+IOS_VERSION_VARS="$(python3 tools/ios/bundle_version.py --shell)" || fail "could not work out the app's version (tools/ios/bundle_version.py)"
+eval "$IOS_VERSION_VARS"
+say "App version $IOS_SHORT_VERSION ($IOS_BUILD_VERSION), from $IOS_VERSION_SOURCE"
 cat > "$APP/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -181,8 +188,8 @@ cat > "$APP/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>io.github.mamesj.pokemonds</string>
 <key>CFBundleExecutable</key><string>pokemon-ds-wide</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$IOS_SHORT_VERSION</string>
+<key>CFBundleVersion</key><string>$IOS_BUILD_VERSION</string>
 <key>CFBundleSupportedPlatforms</key><array><string>$PLATFORM</string></array>
 <key>MinimumOSVersion</key><string>$MIN_IOS</string>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
@@ -212,6 +219,7 @@ $GBA_DOCS
 </dict></plist>
 PLIST
 plutil -lint "$APP/Info.plist"
+python3 tools/ios/bundle_version.py --check "$APP/Info.plist" || fail "the app's Info.plist does not carry FullDex's version"
 lipo -archs "$APP/pokemon-ds-wide" | grep -qw "$ARCH" || fail "the program is not built for $ARCH"
 # Signed "ad hoc" (no Apple ID): the Simulator wants it; a sideloading tool signs the .ipa again
 # with the player's own.
@@ -238,5 +246,6 @@ bad += [n for n in names if '/3ds/' in n and re.search(r'\.(3ds|cci|cia|cxi|sav|
 if bad: sys.exit('unexpected files in the iOS download: %s' % bad)
 print('ok: %s (%d entries)' % (sys.argv[1].split('/')[-1], len(names)))
 PY
+python3 tools/ios/bundle_version.py --check "$IPA" || fail "the .ipa's Info.plist does not carry FullDex's version"
 python3 tools/updater/write_checksums.py "$DIST" --build "pokemon-ds-wide-ios.ipa=$BUILD/fulldex-build-id.txt"
 say "Done: $IPA"

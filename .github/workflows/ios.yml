@@ -60,6 +60,8 @@ jobs:
           ls inputs
       - name: GBA games (mGBA and the widescreen patches, when the inputs include them)
         run: bash tools/apple/fetch_gba.sh inputs
+      - name: The app's version, before the long build
+        run: python3 tools/ios/bundle_version.py --shell
       - run: tools/ios/build_all.sh inputs/build-gen-tables inputs/box-art inputs/icon.jpg
         env:
           SSR_IOS_TARGET: ${{ matrix.target }}
@@ -71,6 +73,16 @@ jobs:
           echo '5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165  scene-check/SDL2.tar.gz' | shasum -a 256 -c -
           tar -xzf scene-check/SDL2.tar.gz -C scene-check
           python tools/ios/check_scene_integration.py scene-check/SDL2-2.32.10
+      - name: Check the app's version and build number
+        run: |
+          # CFBundleShortVersionString must be FullDex's version and CFBundleVersion its build
+          # number (tools/ios/bundle_version.py), or AltStore and SideStore do not see an update.
+          # Prints version=, buildVersion= and bundleIdentifier= for the AltStore source entry.
+          if [ "${{ matrix.target }}" = simulator ]; then
+            python3 tools/ios/bundle_version.py --check "build-ios-dist/Pokemon Fulldex.app"
+          else
+            python3 tools/ios/bundle_version.py --check build-ios-dist/pokemon-ds-wide-ios.ipa
+          fi
       - name: Archive the simulator app
         if: matrix.target == 'simulator'
         run: ditto -c -k --sequesterRsrc --keepParent "build-ios-dist/Pokemon Fulldex.app" "build-ios-dist/pokemon-fulldex-simulator-${{ matrix.arch }}.zip"

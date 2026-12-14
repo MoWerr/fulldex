@@ -237,6 +237,16 @@ tools/ios/build_all.sh build-gen-tables [art-folder] [icon]
 
 The Mac build writes `build-mac-dist/pokemon-ds-wide-pc-macos-<arm64|x86_64>.zip`; the iOS
 build writes `build-ios-dist/pokemon-ds-wide-ios.ipa` (unsigned, for sideloading).
+
+The iOS app's `Info.plist` gets its version from `frontend/version.h` (`FULLDEX_VERSION`):
+`CFBundleShortVersionString` is that version (for example `1.9.3`), and `CFBundleVersion` is
+`major * 10000 + minor * 100 + patch` (`10903`; `1.9` counts as `1.9.0`, and minor and patch
+must be below 100). The number only goes up from one release to the next, and is above the
+`1` that 1.9.2 and earlier shipped with, so AltStore and SideStore see each new release as an
+update. `SSR_IOS_VERSION=X.Y.Z` overrides the version for a test build. `build_all.sh` checks
+the app and the .ipa, and the iOS workflow checks again and prints `version=`,
+`buildVersion=` and `bundleIdentifier=` for the AltStore source entry, which must use the same
+values (`tools/ios/bundle_version.py`). Bump `frontend/version.h` before building a release.
 `tools/apple/fetch_gba.sh` prepares the GBA games on Apple hosts: this checkout's `gba/`, the pinned mGBA with its patch, and the widescreen patches from the inputs' `gba-patches/` (every patch the PC build has, the ROM hacks' too; without it, only the base games' in `gba/wide-patches/`). CI runs the compile
 checks; see `.github/workflows/mac.yml` and `ios.yml`.
 
