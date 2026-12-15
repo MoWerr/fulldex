@@ -1,0 +1,44 @@
+# ANGLE (OpenGL ES on Metal) for FullDex for iPhone: libEGL and libGLESv2 as iOS device frameworks.
+# Pinned to the ANGLE that Chrome for iOS ships (Stable). Runs on a push to this branch.
+name: ANGLE for iOS
+on:
+  push:
+    branches: [ci/angle-ios]
+  workflow_dispatch:
+jobs:
+  angle:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - name: depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"
+          echo "$HOME/depot_tools" >> "$GITHUB_PATH"
+      - name: ANGLE (Chrome for iOS Stable's)
+        run: |
+          H=$(curl -s "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=iOS&num=1" | python3 -c "import sys,json; print(json.load(sys.stdin)[0]['hashes']['angle'])")
+          echo "ANGLE $H"; echo "$H" > angle-hash.txt
+          mkdir angle && cd angle
+          git init -q && git remote add origin https://chromium.googlesource.com/angle/angle
+          git fetch -q --depth 1 origin "$H" && git checkout -q FETCH_HEAD
+          python3 scripts/bootstrap.py
+          gclient sync --no-history --shallow -j 8
+      - name: Build (device arm64, Metal only)
+        run: |
+          cd angle
+          gn gen out/ios --args='target_os="ios" target_cpu="arm64" target_environment="device" ios_deployment_target="14.0" ios_enable_code_signing=false is_debug=false is_component_build=false angle_enable_metal=true angle_enable_gl=false angle_enable_vulkan=false angle_enable_swiftshader=false angle_build_tests=false'
+          ninja -C out/ios libEGL libGLESv2
+      - name: Package
+        run: |
+          mkdir -p dist/include
+          cp -R angle/out/ios/libEGL.framework angle/out/ios/libGLESv2.framework dist/
+          cp -R angle/include/EGL angle/include/KHR angle/include/GLES2 angle/include/GLES3 dist/include/
+          cp angle/LICENSE dist/ANGLE-LICENSE; cp angle-hash.txt dist/
+          file dist/*.framework/lib*; ls -la dist/*.framework
+          tar -C dist -cJf angle-ios.tar.xz .
+          shasum -a 256 angle-ios.tar.xz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angle-ios
+          path: angle-ios.tar.xz
+          retention-days: 3
