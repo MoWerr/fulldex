@@ -1003,6 +1003,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Kurzbefehle öffnen
 Tap a row to change it, or drag its slider.	Tippe auf eine Zeile, um sie zu ändern, oder ziehe ihren Regler.
 Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos zu wählen.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Der Code ist kopiert und Googles Seite ist offen: füge den Code dort ein, erlaube Fulldex und komm dann zurück.
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -2006,6 +2007,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Abrir Atajos
 Tap a row to change it, or drag its slider.	Toca una fila para cambiarla o arrastra su control deslizante.
 Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -3009,6 +3011,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Ouvrir Raccourcis
 Tap a row to change it, or drag its slider.	Touchez une ligne pour la modifier, ou faites glisser son curseur.
 Tap Picture to choose one of your photos.	Touchez Image pour choisir une de vos photos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Le code est copié et la page de Google est ouverte : collez-y le code, autorisez Fulldex, puis revenez.
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -4012,6 +4015,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Apri Comandi
 Tap a row to change it, or drag its slider.	Tocca una riga per cambiarla, o trascina il suo cursore.
 Tap Picture to choose one of your photos.	Tocca Immagine per scegliere una delle tue foto.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Il codice è copiato e la pagina di Google è aperta: incolla lì il codice, consenti Fulldex, poi torna qui.
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -5015,6 +5019,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	ショートカットを開く
 Tap a row to change it, or drag its slider.	行をタップして変更するか、スライダーをドラッグします。
 Tap Picture to choose one of your photos.	「画像」をタップして写真を選びます。
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	コードをコピーし、Googleのページを開きました。そこにコードを貼り付けてFulldexを許可し、戻ってきてください。
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -6018,6 +6023,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	단축어 열기
 Tap a row to change it, or drag its slider.	행을 탭해 바꾸거나 슬라이더를 끄세요.
 Tap Picture to choose one of your photos.	사진을 고르려면 이미지를 탭하세요.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	코드를 복사하고 Google 페이지를 열었어요. 그곳에 코드를 붙여 넣고 Fulldex를 허용한 다음 돌아오세요.
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -7006,6 +7012,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	Abrir Atalhos
 Tap a row to change it, or drag its slider.	Toque numa linha para mudá-la ou arraste o controle deslizante.
 Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das suas fotos.
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	O código foi copiado e a página do Google está aberta: cole o código lá, permita o Fulldex e volte.
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -8009,6 +8016,7 @@ A link that starts this game is copied. In the Shortcuts app, make a new shortcu
 Open Shortcuts	打开快捷指令
 Tap a row to change it, or drag its slider.	轻点一行即可更改,或拖动它的滑块。
 Tap Picture to choose one of your photos.	轻点“图片”选择你的一张照片。
+The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	代码已复制,Google 页面已打开:在那里粘贴代码,允许 Fulldex,然后回来。
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {
