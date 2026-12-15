@@ -829,7 +829,6 @@ Add Your Games	Añade tus juegos
 Done	Hecho
 Add ROMs	Añadir ROMs
 Put your ROMs (.nds, .gba and .3ds files) in a folder on this device, then choose that folder. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en una carpeta de este dispositivo y luego elige esa carpeta. Aparecerán aquí solas.
-Put your ROMs in the Files app: On My iPhone (or iPad) > Pokemon DS Widescreen > roms. They show up here by themselves.	Pon tus ROMs en la app Archivos: En mi iPhone (o iPad) > Pokemon DS Widescreen > roms. Aparecerán aquí solas.
 Put your ROMs in the roms folder beside FullDex on your SD card. They show up here by themselves.	Pon tus ROMs en la carpeta roms junto a FullDex en tu tarjeta SD. Aparecerán aquí solas.
 Put your ROMs (.nds, .gba and .3ds files) in your ROMs folder, or choose another. They show up here by themselves.	Pon tus ROMs (archivos .nds, .gba y .3ds) en tu carpeta de ROMs o elige otra. Aparecerán aquí solas.
 SET UP AGAIN	CONFIGURAR DE NUEVO
@@ -993,3 +992,5 @@ Play (Emulator)	Jugar (emulador)
 Delete Native Build	Borrar versión nativa
 Delete {}'s Native Build?	¿Borrar la versión nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex vuelve a jugar a {} en el emulador, como antes de crearlo. Tu partida se conserva. Poner en este PC lo vuelve a crear cuando quieras.
+Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Elige tus ROMs (.nds, .gba, .gb o .zip) desde Archivos, iCloud Drive u otra app, o abre una con FullDex. También pueden ir en la app Archivos: En mi iPhone (o iPad) > Pokemon Fulldex > roms.
+Choose ROMs	Elegir ROMs
