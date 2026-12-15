@@ -999,6 +999,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	ROMs auswählen
 Add Games To This Tab From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu diesem Tab hinzu (auf ein Spiel tippen)
 Add Games To Home From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu Start hinzu (auf ein Spiel tippen)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Ein Link, der dieses Spiel startet, ist kopiert. Erstelle in der Kurzbefehle-App einen neuen Kurzbefehl mit der Aktion „URLs öffnen“, füge den Link ein und wähle dann im Menü des Kurzbefehls „Zum Home-Bildschirm“.
+Open Shortcuts	Kurzbefehle öffnen
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -1998,6 +2000,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Elegir ROMs
 Add Games To This Tab From A Game's Menu (Tap A Game)	Añade juegos a esta pestaña desde el menú de un juego (toca un juego)
 Add Games To Home From A Game's Menu (Tap A Game)	Añade juegos al inicio desde el menú de un juego (toca un juego)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Se ha copiado un enlace que abre este juego. En la app Atajos, crea un atajo nuevo con la acción Abrir URL, pega el enlace y elige Añadir a pantalla de inicio en el menú del atajo.
+Open Shortcuts	Abrir Atajos
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -2997,6 +3001,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Choisir des ROMs
 Add Games To This Tab From A Game's Menu (Tap A Game)	Ajoutez des jeux à cet onglet depuis le menu d'un jeu (touchez un jeu)
 Add Games To Home From A Game's Menu (Tap A Game)	Ajoutez des jeux à l'accueil depuis le menu d'un jeu (touchez un jeu)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Un lien qui lance ce jeu est copié. Dans l'app Raccourcis, créez un raccourci avec l'action Ouvrir les URL, collez le lien, puis choisissez Sur l'écran d'accueil dans le menu du raccourci.
+Open Shortcuts	Ouvrir Raccourcis
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -3996,6 +4002,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Scegli ROM
 Add Games To This Tab From A Game's Menu (Tap A Game)	Aggiungi giochi a questa scheda dal menu di un gioco (tocca un gioco)
 Add Games To Home From A Game's Menu (Tap A Game)	Aggiungi giochi alla Home dal menu di un gioco (tocca un gioco)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	È stato copiato un link che avvia questo gioco. Nell'app Comandi crea un nuovo comando con l'azione Apri URL, incolla il link, poi scegli Aggiungi a schermata Home dal menu del comando.
+Open Shortcuts	Apri Comandi
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -4995,6 +5003,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	ROMを選ぶ
 Add Games To This Tab From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、このタブにゲームを追加できます
 Add Games To Home From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、ホームにゲームを追加できます
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	このゲームを始めるリンクをコピーしました。ショートカットAppで「URLを開く」アクションの新しいショートカットを作り、リンクを貼り付けて、ショートカットのメニューから「ホーム画面に追加」を選んでください。
+Open Shortcuts	ショートカットを開く
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -5994,6 +6004,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	ROM 고르기
 Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
 Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	이 게임을 시작하는 링크를 복사했어요. 단축어 앱에서 URL 열기 동작으로 새 단축어를 만들고 링크를 붙여 넣은 다음, 단축어 메뉴에서 홈 화면에 추가를 고르세요.
+Open Shortcuts	단축어 열기
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -6978,6 +6990,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	Escolher ROMs
 Add Games To This Tab From A Game's Menu (Tap A Game)	Adicione jogos a esta aba pelo menu de um jogo (toque em um jogo)
 Add Games To Home From A Game's Menu (Tap A Game)	Adicione jogos ao Início pelo menu de um jogo (toque em um jogo)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	Um link que inicia este jogo foi copiado. No app Atalhos, crie um atalho novo com a ação Abrir URLs, cole o link e escolha Adicionar à Tela de Início no menu do atalho.
+Open Shortcuts	Abrir Atalhos
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -7977,6 +7991,8 @@ Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another a
 Choose ROMs	选择 ROM
 Add Games To This Tab From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到此标签页(轻点游戏)
 Add Games To Home From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到主页(轻点游戏)
+A link that starts this game is copied. In the Shortcuts app, make a new shortcut with the Open URLs action, paste the link, then choose Add to Home Screen from the shortcut's menu.	已复制启动这个游戏的链接。在“快捷指令”应用中用“打开 URL”操作新建快捷指令,粘贴链接,然后在快捷指令的菜单中选择“添加到主屏幕”。
+Open Shortcuts	打开快捷指令
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {
