@@ -997,6 +997,8 @@ Delete {}'s Native Build?	Native Version von {} löschen?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex spielt {} wieder im Emulator, wie vor dem Erstellen. Dein Spielstand bleibt. Mit „Auf diesen PC“ kannst du es jederzeit neu erstellen.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Wähle deine ROMs (.nds, .gba, .gb oder .zip) aus Dateien, iCloud Drive oder einer anderen App, oder öffne eine mit FullDex. Sie können auch in die Dateien-App: Auf meinem iPhone (oder iPad) > Pokemon Fulldex > roms.
 Choose ROMs	ROMs auswählen
+Add Games To This Tab From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu diesem Tab hinzu (auf ein Spiel tippen)
+Add Games To Home From A Game's Menu (Tap A Game)	Füge Spiele über das Spielmenü zu Start hinzu (auf ein Spiel tippen)
 )FDXLANG";
 static const char* const kLauncherLang_es = u8R"FDXLANG(# Fulldex launcher: Español. One line each: the English, a tab, the Español. {} stands for a name or number.
 Game Options	Opciones del juego
@@ -1994,6 +1996,8 @@ Delete {}'s Native Build?	¿Borrar la versión nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex vuelve a jugar a {} en el emulador, como antes de crearlo. Tu partida se conserva. Poner en este PC lo vuelve a crear cuando quieras.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Elige tus ROMs (.nds, .gba, .gb o .zip) desde Archivos, iCloud Drive u otra app, o abre una con FullDex. También pueden ir en la app Archivos: En mi iPhone (o iPad) > Pokemon Fulldex > roms.
 Choose ROMs	Elegir ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Añade juegos a esta pestaña desde el menú de un juego (toca un juego)
+Add Games To Home From A Game's Menu (Tap A Game)	Añade juegos al inicio desde el menú de un juego (toca un juego)
 )FDXLANG";
 static const char* const kLauncherLang_fr = u8R"FDXLANG(# Fulldex launcher: Français. One line each: the English, a tab, the Français. {} stands for a name or number.
 Game Options	Options du jeu
@@ -2991,6 +2995,8 @@ Delete {}'s Native Build?	Supprimer la version native de {} ?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex rejoue à {} dans l'émulateur, comme avant sa compilation. Votre sauvegarde est conservée. Mettre sur ce PC le recompile quand vous voulez.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Choisissez vos ROMs (.nds, .gba, .gb ou .zip) dans Fichiers, iCloud Drive ou une autre app, ou ouvrez-en une avec FullDex. Elles peuvent aussi aller dans l'app Fichiers : Sur mon iPhone (ou iPad) > Pokemon Fulldex > roms.
 Choose ROMs	Choisir des ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Ajoutez des jeux à cet onglet depuis le menu d'un jeu (touchez un jeu)
+Add Games To Home From A Game's Menu (Tap A Game)	Ajoutez des jeux à l'accueil depuis le menu d'un jeu (touchez un jeu)
 )FDXLANG";
 static const char* const kLauncherLang_it = u8R"FDXLANG(# Fulldex launcher: Italiano. One line each: the English, a tab, the Italiano. {} stands for a name or number.
 Game Options	Opzioni di gioco
@@ -3988,6 +3994,8 @@ Delete {}'s Native Build?	Eliminare la versione nativa di {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex torna a giocare a {} nell'emulatore, come prima della compilazione. Il salvataggio resta. Metti su questo PC lo ricompila quando vuoi.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Scegli le tue ROM (.nds, .gba, .gb o .zip) da File, iCloud Drive o un'altra app, oppure aprine una con FullDex. Possono anche andare nell'app File: Sul mio iPhone (o iPad) > Pokemon Fulldex > roms.
 Choose ROMs	Scegli ROM
+Add Games To This Tab From A Game's Menu (Tap A Game)	Aggiungi giochi a questa scheda dal menu di un gioco (tocca un gioco)
+Add Games To Home From A Game's Menu (Tap A Game)	Aggiungi giochi alla Home dal menu di un gioco (tocca un gioco)
 )FDXLANG";
 static const char* const kLauncherLang_ja = u8R"FDXLANG(# Fulldex launcher: 日本語. One line each: the English, a tab, the 日本語. {} stands for a name or number.
 Game Options	ゲームオプション
@@ -4985,6 +4993,8 @@ Delete {}'s Native Build?	{} のネイティブ版を削除しますか？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex は {} をビルド前と同じくエミュレーターでプレイするように戻ります。セーブデータは残ります。「このPCに入れる」でいつでも再ビルドできます。
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	ROM（.nds、.gba、.gb、.zip）をファイル、iCloud Drive、または他のアプリから選ぶか、FullDexで開いてください。ファイルアプリの「このiPhone内（またはiPad内）> Pokemon Fulldex > roms」に入れることもできます。
 Choose ROMs	ROMを選ぶ
+Add Games To This Tab From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、このタブにゲームを追加できます
+Add Games To Home From A Game's Menu (Tap A Game)	ゲームのメニュー（ゲームをタップ）から、ホームにゲームを追加できます
 )FDXLANG";
 static const char* const kLauncherLang_ko = u8R"FDXLANG(# Fulldex launcher: 한국어. One line each: the English, a tab, the 한국어. {} stands for a name or number.
 Game Options	게임 옵션
@@ -5982,6 +5992,8 @@ Delete {}'s Native Build?	{}의 네이티브 버전을 삭제할까요?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex가 빌드하기 전처럼 {}을(를) 에뮬레이터로 플레이합니다. 세이브는 그대로 남습니다. '이 PC에 넣기'로 언제든 다시 빌드할 수 있습니다.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	파일, iCloud Drive 또는 다른 앱에서 ROM(.nds, .gba, .gb 또는 .zip)을 고르거나 FullDex로 여세요. 파일 앱의 나의 iPhone(또는 iPad) > Pokemon Fulldex > roms에 넣어도 돼요.
 Choose ROMs	ROM 고르기
+Add Games To This Tab From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 이 탭에 게임을 추가하세요
+Add Games To Home From A Game's Menu (Tap A Game)	게임 메뉴(게임을 탭)에서 홈에 게임을 추가하세요
 )FDXLANG";
 static const char* const kLauncherLang_pt = u8R"FDXLANG(# Fulldex launcher: Português. One line each: the English, a tab, the Português. {} stands for a name or number.
 Game Options	Opções do jogo
@@ -6964,6 +6976,8 @@ Delete {}'s Native Build?	Apagar a versão nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	O FullDex volta a jogar {} no emulador, como antes de ser compilado. Seu save continua. Colocar neste PC compila de novo quando quiser.
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	Escolha suas ROMs (.nds, .gba, .gb ou .zip) em Arquivos, iCloud Drive ou outro app, ou abra uma com o FullDex. Elas também podem ir no app Arquivos: No meu iPhone (ou iPad) > Pokemon Fulldex > roms.
 Choose ROMs	Escolher ROMs
+Add Games To This Tab From A Game's Menu (Tap A Game)	Adicione jogos a esta aba pelo menu de um jogo (toque em um jogo)
+Add Games To Home From A Game's Menu (Tap A Game)	Adicione jogos ao Início pelo menu de um jogo (toque em um jogo)
 )FDXLANG";
 static const char* const kLauncherLang_zh = u8R"FDXLANG(# Fulldex launcher: 简体中文. One line each: the English, a tab, the 简体中文. {} stands for a name or number.
 Game Options	游戏选项
@@ -7961,6 +7975,8 @@ Delete {}'s Native Build?	删除 {} 的原生版本？
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex 会像构建前一样用模拟器游玩 {}。存档会保留。随时可以用“放到这台电脑上”重新构建。
 Choose your ROMs (.nds, .gba, .gb or .zip) from Files, iCloud Drive or another app, or open one with FullDex. They can also go in the Files app: On My iPhone (or iPad) > Pokemon Fulldex > roms.	从“文件”、iCloud 云盘或其他应用中选择你的 ROM(.nds、.gba、.gb 或 .zip),或用 FullDex 打开。也可以放进“文件”应用: 我的 iPhone(或 iPad)> Pokemon Fulldex > roms。
 Choose ROMs	选择 ROM
+Add Games To This Tab From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到此标签页(轻点游戏)
+Add Games To Home From A Game's Menu (Tap A Game)	在游戏的菜单中把游戏添加到主页(轻点游戏)
 )FDXLANG";
 inline const char* LauncherLangData(const char* code)
 {
