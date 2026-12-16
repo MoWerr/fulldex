@@ -1,10 +1,6 @@
 # Changelog
 
 
-## FullDex 2.0 (in progress)
-
-- **GBA ROM hacks start again instead of a white screen** (#381). Since 1.9.2, a GBA hack that none of FullDex's widescreen patches fit (Gaia, AshGray, Quetzal, Gold & Soul, Emerald Rogue and others) was given Pokemon Gold's Game Boy widescreen patch: it showed Gold's box art in the list and started to a white or black screen. A GBA game never takes a Game Boy patch now, so these hacks play at their own 4:3 as they did in 1.9.1, and FullDex looks at the GBA ROMs again once to put the list right.
-
 ## FullDex 1.9.3 (15 December 2026)
 
 - **Native DS Builder:** The launcher automatically downloads the repaired tools when building a game. Fixes Windows and Linux builds for this PC and for Switch.
@@ -71,6 +67,7 @@
 - **Native DS games on iPhone, iPad, Android and Mac.** Black, White, Platinum, HeartGold and SoulSilver (English, French, German, Italian and Spanish) are built from your own clean ROM into a native game for your phone or tablet on your Windows or Linux PC (Put On My iPhone, Put On My Phone), or on a Mac with Put On This Mac, instead of playing in the emulator. They play sideways, with FullDex's on-screen controls on a touch screen from the first screen on. For a phone, copy the `fulldex-native-<game>` folder FullDex makes beside the ROM there. Other ROMs and hacks play in the emulator as before.
 ## FullDex 2.0 (not released yet)
 
+- **GBA ROM hacks start again instead of a white screen** (#381). Since 1.9.2, a GBA hack that none of FullDex's widescreen patches fit (Gaia, AshGray, Quetzal, Gold & Soul, Emerald Rogue and others) was given Pokemon Gold's Game Boy widescreen patch: it showed Gold's box art in the list and started to a white or black screen. A GBA game never takes a Game Boy patch now, so these hacks play at their own 4:3 as they did in 1.9.1, and FullDex looks at the GBA ROMs again once to put the list right.
 - **BATTLE ZOOM** (Display; Black, White, Black 2 and White 2 in widescreen; off to start): battles drawn 1.25x or 1.5x further out, so the Pokémon look smaller and sharper and more of the field shows; the battle's boxes and menus stay as they are.
 - **EXP ALL, PERFECT IVS and NO EVS** (the DS games: CHEATS, off to start). EXP ALL gives every Pokémon in your party that can battle all the Exp. Points and EVs of a win, as if it had fought (eggs and fainted Pokémon get none), in Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 of every language, found in your ROM by the game's own code (the first Japanese Diamond and Pearl excepted). PERFECT IVS keeps your party at 31 in every IV and NO EVS at none, their stats worked out again.
 
