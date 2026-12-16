@@ -205,7 +205,7 @@ if [ -n "$KIT" ]; then
     done
     for f in "$KIT"/jniLibs/arm64-v8a/*.so; do FILES+=("lib/arm64-v8a/$(basename "$f")=$f"); done
     while IFS= read -r -d '' f; do FILES+=("assets/${f#"$KIT/assets/"}=$f"); done < <(find "$KIT/assets/cc" "$KIT/assets/titles" -type f -print0 | sort -z)
-    mapfile -t KIT_JAVA < <(find "$KIT/java" tools/android/n3ds/java tools/android/n3ds/airx -name '*.java')
+    while IFS= read -r -d '' f; do KIT_JAVA+=("$f"); done < <(find "$KIT/java" tools/android/n3ds/java tools/android/n3ds/airx -name '*.java' -print0 | sort -z)
     echo "3DS: Omega Ruby / Alpha Sapphire kit from $KIT"
 fi
 
