@@ -766,7 +766,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Kopiere den Ordner {} auf dein Handy, in denselben Ordner wie deine ROMs (USB-Kabel, Google Drive, egal wie).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex auf deinem Handy findet sie von selbst und das Spiel läuft mit voller Geschwindigkeit.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 2 GB): DANACH WIRD ES ERSTELLT
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	DIESE DATEI IST KEIN VON FULLDEX UNTERSTÜTZTES 3DS-SPIEL
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 4 GB): DANACH WIRD ES ERSTELLT
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{} WIRD ZU FULLDEX HINZUGEFÜGT (EINMALIG, ETWA 2 GB): ES STARTET, SOBALD ES BEREIT IST
@@ -1762,7 +1762,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copia la carpeta {} a tu móvil, en la misma carpeta que tus ROMs (cable USB, Google Drive, lo que sea).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex en tu móvil lo encuentra solo y el juego va a toda velocidad.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 2 GB): DESPUÉS SE CREA
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	ESE ARCHIVO NO ES UN JUEGO DE 3DS COMPATIBLE CON FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 4 GB): DESPUÉS SE CREA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AÑADIENDO {} A FULLDEX (UNA VEZ, UNOS 2 GB): EMPIEZA CUANDO ESTÉ LISTO
@@ -2758,7 +2758,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copie le dossier {} sur ton téléphone, dans le même dossier que tes ROMs (câble USB, Google Drive, peu importe).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex sur ton téléphone le trouve tout seul et le jeu tourne à pleine vitesse.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 2 GO) : ENSUITE IL EST CRÉÉ
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: CE N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: CE N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	CE FICHIER N'EST PAS UN JEU 3DS PRIS EN CHARGE PAR FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 4 GO) : ENSUITE IL EST CRÉÉ
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AJOUT DE {} À FULLDEX (UNE FOIS, ENVIRON 2 GO) : IL DÉMARRE QUAND IL EST PRÊT
@@ -3754,7 +3754,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copia la cartella {} sul telefono, nella stessa cartella delle tue ROM (cavo USB, Google Drive, come vuoi).
 FullDex on your phone finds it by itself and the game runs at full speed.	FullDex sul telefono lo trova da solo e il gioco va alla massima velocità.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 2 GB): POI VIENE CREATO
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	QUEL FILE NON È UN GIOCO 3DS COMPATIBILE CON FULLDEX
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 4 GB): POI VIENE CREATO
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	AGGIUNTA DI {} A FULLDEX (UNA VOLTA, CIRCA 2 GB): PARTE QUANDO È PRONTO
@@ -4750,7 +4750,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	フォルダー {}をスマホのROMと同じフォルダにコピーしてください（USBケーブル、Googleドライブなど何でも）。
 FullDex on your phone finds it by itself and the game runs at full speed.	スマホのFullDexが自動で見つけ、ゲームがフルスピードで動きます。
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{}をFULLDEXに追加中（初回のみ、約2 GB）：その後作成します
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: FULLDEX で遊べる 3DS ソフトではありません（X、Y、オメガルビー、アルファサファイア、ウルトラサン、ウルトラムーン）
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: FULLDEX で遊べる 3DS ソフトではありません（X、Y、オメガルビー、アルファサファイア、サン、ムーン、ウルトラサン、ウルトラムーン）
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	そのファイルは FULLDEX で遊べる 3DS ソフトではありません
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{}をFULLDEXに追加中（初回のみ、約4 GB）：その後作成します
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{}をFULLDEXに追加中（初回のみ、約2 GB）：準備ができたら始まります
@@ -5746,7 +5746,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	{} 폴더를 휴대폰의 ROM과 같은 폴더에 복사하세요(USB 케이블, Google 드라이브 등 무엇이든).
 FullDex on your phone finds it by itself and the game runs at full speed.	휴대폰의 FullDex가 알아서 찾고 게임이 최고 속도로 돌아갑니다.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 2 GB): 그다음 만듭니다
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다 (X, Y, 오메가루비, 알파사파이어, 울트라썬, 울트라문)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다 (X, Y, 오메가루비, 알파사파이어, 썬, 문, 울트라썬, 울트라문)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	그 파일은 FULLDEX에서 플레이할 수 있는 3DS 게임이 아닙니다
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 4 GB): 그다음 만듭니다
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	{}을(를) FULLDEX에 추가하는 중(한 번만, 약 2 GB): 준비되면 시작합니다
@@ -6716,7 +6716,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	Copie a pasta {} para o seu celular, na mesma pasta das suas ROMs (cabo USB, Google Drive, qualquer meio).
 FullDex on your phone finds it by itself and the game runs at full speed.	O FullDex do seu celular o encontra sozinho e o jogo roda em velocidade total.
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): DEPOIS ELE COMPILA
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	ESSE ARQUIVO NÃO É UM JOGO DE 3DS QUE O FULLDEX EXECUTA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 4 GB): DEPOIS ELE COMPILA
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	ADICIONANDO {} AO FULLDEX (UMA VEZ, CERCA DE 2 GB): INICIA QUANDO ESTIVER PRONTO
@@ -7723,7 +7723,7 @@ Copy {}.so to your phone, into the same folder as your ROMs (USB cable, Google D
 Copy the folder {} to your phone, into the same folder as your ROMs (USB cable, Google Drive, anything).	把 文件夹 {} 复制到你的手机上 ROM 所在的同一个文件夹(USB 数据线、Google Drive，任何方式都可以)。
 FullDex on your phone finds it by itself and the game runs at full speed.	手机上的 FullDex 会自动找到它，游戏就能全速运行。
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): THEN IT BUILDS	正在把 {} 添加到 FULLDEX(仅一次，约 2 GB): 然后开始构建
-{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)	{}: 不是 FULLDEX 支持的 3DS 游戏(X、Y、终极红宝石、始源蓝宝石、究极之日、究极之月)
+{}: NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)	{}: 不是 FULLDEX 支持的 3DS 游戏(X、Y、终极红宝石、始源蓝宝石、太阳、月亮、究极之日、究极之月)
 THAT FILE IS NOT A 3DS GAME FULLDEX PLAYS	该文件不是 FULLDEX 支持的 3DS 游戏
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 4 GB): THEN IT BUILDS	正在把 {} 添加到 FULLDEX(仅一次，约 4 GB): 然后开始构建
 ADDING {} TO FULLDEX (ONE TIME, ABOUT 2 GB): IT STARTS WHEN READY	正在把 {} 添加到 FULLDEX(仅一次，约 2 GB): 准备好后开始

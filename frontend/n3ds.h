@@ -420,7 +420,7 @@ inline const Title* Check(std::string& path, bool rename = true, Hack* hack = nu
     const Title* t = ById(id);
     Hack h;
     const Title* base = t ? nullptr : HackOf(path, id, h);
-    if (!t && !base) { Skip(path, "NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, ULTRA SUN, ULTRA MOON)"); return nullptr; }
+    if (!t && !base) { Skip(path, "NOT A 3DS GAME FULLDEX PLAYS (X, Y, OMEGA RUBY, ALPHA SAPPHIRE, SUN, MOON, ULTRA SUN, ULTRA MOON)"); return nullptr; }
     if (crypt == 1) { Skip(path, "ENCRYPTED: DECRYPT IT FIRST (GODMODE9 ON YOUR 3DS)", 3); return nullptr; }
     // (An older hack that kept its game's title id: where hacks play, its own; elsewhere it is listed as its game, as before.)
     if (t && hack && SameIdHack(path, *t, h)) { *hack = h; return t; }
