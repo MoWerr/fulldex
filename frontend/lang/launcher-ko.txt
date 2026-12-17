@@ -1163,6 +1163,11 @@ None of them could be copied there.	아무것도 그곳으로 복사할 수 없�
 Release {} Selected	선택한 {}마리 놓아주기
 Yes, Release {}	네, {}마리 놓아주기
 Keep Them	그대로 두기
+Leaves its {} behind	{}은(는) 두고 갑니다
+Forgets {}	{}을(를) 잊습니다
+Move it anyway?	그래도 이동할까요?
+Yes, Move It	네, 이동하기
+Keep It Here	여기에 두기
 Released Pokémon are gone from the save for good. It is backed up first.	놓아준 포켓몬은 세이브 파일에서 영영 사라집니다. 먼저 백업합니다.
 {} Pokémon released.	포켓몬 {}마리를 놓아주었습니다.
 {} Pokémon released. The save was backed up first.	포켓몬 {}마리를 놓아주었습니다. 세이브 파일은 먼저 백업했습니다.

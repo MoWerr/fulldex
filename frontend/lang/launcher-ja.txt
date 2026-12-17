@@ -1163,6 +1163,11 @@ None of them could be copied there.	どれもそこにはコピーできませ�
 Release {} Selected	選んだ {} 匹を逃がす
 Yes, Release {}	はい、{} 匹を逃がす
 Keep Them	逃がさない
+Leaves its {} behind	{} は置いていきます
+Forgets {}	{} を忘れます
+Move it anyway?	それでも移動しますか？
+Yes, Move It	はい、移動する
+Keep It Here	ここに残す
 Released Pokémon are gone from the save for good. It is backed up first.	逃がしたポケモンはセーブデータから完全にいなくなります。先にバックアップします。
 {} Pokémon released.	{} 匹のポケモンを逃がしました。
 {} Pokémon released. The save was backed up first.	{} 匹のポケモンを逃がしました。セーブデータは先にバックアップしました。

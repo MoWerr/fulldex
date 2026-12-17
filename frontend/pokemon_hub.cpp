@@ -1882,7 +1882,7 @@ std::vector<u8> G3Encode(const std::string& s, size_t n, bool& ok)
     return b;
 }
 // A Pokemon as a CFRU game stores it, every number in the hack's own: false with the reason when its species, form
-// or a move has none there. Its held item stays behind (the hack numbers items its own way).
+// or a move has none there. A DS hack numbers items as its game does, so its held item goes with it.
 bool G4RecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, std::string& error, std::vector<std::string>* losses)
 {
     if (GenNumber(pk.generation()) > (to.cfruKind == 5 ? 5 : 4)) { error = "POKEMON ONLY MOVE TO NEWER GAMES, AS IN THE ORIGINAL GAMES"; return false; }
@@ -1890,6 +1890,12 @@ bool G4RecordOf(const pksm::PKX& pk, const Save::Impl& to, std::vector<u8>& r, s
     if (!a) { error = "IT CANNOT GO TO " + Upper(to.cfruGame); return false; }
     const auto why = to.sav->invalidTransferReason(*a);
     if (why != pksm::Sav::BadTransferReason::OKAY) { error = Why(why, to.cfruGame); return false; }
+    // (A DS hack keeps its game's item numbers: the item stays with it, as into the games themselves.)
+    if (GenNumber(pk.generation()) >= 4 && pk.heldItem() != 0 && a->heldItem() == 0 && (int)pk.heldItem() <= to.sav->maxItem())
+    {
+        a->heldItem(pk.heldItem());
+        a->refreshChecksum();
+    }
     if (losses && pk.heldItem() != 0 && a->heldItem() != pk.heldItem()) losses->push_back("LEAVES ITS " + ItemName(pk.heldItem()) + " BEHIND");
     auto bx = BoxForm(*a);
     if (!bx) { error = "IT CANNOT GO TO " + Upper(to.cfruGame); return false; }
@@ -2662,6 +2668,13 @@ std::unique_ptr<pksm::PKX> ArrivingPk(const pksm::PKX& source, int a, bool readO
         c.reason = Why(why, to.GameName());
         return nullptr;
     }
+    // (Poké Transfer and Pokémon Bank took no held item, so PKSM-Core leaves it behind as they did. From
+    // Generation 4 on the games number items alike: it keeps its item when the game it goes to has it.)
+    if (a >= 4 && pk->heldItem() != 0 && arrives->heldItem() == 0 && (int)pk->heldItem() <= to.d->sav->maxItem())
+    {
+        arrives->heldItem(pk->heldItem());
+        arrives->refreshChecksum();
+    }
     // What it gives up on the way.
     for (int i = 0; i < 4; i++)
     {
@@ -3387,7 +3400,10 @@ MonDetails Details(const Save& save, int box, int slot, const std::string& lang)
     m.trainer = pk->otName();
     m.tid = pk->TID();
     m.sid = pk->SID();
-    m.met = Named(l, [&](pksm::Language x) { return i18n::location(x, pk->generation(), pk->metLocation()); });
+    // (Brought from Generation 4: met at 30001, which Generation 5's own list leaves as dashes; its games call
+    // the place the Poké Transfer Lab.)
+    const u16 metAt = pk->generation() == pksm::Generation::FIVE && pk->metLocation() == 30001 ? 0x3C : pk->metLocation();
+    m.met = Named(l, [&](pksm::Language x) { return i18n::location(x, pk->generation(), metAt); });
     m.metLevel = pk->metLevel();
     m.game = Named(l, [&](pksm::Language x) { return i18n::game(x, pk->version()); });
     m.friendship = pk->currentFriendship();

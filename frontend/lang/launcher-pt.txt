@@ -1148,6 +1148,11 @@ None of them could be copied there.	Nenhum pôde ser copiado para lá.
 Release {} Selected	Soltar {} selecionados
 Yes, Release {}	Sim, soltar {}
 Keep Them	Mantê-los
+Leaves its {} behind	Deixa para trás: {}
+Forgets {}	Esquece {}
+Move it anyway?	Mover mesmo assim?
+Yes, Move It	Sim, mover
+Keep It Here	Deixar aqui
 Released Pokémon are gone from the save for good. It is backed up first.	Pokémon soltos somem do save para sempre. Antes é feito um backup.
 {} Pokémon released.	{} Pokémon soltos.
 {} Pokémon released. The save was backed up first.	{} Pokémon soltos. Antes foi feito backup do save.

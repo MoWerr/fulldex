@@ -1163,6 +1163,11 @@ None of them could be copied there.	Aucun n'a pu y être copié.
 Release {} Selected	Relâcher {} sélectionnés
 Yes, Release {}	Oui, relâcher {}
 Keep Them	Les garder
+Leaves its {} behind	Laisse derrière lui : {}
+Forgets {}	Oublie {}
+Move it anyway?	Le déplacer quand même ?
+Yes, Move It	Oui, le déplacer
+Keep It Here	Le laisser ici
 Released Pokémon are gone from the save for good. It is backed up first.	Les Pokémon relâchés quittent la sauvegarde pour de bon. Elle est d'abord copiée.
 {} Pokémon released.	{} Pokémon relâchés.
 {} Pokémon released. The save was backed up first.	{} Pokémon relâchés. La sauvegarde a d'abord été copiée.

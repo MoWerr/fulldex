@@ -1163,6 +1163,11 @@ None of them could be copied there.	Ninguno se pudo copiar allí.
 Release {} Selected	Liberar {} seleccionados
 Yes, Release {}	Sí, liberar {}
 Keep Them	Conservarlos
+Leaves its {} behind	Deja atrás su {}
+Forgets {}	Olvida {}
+Move it anyway?	¿Moverlo de todos modos?
+Yes, Move It	Sí, moverlo
+Keep It Here	Dejarlo aquí
 Released Pokémon are gone from the save for good. It is backed up first.	Los Pokémon liberados desaparecen del guardado para siempre. Antes se hace una copia de seguridad.
 {} Pokémon released.	{} Pokémon liberados.
 {} Pokémon released. The save was backed up first.	{} Pokémon liberados. Antes se hizo copia de seguridad del guardado.

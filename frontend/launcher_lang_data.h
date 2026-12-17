@@ -1166,6 +1166,11 @@ None of them could be copied there.	Keines konnte dorthin kopiert werden.
 Release {} Selected	{} ausgewählte freilassen
 Yes, Release {}	Ja, {} freilassen
 Keep Them	Behalten
+Leaves its {} behind	Lässt {} zurück
+Forgets {}	Vergisst {}
+Move it anyway?	Trotzdem verschieben?
+Yes, Move It	Ja, verschieben
+Keep It Here	Hier lassen
 Released Pokémon are gone from the save for good. It is backed up first.	Freigelassene Pokémon sind endgültig aus dem Spielstand verschwunden. Er wird vorher gesichert.
 {} Pokémon released.	{} Pokémon freigelassen.
 {} Pokémon released. The save was backed up first.	{} Pokémon freigelassen. Der Spielstand wurde vorher gesichert.
@@ -2653,6 +2658,11 @@ None of them could be copied there.	Ninguno se pudo copiar allí.
 Release {} Selected	Liberar {} seleccionados
 Yes, Release {}	Sí, liberar {}
 Keep Them	Conservarlos
+Leaves its {} behind	Deja atrás su {}
+Forgets {}	Olvida {}
+Move it anyway?	¿Moverlo de todos modos?
+Yes, Move It	Sí, moverlo
+Keep It Here	Dejarlo aquí
 Released Pokémon are gone from the save for good. It is backed up first.	Los Pokémon liberados desaparecen del guardado para siempre. Antes se hace una copia de seguridad.
 {} Pokémon released.	{} Pokémon liberados.
 {} Pokémon released. The save was backed up first.	{} Pokémon liberados. Antes se hizo copia de seguridad del guardado.
@@ -4140,6 +4150,11 @@ None of them could be copied there.	Aucun n'a pu y être copié.
 Release {} Selected	Relâcher {} sélectionnés
 Yes, Release {}	Oui, relâcher {}
 Keep Them	Les garder
+Leaves its {} behind	Laisse derrière lui : {}
+Forgets {}	Oublie {}
+Move it anyway?	Le déplacer quand même ?
+Yes, Move It	Oui, le déplacer
+Keep It Here	Le laisser ici
 Released Pokémon are gone from the save for good. It is backed up first.	Les Pokémon relâchés quittent la sauvegarde pour de bon. Elle est d'abord copiée.
 {} Pokémon released.	{} Pokémon relâchés.
 {} Pokémon released. The save was backed up first.	{} Pokémon relâchés. La sauvegarde a d'abord été copiée.
@@ -5627,6 +5642,11 @@ None of them could be copied there.	Nessuno poteva essere copiato lì.
 Release {} Selected	Libera {} selezionati
 Yes, Release {}	Sì, libera {}
 Keep Them	Tienili
+Leaves its {} behind	Lascia indietro: {}
+Forgets {}	Dimentica {}
+Move it anyway?	Spostarlo comunque?
+Yes, Move It	Sì, spostalo
+Keep It Here	Lascialo qui
 Released Pokémon are gone from the save for good. It is backed up first.	I Pokémon liberati spariscono dal salvataggio per sempre. Prima viene fatto un backup.
 {} Pokémon released.	{} Pokémon liberati.
 {} Pokémon released. The save was backed up first.	{} Pokémon liberati. Prima è stato fatto il backup del salvataggio.
@@ -7114,6 +7134,11 @@ None of them could be copied there.	どれもそこにはコピーできませ�
 Release {} Selected	選んだ {} 匹を逃がす
 Yes, Release {}	はい、{} 匹を逃がす
 Keep Them	逃がさない
+Leaves its {} behind	{} は置いていきます
+Forgets {}	{} を忘れます
+Move it anyway?	それでも移動しますか？
+Yes, Move It	はい、移動する
+Keep It Here	ここに残す
 Released Pokémon are gone from the save for good. It is backed up first.	逃がしたポケモンはセーブデータから完全にいなくなります。先にバックアップします。
 {} Pokémon released.	{} 匹のポケモンを逃がしました。
 {} Pokémon released. The save was backed up first.	{} 匹のポケモンを逃がしました。セーブデータは先にバックアップしました。
@@ -8601,6 +8626,11 @@ None of them could be copied there.	아무것도 그곳으로 복사할 수 없�
 Release {} Selected	선택한 {}마리 놓아주기
 Yes, Release {}	네, {}마리 놓아주기
 Keep Them	그대로 두기
+Leaves its {} behind	{}은(는) 두고 갑니다
+Forgets {}	{}을(를) 잊습니다
+Move it anyway?	그래도 이동할까요?
+Yes, Move It	네, 이동하기
+Keep It Here	여기에 두기
 Released Pokémon are gone from the save for good. It is backed up first.	놓아준 포켓몬은 세이브 파일에서 영영 사라집니다. 먼저 백업합니다.
 {} Pokémon released.	포켓몬 {}마리를 놓아주었습니다.
 {} Pokémon released. The save was backed up first.	포켓몬 {}마리를 놓아주었습니다. 세이브 파일은 먼저 백업했습니다.
@@ -10073,6 +10103,11 @@ None of them could be copied there.	Nenhum pôde ser copiado para lá.
 Release {} Selected	Soltar {} selecionados
 Yes, Release {}	Sim, soltar {}
 Keep Them	Mantê-los
+Leaves its {} behind	Deixa para trás: {}
+Forgets {}	Esquece {}
+Move it anyway?	Mover mesmo assim?
+Yes, Move It	Sim, mover
+Keep It Here	Deixar aqui
 Released Pokémon are gone from the save for good. It is backed up first.	Pokémon soltos somem do save para sempre. Antes é feito um backup.
 {} Pokémon released.	{} Pokémon soltos.
 {} Pokémon released. The save was backed up first.	{} Pokémon soltos. Antes foi feito backup do save.
@@ -11560,6 +11595,11 @@ None of them could be copied there.	没有一只能复制到那里。
 Release {} Selected	放生选中的 {} 只
 Yes, Release {}	是，放生 {} 只
 Keep Them	保留它们
+Leaves its {} behind	留下所携带的 {}
+Forgets {}	忘记 {}
+Move it anyway?	仍要移动吗？
+Yes, Move It	是，移动
+Keep It Here	留在这里
 Released Pokémon are gone from the save for good. It is backed up first.	放生的宝可梦会从存档中永久消失。会先进行备份。
 {} Pokémon released.	已放生 {} 只宝可梦。
 {} Pokémon released. The save was backed up first.	已放生 {} 只宝可梦。存档已先备份。
