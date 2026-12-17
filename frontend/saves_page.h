@@ -293,6 +293,16 @@ inline void OpenSaves(const Game& g, const std::string& save)
 // each: 50 teams of 6, each a trainer ID, a personality value, species (9 bits) and level (7), and a nickname), the
 // latest last. Read only. Empty: none, or not a GBA game's save.
 struct SvHofMon { int species = 0, level = 0; };
+// (A Gen 3 species number as a national one: the Hub's table, so none in a build without the Hub.)
+inline int HubNationalFromGen3(int g3)
+{
+#ifdef SSR_POKEMON_HUB
+    return PokemonHub::NationalFromGen3(g3);
+#else
+    (void)g3;
+    return 0;
+#endif
+}
 inline std::vector<std::vector<SvHofMon>> SavesHallOfFame(const std::string& path)
 {
     std::vector<std::vector<SvHofMon>> teams;
@@ -314,7 +324,7 @@ inline std::vector<std::vector<SvHofMon>> SavesHallOfFame(const std::string& pat
         {
             const size_t o = (size_t)t * 120 + m * 20;
             const int v = h[o + 8] | h[o + 9] << 8, sp = v & 0x1FF, lv = v >> 9 & 0x7F;
-            const int nat = sp ? PokemonHub::NationalFromGen3(sp) : 0;
+            const int nat = sp ? HubNationalFromGen3(sp) : 0;
             if (nat > 0 && lv > 0) team.push_back({ nat, lv });
         }
         if (team.empty()) break;
@@ -364,7 +374,7 @@ inline SvRoamer SavesRoamer(const std::string& save, const std::string& rom)
     if (have < 4 || at + 0x14 > large.size()) return r;
     const unsigned char* q = large.data() + at;
     const int g3 = q[8] | q[9] << 8;
-    r.species = g3 ? PokemonHub::NationalFromGen3(g3) : 0;
+    r.species = g3 ? HubNationalFromGen3(g3) : 0;
     r.hp = q[10] | q[11] << 8;
     r.level = q[12];
     r.active = q[0x13] == 1;

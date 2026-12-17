@@ -3743,6 +3743,16 @@ struct MoverState
 #ifdef SSR_POKEMON_HUB
 #endif
 };
+// (Whether the left side has a save open: never in a build without the Hub.)
+inline bool MoverHasA(const MoverState& m)
+{
+#ifdef SSR_POKEMON_HUB
+    return (bool)m.a;
+#else
+    (void)m;
+    return false;
+#endif
+}
 inline MoverState& Mover() { static MoverState m; return m; }
 // EDITING (the Hub's, as PKForge's): off until the player turns it on, kept in the Hub's settings folder.
 inline bool& HubEditing()
@@ -4975,7 +4985,7 @@ inline bool SheetMode()
 {
     MoverState& m = Mover();
     const int row = Focus().prow;
-    return m.open && m.summary && m.editMenu && HubEditing() && m.pickKind == 0 && !m.swapping && row >= MOVER_FIRST && !MoverRight(row) && m.a;
+    return m.open && m.summary && m.editMenu && HubEditing() && m.pickKind == 0 && !m.swapping && row >= MOVER_FIRST && !MoverRight(row) && MoverHasA(m);
 }
 inline int SheetGroup(const std::string& a)
 {
@@ -6487,7 +6497,7 @@ inline bool ItemIcon(int, std::vector<uint32_t>&) { return false; }
 inline bool BagSheet()
 {
     MoverState& m = Mover();
-    return m.open && m.bagLevel > 0 && m.a && m.grid && !m.swapping && Focus().prow == 1;
+    return m.open && m.bagLevel > 0 && MoverHasA(m) && m.grid && !m.swapping && Focus().prow == 1;
 }
 // (How many of the actions, from the first, are the grid's: the rest are the right panel's buttons.)
 inline int BagTableN()
