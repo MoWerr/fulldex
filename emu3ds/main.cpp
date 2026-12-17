@@ -1474,8 +1474,8 @@ int main(int argc, char** argv)
                 const int most = st.mon(menu.fSlot, p) ? Field3ds::NameMax(p) : 12;
                 if (it.label == "OK") { fieldDo(Field3ds::SetNickname(st, menu.fieldRead, menu.fSlot, menu.fNick, w), w, "DONE", Fd::P_MON); break; }
                 if (it.label == "abc" || it.label == "ABC") menu.fNickLayer ^= 1;
-                else if (it.label == "Delete") { while (!menu.fNick.empty() && ((unsigned char)menu.fNick.back() & 0xC0) == 0x80) menu.fNick.pop_back(); if (!menu.fNick.empty()) menu.fNick.pop_back(); }
-                else if (chars(menu.fNick) < most) menu.fNick += it.label == "Space" ? std::string(" ") : it.label;
+                else if (it.label == "DELETE") { while (!menu.fNick.empty() && ((unsigned char)menu.fNick.back() & 0xC0) == 0x80) menu.fNick.pop_back(); if (!menu.fNick.empty()) menu.fNick.pop_back(); }
+                else if (chars(menu.fNick) < most) menu.fNick += it.label == "SPACE" ? std::string(" ") : it.label;
                 Fd::Build(slotPath);
                 break;
             }

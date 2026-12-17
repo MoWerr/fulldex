@@ -470,8 +470,11 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             for (int i = 0; i < n; i++) key(std::string(1, row[i]), r, 10 - n + i * 2, 2);
         }
         key(m.fNickLayer ? "ABC" : "abc", 4, 0, 3);
-        key("Space", 4, 3, 8);
-        key("Delete", 4, 11, 4);
+        // (the male and female signs, as the games' own keyboards have them: the menus' Japanese font draws them)
+        key("\xE2\x99\x82", 4, 3, 2);
+        key("\xE2\x99\x80", 4, 5, 2);
+        key("SPACE", 4, 7, 4);
+        key("DELETE", 4, 11, 4);
         key("OK", 4, 15, 5);
         break;
     }
