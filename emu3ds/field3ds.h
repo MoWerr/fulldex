@@ -509,7 +509,9 @@ template <class Keeps> inline Result Teach(const State& s, int slot, int move, i
     const int base = MaxPp(s.c->gen7, move, 0);
     if (!base) return R_FAILED;
     Put16(p.data(), O_MOVES + 2 * into, move);
-    p[O_PP + into] = (uint8_t)(keepPp && now[into] ? std::min(base, (int)p[O_PP + into]) : base);
+    // (full PP, as the games since X and Y give a move taught over another; keeping the old move's PP was Black and White's rule)
+    (void)keepPp;
+    p[O_PP + into] = (uint8_t)base;
     p[O_PPUPS + into] = 0;
     MonWrites(s, slot, p, w);
     return R_OK;
