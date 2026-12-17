@@ -27,6 +27,8 @@ struct Settings
     int fastSpeed = 4;       // FAST FORWARD SPEED, 2 to 8 (FullDex's)
     bool autoState = true;   // AUTO SAVE STATE (FullDex's): saved on quitting, played on from at the next start
     bool freeCam = true;     // FREE CAMERA: the right stick turns the camera (else it is the C-stick)
+    bool battleButtons = true; // BATTLE BUTTONS (FullDex's battle_buttons; its CORNER is off): the menus' own buttons in a battle
+    std::string battleStyle = "strip"; // (FullDex's value for the DS games, kept when turned on again)
 };
 inline Settings& S() { static Settings s; return s; }
 inline std::string& OwnCfg() { static std::string p; return p; }   // (3ds/emulator-data/emulator.cfg)
@@ -79,6 +81,12 @@ inline void LoadSettings()
     s.volume = std::clamp(num(fd, "volume", 100) / 10 * 10, 0, 100);
     s.fastSpeed = std::clamp(num(fd, "fast_speed", 4), 2, 8);
     s.autoState = num(fd, "auto_state", 1) != 0;
+    {
+        auto it = fd.find("battle_buttons");
+        const std::string v = it == fd.end() || it->second.empty() ? "strip" : it->second;
+        s.battleButtons = v != "corner";
+        if (v != "corner") s.battleStyle = v;
+    }
 }
 inline void SaveSettings()
 {
@@ -94,6 +102,7 @@ inline void SaveSettings()
     SetCfg(FullDexCfg(), "volume", std::to_string(s.volume));
     SetCfg(FullDexCfg(), "fast_speed", std::to_string(s.fastSpeed));
     SetCfg(FullDexCfg(), "auto_state", s.autoState ? "1" : "0");
+    SetCfg(FullDexCfg(), "battle_buttons", s.battleButtons ? s.battleStyle : std::string("corner"));
 }
 
 // ---- the screens: where the top and the touch screen are drawn in the window (drawable pixels, from the top-left)
@@ -326,6 +335,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("SMOOTH SCALING", GbaGlass::TOGGLE, GbaGlass::IC_SPARKLE, OnOff(s.smooth)));
         g.items.push_back(item("FPS COUNTER", GbaGlass::TOGGLE, GbaGlass::IC_GAUGE, OnOff(s.fps)));
         g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
+        g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
         g.items.push_back(item("SOUND", GbaGlass::SECTION, -1));
         I vol = item("VOLUME", GbaGlass::PICKER, GbaGlass::IC_SPEAKER);
         for (int v = 0; v <= 100; v += 10) vol.choices.push_back(v ? std::to_string(v) + "%" : "OFF");

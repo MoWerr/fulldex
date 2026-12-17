@@ -53,6 +53,10 @@ static struct
     void (*cheat_reset)();
     void (*reset)();
     void (*fulldex_freecam)(const float*, int); // (FullDex's own core build: Azahar's free camera transform)
+    void (*fulldex_watch)(const uint64_t*, const uint32_t*, int); // (and the textures the game draws with: battle.h)
+    uint64_t (*fulldex_seen)(uint64_t*, uint32_t*, int);
+    uint64_t (*fulldex_tick)();
+    uint32_t (*fulldex_bottom_count)();
 } core;
 
 // ---- settings from the command line
@@ -66,7 +70,7 @@ static std::vector<ShotAt> g_shots;                                  // (tests: 
 static double g_camAt = 0; static float g_camYaw = 0, g_camPitch = 0; // (tests: the free camera turned at a time)
 struct CamTest { double at; float yaw, pitch, pivot, pivotY, fov, rot; std::string shot; bool done; };
 static std::vector<CamTest> g_camTests;                              // (tests: "at:yaw:pitch:pivot:pivotY:fov:rot:picture;...")
-struct Press { double at; unsigned id; };
+struct Press { double at; unsigned id; double len = 0.2; };
 static std::vector<Press> g_presses;                                 // (tests: buttons pressed at times, 0.2 s each)
 static double g_now = 0;                                             // (seconds since the first frame)
 static int g_scale = 3;          // (3x, 1200x720, unless FullDex says otherwise)
@@ -99,6 +103,7 @@ static SDL_GLContext g_present = nullptr; // (the window's own context, sharing 
 static std::vector<std::string> g_cheatLists; // (--cheat-list: FullDex's 3DS program's list for the game)
 static std::string g_fullDexCfg, g_lang, g_menuKeys, g_textures; // (--textures: the game's HD texture pack, FullDex's)
 static bool g_scaleGiven = false;
+static int g_testLoad = -1, g_testSaveSlot = 9; static double g_testSaveAt = 0; // (tests: a state played from at the start, one saved at a time)
 
 // ---- free camera (FullDex's spec: low behind, right stick turns and tilts, R3 resets, no swing)
 static bool g_camOn = false;
@@ -148,6 +153,8 @@ static PFN_WaitSync pWaitSync;
 static PFN_DeleteSync pDeleteSync;
 
 #include "fdmenu.h"
+#include "battle.h"
+#include "battle_gl.h"
 
 static FILE* g_log = nullptr; // (--log: a file, as FullDex keeps game.log; else stderr)
 static FILE* LogFile() { return g_log ? g_log : stderr; }
@@ -308,6 +315,17 @@ static void RETRO_CALLCONV VideoRefresh(const void* data, unsigned w, unsigned h
 
 static void Shot(const std::string& path);
 static void SendCamera();
+// (the single-screen battle buttons, battle.h: the menu up, its pieces and buttons as last laid out, a tap held on one)
+static bool g_battleOn = false;
+static Battle::Tracker g_bt; // (the menu up and what the corner shows)
+static std::vector<Battle::Piece> g_bPieces;
+static std::vector<Battle::Button> g_bButtons;
+static bool g_bTap = false;
+struct ButtonTap { double at; int index; bool done; };
+static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tapped at t)
+static double g_tapUp = 0;
+struct TouchAt { double at; float x, y; bool done; };
+static std::vector<TouchAt> g_touches; // (tests: the bottom screen touched at a time)
 static Fd::Screens g_screens;            // (where the screens were last drawn, drawable pixels)
 static int g_drawW = 0, g_drawH = 0, g_winW = 1, g_winH = 1;
 static int g_fpsShown = 0;
@@ -337,7 +355,44 @@ static void Present()
             if (framed) Overlay::Fill(ww, wh, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 0, 0, 0, 0.55f); // (a dark edge round the one over the other)
             Overlay::Quad(ww, wh, r.x, r.y, r.w, r.h, g_tex, uv, 1, 1, 1, 1, smooth);
         };
-        if (!Fd::S().swap) { screen(g_screens.top, top, false); screen(g_screens.bottom, bot, g_screens.overlap); }
+        // (in a battle, the one-screen layout: the menu's own buttons over the top screen, not the whole bottom screen,
+        // drawn as FullDex's built games draw them: battle.h, battle_gl.h)
+        g_bPieces.clear();
+        g_bButtons.clear();
+        const bool merged = g_battleOn && Fd::S().battleButtons && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open;
+        const int kk = (int)(k + 0.5f);
+        const BattleGL::Source live { g_tex, 40 * kk, 240 * kk, 320 * kk, 240 * kk };
+        if (merged && BattleGL::Init(Log))
+        {
+            // Ultra Sun and Moon: the screen read from the bottom screen's pixels, once a frame
+            if (g_bt.game == Battle::G_USUM)
+            {
+                static uint64_t readAt = ~0ull;
+                if (g_bt.sceneOn && readAt != g_bt.now)
+                {
+                    readAt = g_bt.now;
+                    const UsScene::State was = g_bt.scene.state;
+                    bool save = false;
+                    g_bt.SceneFrom(BattleGL::ReadBack(live), save);
+                    if (save) BattleGL::SaveBottom(live);
+                    if (g_bt.scene.state != was) Log("[emu3ds] battle: Ultra Sun and Moon's %s (frame %llu)\n", UsScene::Name(g_bt.scene.state), (unsigned long long)g_bt.now);
+                }
+                else if (!g_bt.sceneOn) g_bt.show = Battle::WHOLE;
+            }
+            if (g_bt.show == Battle::BUTTONS)
+            {
+                const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
+                Battle::Layout(g_bt, area, 100, g_bPieces, g_bButtons);
+            }
+        }
+        const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));
+        if (hideBottom) screen(g_screens.top, top, false);
+        else if (merged && !g_bPieces.empty())
+        {
+            screen(g_screens.top, top, false);
+            BattleGL::Draw(ww, wh, g_bPieces, live);
+        }
+        else if (!Fd::S().swap) { screen(g_screens.top, top, false); screen(g_screens.bottom, bot, g_screens.overlap); }
         else { screen(g_screens.bottom, bot, false); screen(g_screens.top, top, g_screens.overlap); }
         // (the touch cursor on the stick: a dot, gold while it touches)
         const Fd::Touch& t = Fd::T();
@@ -426,7 +481,7 @@ static bool Key(SDL_Scancode s) { return g_keys && g_keys[s]; }
 
 static int16_t Joypad(unsigned id)
 {
-    for (const Press& p : g_presses) if (p.id == id && g_now >= p.at && g_now < p.at + 0.2) return 1;
+    for (const Press& p : g_presses) if (p.id == id && g_now >= p.at && g_now < p.at + p.len) return 1;
     if (Fd::M().open) return 0; // (the menu has the buttons)
     // (the buttons by their names: a Nintendo controller's A is A, an Xbox one's A is A too. + and - open
     // FullDex's menu; Start and Select are Enter and right Shift on the keyboard.)
@@ -468,6 +523,13 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
         {
             int v = Axis(id == RETRO_DEVICE_ID_ANALOG_X ? SDL_CONTROLLER_AXIS_LEFTX : SDL_CONTROLLER_AXIS_LEFTY);
+            // (tests: the circle pad pushed by --press PADUP and the like)
+            for (const Press& p : g_presses)
+                if (p.id >= 100 && p.id <= 103 && g_now >= p.at && g_now < p.at + p.len)
+                {
+                    if (id == RETRO_DEVICE_ID_ANALOG_X && (p.id == 102 || p.id == 103)) v = p.id == 102 ? -32767 : 32767;
+                    if (id == RETRO_DEVICE_ID_ANALOG_Y && (p.id == 100 || p.id == 101)) v = p.id == 100 ? -32767 : 32767;
+                }
             if (!v)
             {
                 // (no pad: I J K L for the circle pad)
@@ -689,6 +751,7 @@ static bool Load(void*& lib, const char* path)
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
     SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
+    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -734,6 +797,8 @@ int main(int argc, char** argv)
         else if (a == "--settings") g_fullDexCfg = next();
         else if (a == "--lang") g_lang = next();
         else if (a == "--textures") g_textures = next();
+        else if (a == "--load-state") g_testLoad = atoi(next().c_str());
+        else if (a == "--save-state-at") { const std::string v = next(); sscanf(v.c_str(), "%lf:%d", &g_testSaveAt, &g_testSaveSlot); }
         else if (a == "--menu-keys") g_menuKeys = next();
         else if (a == "--title") g_title = next();
         else if (a == "--scale") { g_scale = std::max(1, std::min(6, atoi(next().c_str()))); g_scaleGiven = true; }
@@ -776,6 +841,27 @@ int main(int argc, char** argv)
                 }
             }
         }
+        else if (a == "--tap-button")
+        {
+            std::string v = next() + ",";
+            for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
+            {
+                const std::string one = v.substr(p, c - p);
+                const size_t colon = one.find(':');
+                if (colon != std::string::npos) g_buttonTaps.push_back({ atof(one.c_str()), atoi(one.c_str() + colon + 1), false });
+            }
+        }
+        else if (a == "--touch")
+        {
+            // ("t:x:y,...": the bottom screen touched at (x, y) of its 320 x 240 at time t, for a quarter of a second)
+            std::string v = next() + ",";
+            for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
+            {
+                double at = 0; float x = 0, y = 0;
+                if (sscanf(v.substr(p, c - p).c_str(), "%lf:%f:%f", &at, &x, &y) == 3) g_touches.push_back({ at, x, y, false });
+            }
+        }
+        else if (a == "--cam-dist") g_dist = (float)atof(next().c_str());
         else if (a == "--cam") { const std::string v = next(); sscanf(v.c_str(), "%f,%f,%lf", &g_camYaw, &g_camPitch, &g_camAt); }
         else if (a == "--press")
         {
@@ -784,17 +870,24 @@ int main(int argc, char** argv)
             static const std::map<std::string, unsigned> ids = { {"A", RETRO_DEVICE_ID_JOYPAD_A}, {"B", RETRO_DEVICE_ID_JOYPAD_B},
                 {"X", RETRO_DEVICE_ID_JOYPAD_X}, {"Y", RETRO_DEVICE_ID_JOYPAD_Y}, {"START", RETRO_DEVICE_ID_JOYPAD_START},
                 {"SELECT", RETRO_DEVICE_ID_JOYPAD_SELECT}, {"UP", RETRO_DEVICE_ID_JOYPAD_UP}, {"DOWN", RETRO_DEVICE_ID_JOYPAD_DOWN},
-                {"LEFT", RETRO_DEVICE_ID_JOYPAD_LEFT}, {"RIGHT", RETRO_DEVICE_ID_JOYPAD_RIGHT}, {"L", RETRO_DEVICE_ID_JOYPAD_L}, {"R", RETRO_DEVICE_ID_JOYPAD_R} };
+                {"LEFT", RETRO_DEVICE_ID_JOYPAD_LEFT}, {"RIGHT", RETRO_DEVICE_ID_JOYPAD_RIGHT}, {"L", RETRO_DEVICE_ID_JOYPAD_L}, {"R", RETRO_DEVICE_ID_JOYPAD_R},
+                {"PADUP", 100}, {"PADDOWN", 101}, {"PADLEFT", 102}, {"PADRIGHT", 103} }; // (the circle pad: Sun and Moon walk only with it)
             for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
             {
                 const std::string one = v.substr(p, c - p);
                 const size_t colon = one.find(':');
                 if (colon == std::string::npos) continue;
-                const auto it = ids.find(one.substr(colon + 1));
-                if (it != ids.end()) g_presses.push_back({ atof(one.c_str()), it->second });
+                // ("12:DOWN/1.5": held 1.5 s)
+                std::string name = one.substr(colon + 1);
+                double len = 0.2;
+                const size_t slash = name.find('/');
+                if (slash != std::string::npos) { len = atof(name.c_str() + slash + 1); name = name.substr(0, slash); }
+                const auto it = ids.find(name);
+                if (it != ids.end()) g_presses.push_back({ atof(one.c_str()), it->second, len });
             }
         }
         else if (a == "--mute") g_mute = true;
+        else if (a == "--option-sp") { std::string kv = next(); for (char& c : kv) if (c == '_' && kv.find('=') < (size_t)(&c - &kv[0])) c = ' '; const size_t eq = kv.find('='); if (eq != std::string::npos) g_force[kv.substr(0, eq)] = kv.substr(eq + 1); } // (tests: underscores in the value are spaces)
         else if (a == "--option") { const std::string kv = next(); const size_t eq = kv.find('='); if (eq != std::string::npos) g_force[kv.substr(0, eq)] = kv.substr(eq + 1); }
         else if (a == "--help" || a == "-h") { Usage(); return 0; }
         else if (g_rom.empty()) g_rom = a;
@@ -850,6 +943,12 @@ int main(int argc, char** argv)
     }
 
     g_id = TitleId(g_rom);
+    // (Sun, Moon, Ultra Sun and Ultra Moon as an old 3DS: as a New 3DS the screen went black and stayed so at
+    // their cutscenes and map changes (Ultra Moon: Mom at home, flying to the Battle Tree), 17 Dec)
+    {
+        static const char* alola[] = { "0004000000164800", "0004000000175E00", "00040000001B5000", "00040000001B5100" };
+        for (const char* a : alola) if (g_id == a) g_force["citra_is_new_3ds"] = "Old 3DS";
+    }
     const std::string& id = g_id;
     GameSettings(id);
     Log("[emu3ds] %s (%s)\n", g_rom.c_str(), id.empty() ? "no title id" : id.c_str());
@@ -911,6 +1010,17 @@ int main(int argc, char** argv)
     retro_game_info info {};
     info.path = g_rom.c_str();
     if (!core.load_game(&info)) { Log("[emu3ds] the core couldn't load %s\n", g_rom.c_str()); return 3; }
+    // (the battle buttons: the textures that tell a battle's menus apart, watched for in the games battle.h knows)
+    g_battleOn = Battle::Knows(g_id) && core.fulldex_watch && core.fulldex_seen && core.fulldex_tick;
+    g_bt.game = Battle::GameOf(g_id);
+    if (g_battleOn)
+    {
+        std::vector<uint64_t> hashes;
+        std::vector<uint32_t> sizes;
+        for (int i = 0; i < Battle::M_COUNT; i++) { hashes.push_back(Battle::Markers()[i].hash); sizes.push_back(Battle::Markers()[i].w); sizes.push_back(Battle::Markers()[i].h); }
+        core.fulldex_watch(hashes.data(), sizes.data(), Battle::M_COUNT);
+        Log("[emu3ds] battle buttons: watching %d textures\n", Battle::M_COUNT);
+    }
     retro_system_av_info av {};
     core.get_system_av_info(&av);
     g_rate = av.timing.sample_rate > 0 ? (int)av.timing.sample_rate : 32728;
@@ -1021,6 +1131,7 @@ int main(int argc, char** argv)
             else if (it.label == "SMOOTH SCALING") st.smooth = !st.smooth;
             else if (it.label == "FPS COUNTER") st.fps = !st.fps;
             else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
+            else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
             else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
             else if (it.label == "FAST FORWARD SPEED") st.fastSpeed = step(st.fastSpeed, 2, 8);
             else if (it.label == "AUTO SAVE STATE") st.autoState = !st.autoState;
@@ -1147,6 +1258,15 @@ int main(int argc, char** argv)
                 }
                 // (the touch screen under the mouse or a finger)
                 Fd::Touch& t = Fd::T();
+                // (a battle button: the bottom screen touched where that button is, held until let go)
+                if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && g_bTap) { t.down = false; g_bTap = false; continue; }
+                if (e.type == SDL_MOUSEMOTION && g_bTap) continue;
+                float bx = 0, by = 0;
+                if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && Battle::Touched(g_bButtons, px, py, bx, by))
+                {
+                    t.down = true; t.u = bx / 320; t.v = by / 240; g_bTap = true;
+                    continue;
+                }
                 const Fd::Rect& r = g_screens.bottom;
                 const bool held = e.type == SDL_MOUSEMOTION ? (e.motion.state & SDL_BUTTON_LMASK) != 0 : (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT);
                 if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) t.down = false;
@@ -1221,20 +1341,62 @@ int main(int argc, char** argv)
             {
                 core.run();
                 framesRun++;
+                if (g_battleOn)
+                {
+                    uint64_t last[Battle::M_COUNT] = {};
+                    uint32_t times[Battle::M_COUNT] = {};
+                    const uint64_t now = core.fulldex_seen(last, times, Battle::M_COUNT);
+                    core.fulldex_tick();
+                    const Battle::Menu was = g_bt.menu;
+                    const Battle::Show shown = g_bt.show;
+                    // (A held or the screen touched, a new press counted once; B pressed)
+                    static bool chooseWas = false, backWas = false;
+                    const bool choose = Joypad(RETRO_DEVICE_ID_JOYPAD_A) || Fd::T().down, back = Joypad(RETRO_DEVICE_ID_JOYPAD_B);
+                    const Battle::Frame fr { now, last, times, core.fulldex_bottom_count ? core.fulldex_bottom_count() : 99, choose && !chooseWas, back && !backWas };
+                    chooseWas = choose; backWas = back;
+                    g_bt.Update(fr);
+                    if (g_bt.game != Battle::G_USUM && (g_bt.menu != was || g_bt.show != shown))
+                        Log("[emu3ds] battle: %s, %s (%u textures, frame %llu)\n", Battle::Name(g_bt.menu), g_bt.show == Battle::BUTTONS ? "its buttons" : g_bt.show == Battle::HIDE ? "nothing shown" : "the whole bottom screen", g_bt.count, (unsigned long long)now);
+                }
                 // (once it is running: the auto save state played on from, and the cheats that were on)
                 if (framesRun == 3)
                 {
-                    if (resume && LoadState(0)) Log("[emu3ds] played on from the auto save state\n");
+                    if (g_testLoad >= 0) LoadState(g_testLoad);
+                    else if (resume && LoadState(0)) Log("[emu3ds] played on from the auto save state\n");
                     if (Fd::CheatsOn()) Fd::ApplyCheats(core.cheat_reset, core.cheat_set);
                 }
             }
         }
+        if (g_testSaveAt > 0 && g_now >= g_testSaveAt) { SaveState(g_testSaveSlot); g_testSaveAt = 0; }
         if (g_quit) break;
         GLsyncX fence = pFenceSync ? pFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0) : nullptr;
         glFlush();
         SDL_GL_MakeCurrent(g_win, g_present);
         if (fence) { pWaitSync(fence, 0, ~0ull); pDeleteSync(fence); }
         if (menu.noteAt && SDL_GetTicks() - menu.noteAt > 2500) { menu.note.clear(); menu.noteAt = 0; if (menu.open) Fd::Build(slotPath); }
+        for (ButtonTap& bt : g_buttonTaps)
+            if (!bt.done && g_now >= bt.at)
+            {
+                bt.done = true;
+                if (bt.index >= 0 && bt.index < (int)g_bButtons.size())
+                {
+                    Fd::Touch& t = Fd::T();
+                    t.down = true; t.u = g_bButtons[bt.index].at[0] / 320; t.v = g_bButtons[bt.index].at[1] / 240;
+                    g_tapUp = g_now + 0.25;
+                    Log("[emu3ds] battle button %d tapped: the bottom screen at %.0f, %.0f\n", bt.index, g_bButtons[bt.index].at[0], g_bButtons[bt.index].at[1]);
+                }
+                else Log("[emu3ds] battle button %d: not there (%d buttons)\n", bt.index, (int)g_bButtons.size());
+            }
+        for (TouchAt& ta : g_touches)
+            if (!ta.done && g_now >= ta.at)
+            {
+                ta.done = true;
+                Fd::Touch& t = Fd::T();
+                t.down = true; t.u = ta.x / 320; t.v = ta.y / 240;
+                g_tapUp = g_now + 0.25;
+                Log("[emu3ds] the bottom screen touched at %.0f, %.0f\n", ta.x, ta.y);
+            }
+        if (g_tapUp > 0 && g_now >= g_tapUp) { Fd::T().down = false; g_tapUp = 0; }
         Present();
         fpsCount++;
         if (SDL_GetTicks() - fpsAt >= 1000) { g_fpsShown = fpsCount; fpsCount = 0; fpsAt = SDL_GetTicks(); }
