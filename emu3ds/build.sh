@@ -28,8 +28,8 @@ if [ ! -d "$SRC" ]; then
     (cd "$WORK" && echo "$(cut -d' ' -f1 azahar.tar.xz.sha256sum)  azahar.tar.xz" | sha256sum -c --quiet) ||
         fail "Azahar's source does not match its checksum"
     mkdir -p "$SRC" && tar -xJf "$WORK/azahar.tar.xz" -C "$SRC" --strip-components=1
-    python3 "$HERE/emu3ds/patch_azahar.py" "$SRC"
 fi
+python3 "$HERE/emu3ds/patch_azahar.py" "$SRC" # (FullDex's changes: only what is not changed yet)
 
 if [ "$TARGET" = windows ]; then
     SDL_ROOT="$HERE/build-pc-deps/SDL2-$SDL_VERSION/x86_64-w64-mingw32"
@@ -51,10 +51,14 @@ T
     cmake --build "$WORK/core-windows" --target citra_libretro -j "$(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))"
     DLL="$(find "$WORK/core-windows" -name azahar_libretro.dll | head -1)"
     x86_64-w64-mingw32-strip -s "$DLL" -o "$OUT/azahar_libretro.dll"
-    say "The player for Windows"
-    x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -DSDL_MAIN_HANDLED -I"$HERE/emu3ds" -I"$SDL_ROOT/include/SDL2" \
-        "$HERE/emu3ds/main.cpp" -o "$OUT/FullDex 3DS Emulator.exe" "$SDL_ROOT/lib/libSDL2.dll.a" -lopengl32 \
-        -static -mwindows
+    say "The player for Windows (with FullDex's menu, from frontend/)"
+    PW="$WORK/player-windows"; mkdir -p "$PW"
+    CXX="x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -DSDL_MAIN_HANDLED -I$HERE/emu3ds -I$HERE/frontend -I$SDL_ROOT/include/SDL2"
+    $CXX -c "$HERE/emu3ds/glass_impl.cpp" -o "$PW/glass.o"
+    $CXX -c "$HERE/frontend/launcher_cjk.cpp" -o "$PW/cjk.o"
+    $CXX -c "$HERE/emu3ds/main.cpp" -o "$PW/main.o"
+    x86_64-w64-mingw32-g++-posix "$PW/main.o" "$PW/glass.o" "$PW/cjk.o" -o "$OUT/FullDex 3DS Emulator.exe" \
+        "$SDL_ROOT/lib/libSDL2.dll.a" -lopengl32 -static -mwindows
     cp "$SDL_ROOT/bin/SDL2.dll" "$OUT/"
     # (the core's own runtime: libstdc++ and friends are linked in statically by mingw's -posix build only when asked)
     for dep in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
@@ -70,9 +74,13 @@ else
     cmake --build "$WORK/core-linux" --target citra_libretro -j "$(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))"
     SO="$(find "$WORK/core-linux" -name azahar_libretro.so | head -1)"
     strip -s "$SO" -o "$OUT/azahar_libretro.so"
-    say "The player for Linux"
-    g++ -std=c++17 -O2 -I"$HERE/emu3ds" $(sdl2-config --cflags) "$HERE/emu3ds/main.cpp" -o "$OUT/fulldex-3ds-emulator" \
-        $(sdl2-config --libs) -lGL -ldl -Wl,-rpath,'$ORIGIN'
+    say "The player for Linux (with FullDex's menu, from frontend/)"
+    PL="$WORK/player-linux"; mkdir -p "$PL"
+    CXX="g++ -std=c++17 -O2 -I$HERE/emu3ds -I$HERE/frontend $(sdl2-config --cflags)"
+    $CXX -c "$HERE/emu3ds/glass_impl.cpp" -o "$PL/glass.o"
+    $CXX -c "$HERE/frontend/launcher_cjk.cpp" -o "$PL/cjk.o"
+    $CXX -c "$HERE/emu3ds/main.cpp" -o "$PL/main.o"
+    g++ "$PL/main.o" "$PL/glass.o" "$PL/cjk.o" -o "$OUT/fulldex-3ds-emulator" $(sdl2-config --libs) -lGL -ldl -lpthread -Wl,-rpath,'$ORIGIN'
 fi
 cp "$SRC/LICENSE.txt" "$OUT/LICENSE-Azahar.txt"
 say "Done: $OUT (FullDex's 3ds/emulator folder)"

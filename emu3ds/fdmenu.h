@@ -1,0 +1,357 @@
+// FullDex 3DS Emulator: what makes it FullDex. The glass pause menu (the DS games' Menu, through the
+// GBA player's plain-words interface, gba_glass.h), FullDex's screens (one screen with the touch screen
+// over it, large and small, stacked, side by side), the touch cursor on the stick, the settings FullDex
+// shares (FPS COUNTER, SMOOTH SCALING, VOLUME, FAST FORWARD SPEED, AUTO SAVE STATE), save states with
+// their pictures, the game's cheats from FullDex's 3DS program, and the auto save state.
+// Included once, by main.cpp, after its own globals.
+#pragma once
+#include "gba_glass.h"
+#include "overlay.h"
+
+namespace Emu3dsLang { void Set(const std::string& code); } // (glass_impl.cpp: FullDex's words in its language)
+
+namespace Fd
+{
+// ---- settings
+enum { L_MERGED, L_LARGE, L_STACKED, L_SIDE };
+struct Settings
+{
+    int layout = L_MERGED;   // SCREEN LAYOUT
+    bool swap = false;       // SWAP SCREENS: the touch screen big
+    int small = 1;           // SMALL SCREEN SIZE: 0, 1, 2 (25%, 33%, 40% of the big one's width)
+    int res = 3;             // 3D RESOLUTION: 1x to 6x
+    bool smooth = true;      // SMOOTH SCALING (FullDex's)
+    bool fps = false;        // FPS COUNTER (FullDex's)
+    bool fullscreen = false; // BORDERLESS FULLSCREEN
+    int volume = 100;        // VOLUME, 0 to 100 (FullDex's)
+    int fastSpeed = 4;       // FAST FORWARD SPEED, 2 to 8 (FullDex's)
+    bool autoState = true;   // AUTO SAVE STATE (FullDex's): saved on quitting, played on from at the next start
+    bool freeCam = true;     // FREE CAMERA: the right stick turns the camera (else it is the C-stick)
+};
+inline Settings& S() { static Settings s; return s; }
+inline std::string& OwnCfg() { static std::string p; return p; }   // (3ds/emulator-data/emulator.cfg)
+inline std::string& FullDexCfg() { static std::string p; return p; } // (FullDex's settings.cfg: the shared ones)
+
+inline std::map<std::string, std::string> ReadCfg(const std::string& path)
+{
+    std::map<std::string, std::string> m;
+    if (path.empty()) return m;
+    std::ifstream f(fs::u8path(path));
+    std::string l;
+    while (std::getline(f, l))
+    {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        const size_t eq = l.find('=');
+        if (eq != std::string::npos) m[l.substr(0, eq)] = l.substr(eq + 1);
+    }
+    return m;
+}
+// One line changed in a key=value file, the others kept as they are.
+inline void SetCfg(const std::string& path, const std::string& key, const std::string& value)
+{
+    if (path.empty()) return;
+    std::vector<std::string> lines;
+    {
+        std::ifstream f(fs::u8path(path));
+        std::string l;
+        while (std::getline(f, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); lines.push_back(l); }
+    }
+    bool done = false;
+    for (std::string& l : lines) if (!l.compare(0, key.size() + 1, key + "=")) { l = key + "=" + value; done = true; }
+    if (!done) lines.push_back(key + "=" + value);
+    std::ofstream o(fs::u8path(path), std::ios::trunc);
+    for (const std::string& l : lines) o << l << "\n";
+}
+inline void LoadSettings()
+{
+    Settings& s = S();
+    const auto own = ReadCfg(OwnCfg()), fd = ReadCfg(FullDexCfg());
+    auto num = [](const std::map<std::string, std::string>& m, const char* k, int d) { auto it = m.find(k); return it == m.end() || it->second.empty() ? d : atoi(it->second.c_str()); };
+    s.layout = std::clamp(num(own, "layout", L_MERGED), 0, 3);
+    s.swap = num(own, "swap", 0) != 0;
+    s.small = std::clamp(num(own, "small", 1), 0, 2);
+    s.res = std::clamp(num(own, "res", 3), 1, 6);
+    s.freeCam = num(own, "free_camera", 1) != 0;
+    s.fullscreen = num(own, "fullscreen", 0) != 0;
+    // (FullDex's own, as the DS, GBA and 3DS games share them)
+    s.fps = num(fd, "show_fps", 0) == 1;
+    s.smooth = num(fd, "smooth", 1) == 1;
+    s.volume = std::clamp(num(fd, "volume", 100) / 10 * 10, 0, 100);
+    s.fastSpeed = std::clamp(num(fd, "fast_speed", 4), 2, 8);
+    s.autoState = num(fd, "auto_state", 1) != 0;
+}
+inline void SaveSettings()
+{
+    const Settings& s = S();
+    SetCfg(OwnCfg(), "layout", std::to_string(s.layout));
+    SetCfg(OwnCfg(), "swap", s.swap ? "1" : "0");
+    SetCfg(OwnCfg(), "small", std::to_string(s.small));
+    SetCfg(OwnCfg(), "res", std::to_string(s.res));
+    SetCfg(OwnCfg(), "free_camera", s.freeCam ? "1" : "0");
+    SetCfg(OwnCfg(), "fullscreen", s.fullscreen ? "1" : "0");
+    SetCfg(FullDexCfg(), "show_fps", s.fps ? "1" : "0");
+    SetCfg(FullDexCfg(), "smooth", s.smooth ? "1" : "0");
+    SetCfg(FullDexCfg(), "volume", std::to_string(s.volume));
+    SetCfg(FullDexCfg(), "fast_speed", std::to_string(s.fastSpeed));
+    SetCfg(FullDexCfg(), "auto_state", s.autoState ? "1" : "0");
+}
+
+// ---- the screens: where the top and the touch screen are drawn in the window (drawable pixels, from the top-left)
+struct Rect { float x = 0, y = 0, w = 0, h = 0; bool shown = false; bool In(float px, float py) const { return shown && px >= x && py >= y && px < x + w && py < y + h; } };
+struct Screens { Rect top, bottom; bool overlap = false; };
+inline Screens Place(int ww, int wh)
+{
+    const Settings& s = S();
+    Screens out;
+    // (a screen's shape: the top 400 x 240, the touch screen 320 x 240)
+    const float aBig = s.swap ? 320.0f / 240 : 400.0f / 240, aSmall = s.swap ? 400.0f / 240 : 320.0f / 240;
+    Rect big, small;
+    auto fit = [&](float aw, float ah, float& k, float& ox, float& oy) { k = std::min(ww / aw, wh / ah); ox = (ww - aw * k) / 2; oy = (wh - ah * k) / 2; };
+    float k, ox, oy;
+    switch (s.layout)
+    {
+    case L_MERGED:
+    {
+        // (one screen: the big one fills the window, the other over its corner, as the DS games' MERGED)
+        fit(aBig, 1, k, ox, oy);
+        big = { ox, oy, aBig * k, k, true };
+        static const float frac[] = { 0.25f, 0.33f, 0.40f };
+        const float sw = big.w * frac[s.small], sh = sw / aSmall, m = big.h * 0.02f;
+        small = { big.x + big.w - sw - m, big.y + big.h - sh - m, sw, sh, true };
+        out.overlap = true;
+        break;
+    }
+    case L_LARGE:
+    {
+        // (the big one, the small one beside it at the bottom)
+        static const float frac[] = { 0.40f, 0.50f, 0.60f };
+        const float f = frac[s.small];
+        fit(aBig + aSmall * f, 1, k, ox, oy);
+        big = { ox, oy, aBig * k, k, true };
+        small = { ox + aBig * k, oy + k * (1 - f), aSmall * k * f, k * f, true };
+        break;
+    }
+    case L_STACKED:
+    {
+        // (as the 3DS: one over the other at the same scale, the big one first)
+        const float wBig = s.swap ? 320 : 400, wSmall = s.swap ? 400 : 320, total = std::max(wBig, wSmall);
+        fit(total, 480, k, ox, oy);
+        big = { ox + (total - wBig) * k / 2, oy, wBig * k, 240 * k, true };
+        small = { ox + (total - wSmall) * k / 2, oy + 240 * k, wSmall * k, 240 * k, true };
+        break;
+    }
+    default:
+    {
+        // (side by side at the same height)
+        const float wBig = s.swap ? 320 : 400, wSmall = s.swap ? 400 : 320;
+        fit(wBig + wSmall, 240, k, ox, oy);
+        big = { ox, oy, wBig * k, 240 * k, true };
+        small = { ox + wBig * k, oy, wSmall * k, 240 * k, true };
+        break;
+    }
+    }
+    out.top = s.swap ? small : big;
+    out.bottom = s.swap ? big : small;
+    return out;
+}
+
+// ---- the touch screen: the mouse or a finger on it, or the cursor on the stick (L3 shows it, the right stick
+// moves it, ZL touches); where it is, 0 to 1 across the touch screen
+struct Touch { bool down = false; float u = 0.5f, v = 0.5f; bool cursor = false; float cu = 0.5f, cv = 0.5f; };
+inline Touch& T() { static Touch t; return t; }
+
+// ---- the pause menu
+enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT };
+struct Cheat { std::string name, codes; bool on = false; };
+struct MenuState
+{
+    bool open = false;
+    PageId page = P_ROOT;
+    int sel[8] = {};
+    GbaGlass::Page glass;
+    Overlay::Picture pic, fpsPic;
+    std::vector<uint32_t> shot; // (the game as it was when the menu opened: under the menu, and a save state's picture)
+    int shotW = 0, shotH = 0;
+    bool dirty = true;
+    std::vector<Cheat> cheats;
+    std::string cheatsOn; // (where the names of the ones on are kept)
+    bool hasFreeCam = false;
+    std::string note;     // (a few words at the foot of the first page: SAVED TO SLOT 2)
+    Uint32 noteAt = 0;
+};
+inline MenuState& M() { static MenuState m; return m; }
+inline std::string& Title() { static std::string t = "FullDex"; return t; } // (the game's name, over the first page)
+
+// ---- cheats: FullDex's 3DS program's list for the game (titles/<title id>/cheats.txt), then the player's own
+inline void LoadCheatList(const std::vector<std::string>& files, const std::string& onPath)
+{
+    MenuState& m = M();
+    m.cheats.clear();
+    m.cheatsOn = onPath;
+    std::vector<std::string> on;
+    {
+        std::ifstream f(fs::u8path(onPath));
+        std::string l;
+        while (std::getline(f, l)) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) on.push_back(l); }
+    }
+    for (const std::string& file : files)
+    {
+        std::ifstream f(fs::u8path(file));
+        std::string l;
+        while (std::getline(f, l))
+        {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            const size_t a = l.find_first_not_of(" \t");
+            if (a == std::string::npos) continue;
+            l = l.substr(a);
+            if (l[0] == '#' || l[0] == '*') continue;
+            if (l[0] == '[')
+            {
+                const size_t b = l.find(']');
+                Cheat c;
+                c.name = l.substr(1, b == std::string::npos ? std::string::npos : b - 1);
+                c.on = std::find(on.begin(), on.end(), c.name) != on.end();
+                m.cheats.push_back(c);
+                continue;
+            }
+            unsigned x = 0, y = 0;
+            char extra = 0;
+            if (!m.cheats.empty() && sscanf(l.c_str(), "%8x %8x %c", &x, &y, &extra) == 2)
+            {
+                char code[20];
+                snprintf(code, sizeof code, "%08X %08X", x, y);
+                Cheat& c = m.cheats.back();
+                if (!c.codes.empty()) c.codes += "+";
+                c.codes += code;
+            }
+        }
+    }
+    m.cheats.erase(std::remove_if(m.cheats.begin(), m.cheats.end(), [](const Cheat& c) { return c.codes.empty(); }), m.cheats.end());
+}
+inline int CheatsOn() { int n = 0; for (const Cheat& c : M().cheats) n += c.on; return n; }
+// (the ones on given to the core again, and kept for the next start)
+inline void ApplyCheats(void (*reset)(), void (*set)(unsigned, bool, const char*))
+{
+    MenuState& m = M();
+    if (reset) reset();
+    unsigned i = 0;
+    if (set) for (const Cheat& c : m.cheats) if (c.on) set(i++, true, c.codes.c_str());
+    std::ofstream o(fs::u8path(m.cheatsOn), std::ios::trunc);
+    for (const Cheat& c : m.cheats) if (c.on) o << c.name << "\n";
+}
+
+inline std::string OnOff(bool b) { return b ? "ON" : "OFF"; }
+
+// The page shown, in FullDex's words (translated as the DS games' menu draws them).
+inline void Build(const std::function<std::string(int)>& slotPath)
+{
+    MenuState& m = M();
+    const Settings& s = S();
+    GbaGlass::Page& g = m.glass;
+    const int keep = m.sel[m.page];
+    g = GbaGlass::Page();
+    using I = GbaGlass::Item;
+    auto item = [](const std::string& label, int kind, int icon, const std::string& value = std::string())
+    {
+        I it; it.label = label; it.kind = kind; it.icon = icon; it.value = value;
+        if (kind == GbaGlass::TOGGLE) it.choice = value == "ON" ? 1 : 0; // (the Off / On pills: which is lit)
+        return it;
+    };
+    switch (m.page)
+    {
+    case P_ROOT:
+        g.style = GbaGlass::TILES;
+        g.items.push_back(item("RESUME", GbaGlass::PLAIN, GbaGlass::IC_PLAY));
+        g.items.push_back(item("SAVE", GbaGlass::PLAIN, GbaGlass::IC_SAVE));
+        g.items.push_back(item("LOAD", GbaGlass::PLAIN, GbaGlass::IC_LOAD));
+        g.items.push_back(item("FAST FORWARD", GbaGlass::TOGGLE, GbaGlass::IC_FAST, OnOff(g_fastLock)));
+        g.items.push_back(item("CHEATS", GbaGlass::PLAIN, GbaGlass::IC_CHEATS, CheatsOn() ? std::to_string(CheatsOn()) + " ON" : std::string()));
+        g.items.push_back(item("FREE CAMERA", GbaGlass::TOGGLE, GbaGlass::IC_EXPAND, OnOff(s.freeCam)));
+        g.items.back().disabled = !m.hasFreeCam;
+        g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
+        g.items.push_back(item("SETTINGS", GbaGlass::PLAIN, GbaGlass::IC_GEAR));
+        g.items.push_back(item("RESET GAME", GbaGlass::PLAIN, GbaGlass::IC_REWIND));
+        g.items.push_back(item("QUIT", GbaGlass::PLAIN, GbaGlass::IC_POWER));
+        g.title = Title();
+        g.note = m.note;
+        break;
+    case P_SAVE:
+    case P_LOAD:
+    {
+        const bool saving = m.page == P_SAVE;
+        g.style = GbaGlass::PAGE;
+        g.slotGrid = true;
+        g.icon = saving ? GbaGlass::IC_SAVE : GbaGlass::IC_LOAD;
+        g.title = saving ? "SAVE STATE" : "LOAD STATE";
+        g.items.push_back(item("BACK", GbaGlass::BACK, -1));
+        for (int i = 1; i <= 8; i++)
+        {
+            I it = item("SLOT " + std::to_string(i), GbaGlass::SLOT, -1, GbaGlass::SlotWhen(slotPath(i)));
+            GbaGlass::LoadSlotPicture(slotPath(i), it.thumb, it.thumbW, it.thumbH);
+            if (!saving && it.value.empty()) it.disabled = true;
+            g.items.push_back(it);
+        }
+        if (!saving && !GbaGlass::SlotWhen(slotPath(0)).empty())
+            g.items.push_back(item("AUTO SAVE STATE", GbaGlass::SLOT, -1, GbaGlass::SlotWhen(slotPath(0))));
+        break;
+    }
+    case P_CHEATS:
+        g.style = GbaGlass::PAGE;
+        g.icon = GbaGlass::IC_CHEATS;
+        g.title = "CHEATS";
+        g.headerNote = std::to_string(CheatsOn()) + " ON";
+        g.items.push_back(item("BACK", GbaGlass::BACK, -1));
+        for (const Cheat& c : m.cheats) g.items.push_back(item(c.name, GbaGlass::TOGGLE, -1, OnOff(c.on)));
+        break;
+    case P_SETTINGS:
+    {
+        g.style = GbaGlass::PAGE;
+        g.icon = GbaGlass::IC_GEAR;
+        g.title = "SETTINGS";
+        g.items.push_back(item("BACK", GbaGlass::BACK, -1));
+        g.items.push_back(item("DISPLAY", GbaGlass::SECTION, -1));
+        I lay = item("SCREEN LAYOUT", GbaGlass::PICKER, GbaGlass::IC_GRID);
+        lay.choices = { "MERGED", "LARGE SCREEN", "STACKED", "SIDE BY SIDE" };
+        lay.choice = s.layout; lay.value = lay.choices[s.layout];
+        g.items.push_back(lay);
+        g.items.push_back(item("SWAP SCREENS", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.swap)));
+        I sm = item("SMALL SCREEN SIZE", GbaGlass::PICKER, GbaGlass::IC_EXPAND);
+        sm.choices = { "25%", "33%", "40%" };
+        sm.choice = s.small; sm.value = sm.choices[s.small];
+        g.items.push_back(sm);
+        I res = item("3D RESOLUTION", GbaGlass::PICKER, GbaGlass::IC_MONITOR);
+        res.choices = { "1x", "2x", "3x", "4x", "5x", "6x" };
+        res.choice = s.res - 1; res.value = res.choices[s.res - 1];
+        g.items.push_back(res);
+        g.items.push_back(item("SMOOTH SCALING", GbaGlass::TOGGLE, GbaGlass::IC_SPARKLE, OnOff(s.smooth)));
+        g.items.push_back(item("FPS COUNTER", GbaGlass::TOGGLE, GbaGlass::IC_GAUGE, OnOff(s.fps)));
+        g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
+        g.items.push_back(item("SOUND", GbaGlass::SECTION, -1));
+        I vol = item("VOLUME", GbaGlass::PICKER, GbaGlass::IC_SPEAKER);
+        for (int v = 0; v <= 100; v += 10) vol.choices.push_back(v ? std::to_string(v) + "%" : "OFF");
+        vol.choice = s.volume / 10; vol.value = vol.choices[vol.choice]; vol.slider = s.volume / 10;
+        g.items.push_back(vol);
+        g.items.push_back(item("GAMEPLAY", GbaGlass::SECTION, -1));
+        I fast = item("FAST FORWARD SPEED", GbaGlass::PICKER, GbaGlass::IC_FAST);
+        for (int v = 2; v <= 8; v++) fast.choices.push_back(std::to_string(v) + "x");
+        fast.choice = s.fastSpeed - 2; fast.value = fast.choices[fast.choice];
+        g.items.push_back(fast);
+        g.items.push_back(item("AUTO SAVE STATE", GbaGlass::TOGGLE, GbaGlass::IC_SAVE, OnOff(s.autoState)));
+        break;
+    }
+    case P_RESET:
+    case P_QUIT:
+        g.style = GbaGlass::DIALOG;
+        g.icon = m.page == P_RESET ? GbaGlass::IC_REWIND : GbaGlass::IC_POWER;
+        g.title = m.page == P_RESET ? "RESET GAME" : "QUIT GAME";
+        g.items.push_back(item(m.page == P_RESET ? "RESET GAME" : "QUIT GAME", GbaGlass::PLAIN, -1));
+        g.items.push_back(item("CANCEL", GbaGlass::PLAIN, -1));
+        break;
+    }
+    g.selected = std::clamp(keep, 0, std::max(0, (int)g.items.size() - 1));
+    while (g.selected < (int)g.items.size() - 1 && (g.items[g.selected].kind == GbaGlass::SECTION || g.items[g.selected].disabled)) g.selected++;
+    m.dirty = true;
+}
+
+inline void Note(const std::string& words) { M().note = words; M().noteAt = SDL_GetTicks(); }
+} // namespace Fd

@@ -5691,7 +5691,7 @@ bool Start(int& argc, char**& argv)
 #endif
             // (FPS COUNTER and SMOOTH SCALING as the DS and GBA games have them, and back if changed there.)
 #ifdef SSR_N3DS_PC
-            if (inEmulator) N3ds::PlayEmulator(fo.dir, games[chosen], fo.saves + "/" + games[chosen].saveName, fo.states, fullscreen);
+            if (inEmulator) N3ds::PlayEmulator(fo.dir, games[chosen], fo.saves + "/" + games[chosen].saveName, fo.states, fullscreen, fo.cfg);
             else
             {
                 const std::string n3dsToml = N3ds::ProgramDir(fo.dir) + "/config/settings.toml";

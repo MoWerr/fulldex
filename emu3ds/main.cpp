@@ -1,7 +1,9 @@
 // FullDex 3DS Emulator: Play (Emulator) for the 3DS games.
 // A small libretro host for Azahar's core (azahar_libretro), started by FullDex the way the native 3DS
-// games are: its own window, the player's save kept in step with FullDex's saves folder, FullDex's
-// controls (ZR held fast forward, L3 swaps the screens, right stick the free camera, R3 resets it).
+// games are: its own window, the player's save kept in step with FullDex's saves folder, and FullDex's
+// own game features (fdmenu.h): the glass pause menu, the screens, save states with pictures, cheats,
+// the shared settings, the auto save state; FullDex's controls (+ or - the menu, ZR held fast forward,
+// L3 the touch cursor, ZL touches, the right stick the free camera, R3 puts it back).
 // GPL v3, as FullDex and Azahar.
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -9,6 +11,8 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <functional>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -46,6 +50,8 @@ static struct
     bool (*serialize)(void*, size_t);
     bool (*unserialize)(const void*, size_t);
     void (*cheat_set)(unsigned, bool, const char*);
+    void (*cheat_reset)();
+    void (*reset)();
     void (*fulldex_freecam)(const float*, int); // (FullDex's own core build: Azahar's free camera transform)
 } core;
 
@@ -55,6 +61,8 @@ static bool g_mute = false, g_fullscreen = false;
 static std::string g_shot;       // (tests: a picture of the window, taken at g_shotAt seconds)
 static double g_shotAt = 0, g_quitAt = 0;
 static std::string g_shot2; static double g_shot2At = 0;           // (a second picture)
+struct ShotAt { double at; std::string file; };
+static std::vector<ShotAt> g_shots;                                  // (tests: "30:a.bmp,35:b.bmp")
 static double g_camAt = 0; static float g_camYaw = 0, g_camPitch = 0; // (tests: the free camera turned at a time)
 struct CamTest { double at; float yaw, pitch, pivot, pivotY, fov, rot; std::string shot; bool done; };
 static std::vector<CamTest> g_camTests;                              // (tests: "at:yaw:pitch:pivot:pivotY:fov:rot:picture;...")
@@ -62,7 +70,6 @@ struct Press { double at; unsigned id; };
 static std::vector<Press> g_presses;                                 // (tests: buttons pressed at times, 0.2 s each)
 static double g_now = 0;                                             // (seconds since the first frame)
 static int g_scale = 3;          // (3x, 1200x720, unless FullDex says otherwise)
-static std::string g_layout = "single_screen";
 
 // ---- the core's options: their defaults, then FullDex's own choices on top
 static std::map<std::string, std::string> g_opts;
@@ -87,6 +94,11 @@ static int g_rate = 32728;
 static SDL_GameController* g_pad = nullptr;
 static bool g_fast = false;
 static bool g_quit = false;
+static bool g_fastLock = false; // (FAST FORWARD on the menu: on until turned off)
+static SDL_GLContext g_present = nullptr; // (the window's own context, sharing the core's textures: the core's GL state is left alone)
+static std::vector<std::string> g_cheatLists; // (--cheat-list: FullDex's 3DS program's list for the game)
+static std::string g_fullDexCfg, g_lang, g_menuKeys, g_textures; // (--textures: the game's HD texture pack, FullDex's)
+static bool g_scaleGiven = false;
 
 // ---- free camera (FullDex's spec: low behind, right stick turns and tilts, R3 resets, no swing)
 static bool g_camOn = false;
@@ -124,6 +136,18 @@ static PFN_CheckFramebufferStatus pCheckFramebufferStatus;
 #define GL_DEPTH24_STENCIL8 0x88F0
 #define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #endif
+#ifndef GL_SYNC_GPU_COMMANDS_COMPLETE
+#define GL_SYNC_GPU_COMMANDS_COMPLETE 0x9117
+#endif
+typedef struct __GLsync* GLsyncX;
+typedef GLsyncX (APIENTRY* PFN_FenceSync)(GLenum, GLbitfield);
+typedef void (APIENTRY* PFN_WaitSync)(GLsyncX, GLbitfield, GLuint64);
+typedef void (APIENTRY* PFN_DeleteSync)(GLsyncX);
+static PFN_FenceSync pFenceSync;
+static PFN_WaitSync pWaitSync;
+static PFN_DeleteSync pDeleteSync;
+
+#include "fdmenu.h"
 
 static FILE* g_log = nullptr; // (--log: a file, as FullDex keeps game.log; else stderr)
 static FILE* LogFile() { return g_log ? g_log : stderr; }
@@ -284,33 +308,83 @@ static void RETRO_CALLCONV VideoRefresh(const void* data, unsigned w, unsigned h
 
 static void Shot(const std::string& path);
 static void SendCamera();
+static Fd::Screens g_screens;            // (where the screens were last drawn, drawable pixels)
+static int g_drawW = 0, g_drawH = 0, g_winW = 1, g_winH = 1;
+static int g_fpsShown = 0;
+// The window: the two screens where FullDex's SCREEN LAYOUT puts them (cut from the core's frame, which has
+// the 3DS's two screens one over the other as the 3DS holds them: 400 x 480 at 1x, the touch screen centred
+// under the top), the touch cursor, the FPS counter, and the glass menu over it all.
 static void Present()
 {
     int ww = 0, wh = 0;
     SDL_GL_GetDrawableSize(g_win, &ww, &wh);
-    int winW = 0, winH = 0;
-    SDL_GetWindowSize(g_win, &winW, &winH);
-    pBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    SDL_GetWindowSize(g_win, &g_winW, &g_winH);
+    g_drawW = ww; g_drawH = wh;
+    Overlay::G().BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glViewport(0, 0, ww, wh);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    if (g_frameValid && g_lastW > 0 && g_lastH > 0)
+    g_screens = Fd::Place(ww, wh);
+    if (g_frameValid && g_fbW > 0 && g_lastW > 0)
     {
-        const double s = std::min((double)ww / g_lastW, (double)wh / g_lastH);
-        const int dw = (int)(g_lastW * s), dh = (int)(g_lastH * s);
-        const int dx = (ww - dw) / 2, dy = (wh - dh) / 2;
-        pBindFramebuffer(GL_READ_FRAMEBUFFER, g_fbo);
-        // (bottom-left origin, as the core draws: no flip)
-        pBlitFramebuffer(0, 0, g_lastW, g_lastH, dx, dy, dx + dw, dy + dh, GL_COLOR_BUFFER_BIT, GL_LINEAR);
-        pBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-        const double k = ww ? (double)winW / ww : 1.0;
-        g_view = { (int)(dx * k), (int)((wh - dy - dh) * k), (int)(dw * k), (int)(dh * k) };
+        const float k = g_lastW / 400.0f;
+        const float top[4] = { 0, 480 * k / g_fbH, 400 * k / g_fbW, 240 * k / g_fbH };
+        const float bot[4] = { 40 * k / g_fbW, 240 * k / g_fbH, 360 * k / g_fbW, 0 };
+        const bool smooth = Fd::S().smooth;
+        auto screen = [&](const Fd::Rect& r, const float* uv, bool framed)
+        {
+            if (!r.shown) return;
+            if (framed) Overlay::Fill(ww, wh, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 0, 0, 0, 0.55f); // (a dark edge round the one over the other)
+            Overlay::Quad(ww, wh, r.x, r.y, r.w, r.h, g_tex, uv, 1, 1, 1, 1, smooth);
+        };
+        if (!Fd::S().swap) { screen(g_screens.top, top, false); screen(g_screens.bottom, bot, g_screens.overlap); }
+        else { screen(g_screens.bottom, bot, false); screen(g_screens.top, top, g_screens.overlap); }
+        // (the touch cursor on the stick: a dot, gold while it touches)
+        const Fd::Touch& t = Fd::T();
+        if (t.cursor && g_screens.bottom.shown && !Fd::M().open)
+        {
+            const float d = std::max(10.0f, g_screens.bottom.h / 22), cx = g_screens.bottom.x + t.cu * g_screens.bottom.w, cy = g_screens.bottom.y + t.cv * g_screens.bottom.h;
+            Overlay::Fill(ww, wh, cx - d / 2 - 2, cy - d / 2 - 2, d + 4, d + 4, 0, 0, 0, 0.6f);
+            Overlay::Fill(ww, wh, cx - d / 2, cy - d / 2, d, d, 1, t.down ? 0.78f : 1, t.down ? 0.2f : 1, 0.95f);
+        }
+    }
+    Fd::MenuState& m = Fd::M();
+    // (FPS COUNTER: the number in its corner, drawn by FullDex as the DS games' encounter count)
+    if (Fd::S().fps && !m.open)
+    {
+        bool changed = false;
+        const uint32_t* px = GbaGlass::NavCount(g_fpsShown, ww, wh, changed);
+        if (px && (changed || !m.fpsPic.tex || m.fpsPic.w != ww || m.fpsPic.h != wh)) m.fpsPic.Upload(px, ww, wh);
+        if (m.fpsPic.tex) Overlay::Draw(ww, wh, 0, 0, (float)ww, (float)wh, m.fpsPic);
+    }
+    if (m.open)
+    {
+        // (the game as it is when the menu opens: blurred under it, and the picture of a state saved now)
+        if (m.shot.empty())
+        {
+            std::vector<uint32_t> px((size_t)ww * wh);
+            glReadBuffer(GL_BACK);
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            glReadPixels(0, 0, ww, wh, GL_BGRA, GL_UNSIGNED_BYTE, px.data());
+            m.shot.resize(px.size());
+            for (int y = 0; y < wh; y++) memcpy(&m.shot[(size_t)y * ww], &px[(size_t)(wh - 1 - y) * ww], (size_t)ww * 4);
+            for (uint32_t& p : m.shot) p |= 0xFF000000u;
+            m.shotW = ww; m.shotH = wh;
+            GbaGlass::Frame(m.shot.data(), ww, wh);
+            m.dirty = true;
+        }
+        bool changed = false;
+        const uint32_t* px = GbaGlass::Draw(m.glass, ww, wh, changed);
+        if (px && (changed || m.dirty || m.pic.w != ww || m.pic.h != wh)) m.pic.Upload(px, ww, wh);
+        m.dirty = false;
+        if (m.pic.tex) Overlay::Draw(ww, wh, 0, 0, (float)ww, (float)wh, m.pic);
     }
     static const Uint32 start = SDL_GetTicks();
     const double t = (SDL_GetTicks() - start) / 1000.0;
     g_now = t;
     if (!g_shot.empty() && g_shotAt > 0 && t >= g_shotAt) { Shot(g_shot); g_shotAt = 0; }
     if (!g_shot2.empty() && g_shot2At > 0 && t >= g_shot2At) { Shot(g_shot2); g_shot2At = 0; }
+    for (ShotAt& sa : g_shots) if (!sa.file.empty() && t >= sa.at) { Shot(sa.file); sa.file.clear(); }
     for (CamTest& c : g_camTests)
         if (!c.done && t >= c.at)
         {
@@ -332,8 +406,14 @@ static void Present()
 // ---- audio: queued, a little ahead; dropped while fast forwarding or muted
 static size_t RETRO_CALLCONV AudioBatch(const int16_t* data, size_t frames)
 {
-    if (!g_audio || g_mute || g_fast) return frames;
-    if (SDL_GetQueuedAudioSize(g_audio) < (Uint32)(g_rate * 4 / 5)) SDL_QueueAudio(g_audio, data, (Uint32)(frames * 4));
+    if (!g_audio || g_mute || g_fast || Fd::M().open || Fd::S().volume <= 0) return frames;
+    if (SDL_GetQueuedAudioSize(g_audio) >= (Uint32)(g_rate * 4 / 5)) return frames;
+    if (Fd::S().volume >= 100) { SDL_QueueAudio(g_audio, data, (Uint32)(frames * 4)); return frames; }
+    // (VOLUME, FullDex's)
+    static std::vector<int16_t> buf;
+    buf.assign(data, data + frames * 2);
+    for (int16_t& v : buf) v = (int16_t)(v * Fd::S().volume / 100);
+    SDL_QueueAudio(g_audio, buf.data(), (Uint32)(frames * 4));
     return frames;
 }
 static void RETRO_CALLCONV AudioSample(int16_t, int16_t) {}
@@ -347,25 +427,26 @@ static bool Key(SDL_Scancode s) { return g_keys && g_keys[s]; }
 static int16_t Joypad(unsigned id)
 {
     for (const Press& p : g_presses) if (p.id == id && g_now >= p.at && g_now < p.at + 0.2) return 1;
-    // (Nintendo's places: the bottom face button is B, the right one A, the left one Y, the top one X)
+    if (Fd::M().open) return 0; // (the menu has the buttons)
+    // (the buttons by their names: a Nintendo controller's A is A, an Xbox one's A is A too. + and - open
+    // FullDex's menu; Start and Select are Enter and right Shift on the keyboard.)
     switch (id)
     {
-    case RETRO_DEVICE_ID_JOYPAD_A: return Pad(SDL_CONTROLLER_BUTTON_B) || Key(SDL_SCANCODE_X);
-    case RETRO_DEVICE_ID_JOYPAD_B: return Pad(SDL_CONTROLLER_BUTTON_A) || Key(SDL_SCANCODE_Z);
-    case RETRO_DEVICE_ID_JOYPAD_X: return Pad(SDL_CONTROLLER_BUTTON_Y) || Key(SDL_SCANCODE_S);
-    case RETRO_DEVICE_ID_JOYPAD_Y: return Pad(SDL_CONTROLLER_BUTTON_X) || Key(SDL_SCANCODE_A);
+    case RETRO_DEVICE_ID_JOYPAD_A: return Pad(SDL_CONTROLLER_BUTTON_A) || Key(SDL_SCANCODE_X);
+    case RETRO_DEVICE_ID_JOYPAD_B: return Pad(SDL_CONTROLLER_BUTTON_B) || Key(SDL_SCANCODE_Z);
+    case RETRO_DEVICE_ID_JOYPAD_X: return Pad(SDL_CONTROLLER_BUTTON_X) || Key(SDL_SCANCODE_S);
+    case RETRO_DEVICE_ID_JOYPAD_Y: return Pad(SDL_CONTROLLER_BUTTON_Y) || Key(SDL_SCANCODE_A);
     case RETRO_DEVICE_ID_JOYPAD_UP: return Pad(SDL_CONTROLLER_BUTTON_DPAD_UP) || Key(SDL_SCANCODE_UP);
     case RETRO_DEVICE_ID_JOYPAD_DOWN: return Pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN) || Key(SDL_SCANCODE_DOWN);
     case RETRO_DEVICE_ID_JOYPAD_LEFT: return Pad(SDL_CONTROLLER_BUTTON_DPAD_LEFT) || Key(SDL_SCANCODE_LEFT);
     case RETRO_DEVICE_ID_JOYPAD_RIGHT: return Pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) || Key(SDL_SCANCODE_RIGHT);
     case RETRO_DEVICE_ID_JOYPAD_L: return Pad(SDL_CONTROLLER_BUTTON_LEFTSHOULDER) || Key(SDL_SCANCODE_Q);
     case RETRO_DEVICE_ID_JOYPAD_R: return Pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) || Key(SDL_SCANCODE_W);
-    case RETRO_DEVICE_ID_JOYPAD_L2: return Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000 || Key(SDL_SCANCODE_1);
+    case RETRO_DEVICE_ID_JOYPAD_L2: return !Fd::T().cursor && (Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000 || Key(SDL_SCANCODE_1)); // (ZL touches while the cursor is up)
     case RETRO_DEVICE_ID_JOYPAD_R2: return 0; // (ZR held: fast forward, as in FullDex's DS games)
-    case RETRO_DEVICE_ID_JOYPAD_START: return Pad(SDL_CONTROLLER_BUTTON_START) || Key(SDL_SCANCODE_RETURN);
-    case RETRO_DEVICE_ID_JOYPAD_SELECT: return Pad(SDL_CONTROLLER_BUTTON_BACK) || Key(SDL_SCANCODE_RSHIFT);
-    case RETRO_DEVICE_ID_JOYPAD_L3: return Pad(SDL_CONTROLLER_BUTTON_LEFTSTICK) || Key(SDL_SCANCODE_TAB); // (swap screens)
-    default: return 0;
+    case RETRO_DEVICE_ID_JOYPAD_START: return Key(SDL_SCANCODE_RETURN);
+    case RETRO_DEVICE_ID_JOYPAD_SELECT: return Key(SDL_SCANCODE_RSHIFT);
+    default: return 0; // (L3 and R3 are FullDex's: the touch cursor and the free camera)
     }
 }
 
@@ -383,6 +464,7 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
         }
         return Joypad(id);
     case RETRO_DEVICE_ANALOG:
+        if (Fd::M().open) return 0;
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
         {
             int v = Axis(id == RETRO_DEVICE_ID_ANALOG_X ? SDL_CONTROLLER_AXIS_LEFTX : SDL_CONTROLLER_AXIS_LEFTY);
@@ -394,18 +476,18 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
             }
             return (int16_t)std::max(-32767, std::min(32767, v));
         }
-        if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && !g_camOn) // (the C-stick, when the free camera has not taken the stick)
+        // (the C-stick, when neither the free camera nor the touch cursor has the right stick)
+        if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && !Fd::T().cursor && !(Fd::S().freeCam && Fd::M().hasFreeCam))
             return (int16_t)std::max(-32767, Axis(id == RETRO_DEVICE_ID_ANALOG_X ? SDL_CONTROLLER_AXIS_RIGHTX : SDL_CONTROLLER_AXIS_RIGHTY));
         return 0;
     case RETRO_DEVICE_POINTER:
     case RETRO_DEVICE_MOUSE:
     {
-        int mx = 0, my = 0;
-        const Uint32 b = SDL_GetMouseState(&mx, &my);
-        if (id == RETRO_DEVICE_ID_POINTER_PRESSED) return (b & SDL_BUTTON_LMASK) ? 1 : 0;
-        if (g_view.w <= 0 || g_view.h <= 0) return 0;
-        if (id == RETRO_DEVICE_ID_POINTER_X) return (int16_t)std::max(-0x7fff, std::min(0x7fff, (int)((mx - g_view.x) * 0xfffe / g_view.w) - 0x7fff));
-        if (id == RETRO_DEVICE_ID_POINTER_Y) return (int16_t)std::max(-0x7fff, std::min(0x7fff, (int)((my - g_view.y) * 0xfffe / g_view.h) - 0x7fff));
+        // (the touch screen as the core has it: its place in the frame of both screens, 400 x 480, -0x7fff to 0x7fff)
+        const Fd::Touch& t = Fd::T();
+        if (id == RETRO_DEVICE_ID_POINTER_PRESSED) return t.down && !Fd::M().open ? 1 : 0;
+        if (id == RETRO_DEVICE_ID_POINTER_X) return (int16_t)std::clamp((int)((40 + t.u * 320) / 400.0f * 0xfffe) - 0x7fff, -0x7fff, 0x7fff);
+        if (id == RETRO_DEVICE_ID_POINTER_Y) return (int16_t)std::clamp((int)((240 + t.v * 240) / 480.0f * 0xfffe) - 0x7fff, -0x7fff, 0x7fff);
         return 0;
     }
     default:
@@ -557,39 +639,27 @@ static void SyncSave(const std::string& id, bool before)
 }
 
 // ---- save states: FullDex's slots folder, one file per slot
-static std::string StatePath(int slot) { return g_states + "/" + TitleId(g_rom) + "-emu-" + std::to_string(slot) + ".state"; }
-static void SaveState(int slot)
+static std::string g_id; // (the game's title id, read once)
+// (slot 0: the auto save state, kept as the 3DS program keeps its own)
+static std::string StatePath(int slot) { return g_states + "/" + g_id + "-emu-" + (slot ? std::to_string(slot) : std::string("auto")) + ".state"; }
+static bool SaveState(int slot)
 {
-    if (g_states.empty() || !core.serialize_size) return;
+    if (g_states.empty() || !core.serialize_size) return false;
     std::vector<char> d(core.serialize_size());
-    if (!d.empty() && core.serialize(d.data(), d.size())) Log("[emu3ds] state %d %s\n", slot, WriteAll(StatePath(slot), d) ? "saved" : "NOT SAVED");
+    const bool ok = !d.empty() && core.serialize(d.data(), d.size()) && WriteAll(StatePath(slot), d);
+    Log("[emu3ds] state %d %s\n", slot, ok ? "saved" : "NOT SAVED");
+    // (its picture beside it, as the DS games' slots: the game as it was when the menu opened)
+    const Fd::MenuState& m = Fd::M();
+    if (ok && !m.shot.empty()) GbaGlass::SaveSlotPicture(StatePath(slot), m.shot.data(), m.shotW, m.shotH);
+    return ok;
 }
-static void LoadState(int slot)
+static bool LoadState(int slot)
 {
     std::vector<char> d;
-    if (g_states.empty() || !ReadAll(StatePath(slot), d)) return;
-    Log("[emu3ds] state %d %s\n", slot, core.unserialize(d.data(), d.size()) ? "loaded" : "NOT LOADED");
-}
-
-// ---- cheats: Gateway codes, one per line ("[Name]" lines start a cheat, "*" first marks one on)
-static void LoadCheats()
-{
-    if (g_cheats.empty() || !core.cheat_set) return;
-    std::ifstream f(fs::u8path(g_cheats));
-    std::string line, code;
-    bool on = false;
-    unsigned n = 0;
-    auto flush = [&]() { if (on && !code.empty()) core.cheat_set(n++, true, code.c_str()); code.clear(); };
-    while (std::getline(f, line))
-    {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty()) continue;
-        if (line[0] == '[' || line[0] == '*') { flush(); on = line[0] == '*'; continue; }
-        if (!code.empty()) code += "+";
-        code += line;
-    }
-    flush();
-    if (n) Log("[emu3ds] %u cheats on\n", n);
+    if (g_states.empty() || !ReadAll(StatePath(slot), d)) return false;
+    const bool ok = core.unserialize(d.data(), d.size());
+    Log("[emu3ds] state %d %s\n", slot, ok ? "loaded" : "NOT LOADED");
+    return ok;
 }
 
 // ---- tests: the window as a .bmp (what the player sees)
@@ -618,7 +688,7 @@ static bool Load(void*& lib, const char* path)
     SYM(set_input_state, "retro_set_input_state"); SYM(get_system_av_info, "retro_get_system_av_info");
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
-    SYM(cheat_set, "retro_cheat_set"); SYM(fulldex_freecam, "fulldex_set_freecam");
+    SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -630,7 +700,8 @@ static void Usage()
         "  --core <file>     azahar_libretro (default: beside this program)\n"
         "  --data <folder>   where the emulator keeps its files (default: emu3ds beside this program)\n"
         "  --save <file>     FullDex's copy of the player's save, kept the same\n"
-        "  --states <folder> --cheats <file> --title <name> --scale <1-10> --layout <single_screen|large_screen|default|side_by_side>\n"
+        "  --states <folder> --cheats <file> --cheat-list <file> --title <name> --scale <1-6>\n"
+        "  --settings <FullDex's settings.cfg> --lang <code> --textures <the game's HD texture pack>\n"
         "  --option key=value  --fullscreen  --mute\n");
 }
 
@@ -659,9 +730,13 @@ int main(int argc, char** argv)
         else if (a == "--save") g_save = next();
         else if (a == "--states") g_states = next();
         else if (a == "--cheats") g_cheats = next();
+        else if (a == "--cheat-list") g_cheatLists.push_back(next());
+        else if (a == "--settings") g_fullDexCfg = next();
+        else if (a == "--lang") g_lang = next();
+        else if (a == "--textures") g_textures = next();
+        else if (a == "--menu-keys") g_menuKeys = next();
         else if (a == "--title") g_title = next();
-        else if (a == "--scale") g_scale = std::max(1, std::min(10, atoi(next().c_str())));
-        else if (a == "--layout") g_layout = next();
+        else if (a == "--scale") { g_scale = std::max(1, std::min(6, atoi(next().c_str()))); g_scaleGiven = true; }
         else if (a == "--fullscreen") g_fullscreen = true;
         else if (a == "--shot") g_shot = next();
         else if (a == "--log")
@@ -676,6 +751,16 @@ int main(int argc, char** argv)
         else if (a == "--shot-at") g_shotAt = atof(next().c_str());
         else if (a == "--quit-at") g_quitAt = atof(next().c_str());
         else if (a == "--shot2") g_shot2 = next();
+        else if (a == "--shots")
+        {
+            std::string v = next() + ",";
+            for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
+            {
+                const std::string one = v.substr(p, c - p);
+                const size_t colon = one.find(':');
+                if (colon != std::string::npos) g_shots.push_back({ atof(one.c_str()), one.substr(colon + 1) });
+            }
+        }
         else if (a == "--shot2-at") g_shot2At = atof(next().c_str());
         else if (a == "--cams")
         {
@@ -729,18 +814,43 @@ int main(int argc, char** argv)
     std::error_code ec;
     fs::create_directories(fs::u8path(g_data), ec);
 
-    // (FullDex's choices: OpenGL, the JIT, the layout, the resolution, the shader cache, the New 3DS)
+    if (g_states.empty()) g_states = g_data + "/states";
+    fs::create_directories(fs::u8path(g_states), ec);
+    Fd::OwnCfg() = g_data + "/emulator.cfg";
+    Fd::Title() = g_title;
+    Fd::FullDexCfg() = g_fullDexCfg;
+    Fd::LoadSettings();
+    if (g_lang.empty()) if (const char* l = getenv("FULLDEX_LANG")) g_lang = l; // (as FullDex tells the 3DS program)
+    if (!g_lang.empty()) Emu3dsLang::Set(g_lang);
+
+    // (FullDex's choices: OpenGL, the JIT, both screens one over the other (FullDex places them itself),
+    // the 3D RESOLUTION, the shader cache, the New 3DS)
     g_force["citra_graphics_api"] = "OpenGL";
     g_force["citra_use_cpu_jit"] = "enabled";
-    g_force["citra_layout_option"] = g_layout;
-    g_force["citra_resolution_factor"] = std::to_string(g_scale);
+    g_force["citra_layout_option"] = "default";
+    g_force["citra_swap_screen"] = "Top";
+    if (g_scaleGiven) Fd::S().res = g_scale; // (--scale from a test wins)
+    g_force["citra_resolution_factor"] = std::to_string(Fd::S().res);
     g_force["citra_use_disk_shader_cache"] = "enabled";
     g_force["citra_use_hw_shader"] = "enabled";
     g_force["citra_is_new_3ds"] = "New 3DS";
     g_force["citra_use_libretro_save_path"] = "LibRetro Default";
     g_force["citra_analog_function"] = "c_stick";
+    g_force["citra_render_touchscreen"] = "disabled";
+    // (the game's HD texture pack, where FullDex keeps it: FullDex's core reads FULLDEX_TEXTURES)
+    if (!g_textures.empty() && fs::is_directory(fs::u8path(g_textures), ec))
+    {
+#ifdef _WIN32
+        _putenv_s("FULLDEX_TEXTURES", g_textures.c_str());
+#else
+        setenv("FULLDEX_TEXTURES", g_textures.c_str(), 1);
+#endif
+        g_force["citra_custom_textures"] = "enabled";
+        Log("[emu3ds] HD textures from %s\n", g_textures.c_str());
+    }
 
-    const std::string id = TitleId(g_rom);
+    g_id = TitleId(g_rom);
+    const std::string& id = g_id;
     GameSettings(id);
     Log("[emu3ds] %s (%s)\n", g_rom.c_str(), id.empty() ? "no title id" : id.c_str());
 
@@ -749,26 +859,46 @@ int main(int argc, char** argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    g_fullscreen = g_fullscreen || Fd::S().fullscreen;
     g_win = SDL_CreateWindow(g_title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 768,
                              SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (g_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (!g_win) { Log("[emu3ds] window: %s\n", SDL_GetError()); return 1; }
+    // (two contexts sharing their textures: the core's, whose state it keeps track of itself, and the
+    // window's, which draws the screens and FullDex's menu from the core's picture)
     g_gl = SDL_GL_CreateContext(g_win);
     if (!g_gl) { Log("[emu3ds] OpenGL 4.3: %s\n", SDL_GetError()); return 1; }
+    SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
+    g_present = SDL_GL_CreateContext(g_win);
+    if (!g_present) { Log("[emu3ds] the window's context: %s\n", SDL_GetError()); return 1; }
     SDL_GL_SetSwapInterval(0); // (paced by the clock below, at 60, whatever the screen's rate)
+    if (!Overlay::Init()) { Log("[emu3ds] the overlay's shaders didn't build\n"); return 1; }
+    SDL_GL_MakeCurrent(g_win, g_gl);
 #define GLP(v, n) v = (decltype(v))SDL_GL_GetProcAddress(n)
     GLP(pGenFramebuffers, "glGenFramebuffers"); GLP(pBindFramebuffer, "glBindFramebuffer");
     GLP(pFramebufferTexture2D, "glFramebufferTexture2D"); GLP(pGenRenderbuffers, "glGenRenderbuffers");
     GLP(pBindRenderbuffer, "glBindRenderbuffer"); GLP(pRenderbufferStorage, "glRenderbufferStorage");
     GLP(pFramebufferRenderbuffer, "glFramebufferRenderbuffer"); GLP(pBlitFramebuffer, "glBlitFramebuffer");
     GLP(pCheckFramebufferStatus, "glCheckFramebufferStatus");
+    GLP(pFenceSync, "glFenceSync"); GLP(pWaitSync, "glWaitSync"); GLP(pDeleteSync, "glDeleteSync");
 #undef GLP
     Log("[emu3ds] OpenGL %s on %s\n", (const char*)glGetString(GL_VERSION), (const char*)glGetString(GL_RENDERER));
 
     void* lib = nullptr;
     if (!Load(lib, corePath.c_str())) { Log("[emu3ds] couldn't load the core %s\n", corePath.c_str()); return 1; }
+    Fd::M().hasFreeCam = core.fulldex_freecam != nullptr;
     Log("[emu3ds] core %s%s\n", corePath.c_str(), core.fulldex_freecam ? " (free camera)" : "");
 
     SyncSave(id, true);
+    // (the auto save state is played on from only when it is newer than the save: else the game was saved
+    // since, in the emulator or in the game's own program)
+    bool resume = false;
+    if (Fd::S().autoState && !id.empty())
+    {
+        std::error_code e1, e2;
+        const auto ta = fs::last_write_time(fs::u8path(StatePath(0)), e1);
+        const auto ts = fs::last_write_time(fs::u8path(EmuSaveDir(id) + "00000001/main"), e2);
+        resume = !e1 && (e2 || ta >= ts);
+    }
 
     core.set_environment(Environment);
     core.set_video_refresh(VideoRefresh);
@@ -784,8 +914,8 @@ int main(int argc, char** argv)
     retro_system_av_info av {};
     core.get_system_av_info(&av);
     g_rate = av.timing.sample_rate > 0 ? (int)av.timing.sample_rate : 32728;
-    // (big enough for every layout at this resolution: side by side is 720 wide, top and bottom 480 high)
-    MakeFramebuffer(720 * g_scale, 480 * g_scale);
+    // (big enough for both screens at the highest 3D RESOLUTION, so it never has to change)
+    MakeFramebuffer(400 * 6, 480 * 6);
     if (g_hw.context_reset) g_hw.context_reset();
 
     SDL_AudioSpec want {}, got {};
@@ -793,80 +923,327 @@ int main(int argc, char** argv)
     g_audio = SDL_OpenAudioDevice(nullptr, 0, &want, &got, 0);
     if (g_audio) SDL_PauseAudioDevice(g_audio, 0);
 
-    LoadCheats();
+    // (the game's cheats: FullDex's 3DS program's list, the player's own, and which were on)
+    {
+        std::vector<std::string> lists = g_cheatLists;
+        if (!g_cheats.empty()) lists.push_back(g_cheats);
+        fs::create_directories(fs::u8path(g_data + "/cheats"), ec);
+        lists.push_back(g_data + "/cheats/" + id + ".txt");
+        Fd::LoadCheatList(lists, g_data + "/cheats/" + id + ".on");
+        Log("[emu3ds] %zu cheats, %d on\n", Fd::M().cheats.size(), Fd::CheatsOn());
+    }
     for (int i = 0; i < SDL_NumJoysticks() && !g_pad; i++) if (SDL_IsGameController(i)) g_pad = SDL_GameControllerOpen(i);
+
+    Fd::MenuState& menu = Fd::M();
+    auto slotPath = [](int slot) { return StatePath(slot); };
+    auto openMenu = [&](bool open)
+    {
+        menu.open = open;
+        menu.shot.clear();
+        menu.page = Fd::P_ROOT;
+        if (open) { Fd::Build(slotPath); if (g_audio) SDL_ClearQueuedAudio(g_audio); }
+        else GbaGlass::Frame(nullptr, 0, 0);
+    };
+    auto quitGame = [&]()
+    {
+        // (AUTO SAVE STATE: where the game was, to play on from at the next start)
+        if (Fd::S().autoState)
+        {
+            SDL_GL_MakeCurrent(g_win, g_gl);
+            SaveState(0);
+        }
+        g_quit = true;
+    };
+    // (a setting changed on the menu: kept, and put into effect)
+    auto applySettings = [&](bool resolution, bool fullscreen)
+    {
+        Fd::SaveSettings();
+        if (resolution) { g_opts["citra_resolution_factor"] = std::to_string(Fd::S().res); g_optsChanged = true; }
+        if (fullscreen) SDL_SetWindowFullscreen(g_win, Fd::S().fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+        if (!Fd::S().freeCam && g_camOn) { g_camOn = false; g_yaw = g_pitch = g_dist = 0; SDL_GL_MakeCurrent(g_win, g_gl); SendCamera(); }
+    };
+    // (the item chosen on the menu, dir -1 or 1 for left or right on it, 0 to press it)
+    std::function<void(int, int)> act = [&](int hit, int dir)
+    {
+        if (hit < 0 || hit >= (int)menu.glass.items.size()) return;
+        const GbaGlass::Item it = menu.glass.items[hit];
+        if (it.disabled || it.kind == GbaGlass::SECTION) return;
+        menu.sel[menu.page] = hit;
+        Fd::Settings& st = Fd::S();
+        auto step = [&](int v, int lo, int hi) { int d = dir ? dir : 1; v += d; if (v > hi) v = lo; if (v < lo) v = hi; return v; };
+        if (it.kind == GbaGlass::BACK) { menu.page = Fd::P_ROOT; Fd::Build(slotPath); return; }
+        switch (menu.page)
+        {
+        case Fd::P_ROOT:
+            if (dir && it.kind != GbaGlass::TOGGLE) return;
+            if (it.label == "RESUME") openMenu(false);
+            else if (it.label == "SAVE") { menu.page = Fd::P_SAVE; Fd::Build(slotPath); }
+            else if (it.label == "LOAD") { menu.page = Fd::P_LOAD; Fd::Build(slotPath); }
+            else if (it.label == "FAST FORWARD") { g_fastLock = !g_fastLock; Fd::Build(slotPath); }
+            else if (it.label == "CHEATS") { menu.page = Fd::P_CHEATS; Fd::Build(slotPath); }
+            else if (it.label == "FREE CAMERA") { st.freeCam = !st.freeCam; applySettings(false, false); Fd::Build(slotPath); }
+            else if (it.label == "TOUCH SCREEN") { Fd::T().cursor = !Fd::T().cursor; openMenu(false); }
+            else if (it.label == "SETTINGS") { menu.page = Fd::P_SETTINGS; Fd::Build(slotPath); }
+            else if (it.label == "RESET GAME") { menu.page = Fd::P_RESET; Fd::Build(slotPath); }
+            else if (it.label == "QUIT") { menu.page = Fd::P_QUIT; Fd::Build(slotPath); }
+            break;
+        case Fd::P_SAVE:
+        case Fd::P_LOAD:
+        {
+            if (dir) return;
+            const int slot = it.label == "AUTO SAVE STATE" ? 0 : atoi(it.label.c_str() + 5);
+            const bool saving = menu.page == Fd::P_SAVE;
+            SDL_GL_MakeCurrent(g_win, g_gl);
+            const bool ok = saving ? SaveState(slot) : LoadState(slot);
+            SDL_GL_MakeCurrent(g_win, g_present);
+            Fd::Note(ok ? (saving ? "SAVED" : "LOADED") : (saving ? "NOT SAVED" : "NOT LOADED"));
+            if (ok) openMenu(false); else { menu.page = Fd::P_ROOT; Fd::Build(slotPath); }
+            break;
+        }
+        case Fd::P_CHEATS:
+        {
+            const int i = hit - 1;
+            if (i < 0 || i >= (int)menu.cheats.size()) return;
+            menu.cheats[i].on = !menu.cheats[i].on;
+            SDL_GL_MakeCurrent(g_win, g_gl);
+            Fd::ApplyCheats(core.cheat_reset, core.cheat_set);
+            SDL_GL_MakeCurrent(g_win, g_present);
+            Fd::Build(slotPath);
+            break;
+        }
+        case Fd::P_SETTINGS:
+        {
+            bool res = false, full = false;
+            if (it.label == "SCREEN LAYOUT") st.layout = step(st.layout, 0, 3);
+            else if (it.label == "SWAP SCREENS") st.swap = !st.swap;
+            else if (it.label == "SMALL SCREEN SIZE") st.small = step(st.small, 0, 2);
+            else if (it.label == "3D RESOLUTION") { st.res = step(st.res, 1, 6); res = true; }
+            else if (it.label == "SMOOTH SCALING") st.smooth = !st.smooth;
+            else if (it.label == "FPS COUNTER") st.fps = !st.fps;
+            else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
+            else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
+            else if (it.label == "FAST FORWARD SPEED") st.fastSpeed = step(st.fastSpeed, 2, 8);
+            else if (it.label == "AUTO SAVE STATE") st.autoState = !st.autoState;
+            applySettings(res, full);
+            SDL_GL_MakeCurrent(g_win, g_present);
+            Fd::Build(slotPath);
+            break;
+        }
+        case Fd::P_RESET:
+        case Fd::P_QUIT:
+            if (dir) return;
+            if (hit == 0 && menu.page == Fd::P_QUIT) { quitGame(); break; }
+            if (hit == 0 && core.reset)
+            {
+                SDL_GL_MakeCurrent(g_win, g_gl);
+                core.reset();
+                Fd::ApplyCheats(core.cheat_reset, core.cheat_set);
+                SDL_GL_MakeCurrent(g_win, g_present);
+                openMenu(false);
+                break;
+            }
+            menu.page = Fd::P_ROOT;
+            Fd::Build(slotPath);
+            break;
+        }
+    };
+    auto menuInput = [&](bool up, bool down, bool left, bool right, bool accept, bool back)
+    {
+        if (back)
+        {
+            if (menu.page == Fd::P_ROOT) openMenu(false);
+            else { menu.page = Fd::P_ROOT; Fd::Build(slotPath); }
+            return;
+        }
+        GbaGlass::Input in;
+        in.up = up; in.down = down; in.left = left; in.right = right; in.accept = accept;
+        int dir = 0;
+        const int hit = GbaGlass::Update(menu.glass, in, dir);
+        menu.sel[menu.page] = menu.glass.selected;
+        menu.dirty = true;
+        if (hit >= 0) act(hit, dir);
+    };
+    // (tests: menu keys at times, "10:menu,11:right,12:a": menu opens or closes it, a accepts, b goes back)
+    struct MenuKey { double at; std::string k; bool done; };
+    std::vector<MenuKey> menuKeys;
+    if (!g_menuKeys.empty())
+    {
+        std::string v = g_menuKeys + ",";
+        for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
+        {
+            const std::string one = v.substr(p, c - p);
+            const size_t colon = one.find(':');
+            if (colon != std::string::npos) menuKeys.push_back({ atof(one.c_str()), one.substr(colon + 1), false });
+        }
+    }
 
     const double frame = 1.0 / (av.timing.fps > 0 ? av.timing.fps : 60.0);
     const Uint64 freq = SDL_GetPerformanceFrequency();
     Uint64 next = SDL_GetPerformanceCounter();
-    Uint32 lastCam = SDL_GetTicks();
-    bool r3Was = false;
+    Uint32 lastCam = SDL_GetTicks(), fpsAt = SDL_GetTicks();
+    int fpsCount = 0, framesRun = 0;
+    bool r3Was = false, l3Was = false, zlWas = false;
+    Uint32 stickAt = 0; // (the menu moved by a stick: again after a pause)
     while (!g_quit)
     {
+        SDL_GL_MakeCurrent(g_win, g_present);
+        for (MenuKey& mk : menuKeys)
+            if (!mk.done && g_now >= mk.at)
+            {
+                mk.done = true;
+                if (mk.k == "menu") openMenu(!menu.open);
+                else if (menu.open) menuInput(mk.k == "up", mk.k == "down", mk.k == "left", mk.k == "right", mk.k == "a", mk.k == "b");
+                else if (mk.k == "cursor") Fd::T().cursor = !Fd::T().cursor;
+            }
         SDL_Event e;
         while (SDL_PollEvent(&e))
         {
-            if (e.type == SDL_QUIT) g_quit = true;
+            const bool menuWas = menu.open;
+            if (e.type == SDL_QUIT) quitGame();
             else if (e.type == SDL_CONTROLLERDEVICEADDED && !g_pad) g_pad = SDL_GameControllerOpen(e.cdevice.which);
-            else if (e.type == SDL_KEYDOWN && !e.key.repeat)
+            else if (e.type == SDL_CONTROLLERBUTTONDOWN)
+            {
+                const int b = e.cbutton.button;
+                // (+, - or the Home button: FullDex's menu, as the DS and 3DS games have it)
+                if (b == SDL_CONTROLLER_BUTTON_START || b == SDL_CONTROLLER_BUTTON_BACK || b == SDL_CONTROLLER_BUTTON_GUIDE) openMenu(!menu.open);
+                else if (menuWas)
+                    menuInput(b == SDL_CONTROLLER_BUTTON_DPAD_UP, b == SDL_CONTROLLER_BUTTON_DPAD_DOWN, b == SDL_CONTROLLER_BUTTON_DPAD_LEFT,
+                              b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT, b == SDL_CONTROLLER_BUTTON_A, b == SDL_CONTROLLER_BUTTON_B);
+            }
+            else if (e.type == SDL_KEYDOWN)
             {
                 const SDL_Keycode k = e.key.keysym.sym;
-                if (k == SDLK_ESCAPE) g_quit = true;
+                if (k == SDLK_ESCAPE && !e.key.repeat && !menuWas) openMenu(true);
+                else if (menuWas)
+                    menuInput(k == SDLK_UP, k == SDLK_DOWN, k == SDLK_LEFT, k == SDLK_RIGHT, k == SDLK_RETURN || k == SDLK_x || k == SDLK_SPACE,
+                              k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_z);
+                else if (e.key.repeat) continue;
                 else if (k == SDLK_F11 || (k == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))
-                    SDL_SetWindowFullscreen(g_win, (SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
-                else if (k == SDLK_F1)
                 {
-                    // (the screens: one screen, then the top big with the touch screen beside it, then both)
-                    static const char* order[] = { "single_screen", "large_screen", "default", "side_by_side" };
-                    int i = 0;
-                    while (i < 4 && g_layout != order[i]) i++;
-                    g_layout = order[(i + 1) % 4];
-                    g_opts["citra_layout_option"] = g_layout;
-                    g_optsChanged = true;
-                    Log("[emu3ds] layout %s\n", g_layout.c_str());
+                    Fd::S().fullscreen = !Fd::S().fullscreen;
+                    applySettings(false, true);
                 }
                 else if (k == SDLK_F12) Shot(g_data + "/screenshot.bmp");
-                else if (k == SDLK_F2) SaveState(1);
-                else if (k == SDLK_F4) LoadState(1);
-                else if (k == SDLK_c) { g_camOn = !g_camOn; SendCamera(); Log("[emu3ds] free camera %s\n", g_camOn ? "on" : "off"); }
+                else if (k == SDLK_c) { Fd::S().freeCam = !Fd::S().freeCam; applySettings(false, false); }
+                else if (k == SDLK_TAB) Fd::T().cursor = !Fd::T().cursor;
+            }
+            else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEMOTION)
+            {
+                const float kx = g_winW > 0 ? (float)g_drawW / g_winW : 1, ky = g_winH > 0 ? (float)g_drawH / g_winH : 1;
+                const float px = (e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x) * kx, py = (e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y) * ky;
+                if (menuWas)
+                {
+                    if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
+                    {
+                        GbaGlass::Input in;
+                        int slider = -1, pick = -1;
+                        GbaGlass::Tap(menu.glass, (int)px, (int)py, in, slider, pick);
+                        menu.dirty = true;
+                        if (in.back) menuInput(false, false, false, false, false, true);
+                        else if (in.accept || in.left || in.right) act(menu.glass.selected, in.left ? -1 : in.right ? 1 : 0);
+                    }
+                    else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_RIGHT) menuInput(false, false, false, false, false, true);
+                    continue;
+                }
+                // (the touch screen under the mouse or a finger)
+                Fd::Touch& t = Fd::T();
+                const Fd::Rect& r = g_screens.bottom;
+                const bool held = e.type == SDL_MOUSEMOTION ? (e.motion.state & SDL_BUTTON_LMASK) != 0 : (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT);
+                if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) t.down = false;
+                else if (held && r.w > 0 && (r.In(px, py) || (t.down && e.type == SDL_MOUSEMOTION)))
+                {
+                    t.down = true;
+                    t.u = std::clamp((px - r.x) / r.w, 0.0f, 1.0f);
+                    t.v = std::clamp((py - r.y) / r.h, 0.0f, 1.0f);
+                }
             }
         }
         g_keys = SDL_GetKeyboardState(nullptr);
-        g_fast = Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000 || Key(SDL_SCANCODE_SPACE);
 
-        // (the free camera: on by the right stick, if this core has it)
+        // (the menu moved by the left stick too, as the D-pad)
+        if (menu.open && g_pad)
+        {
+            const int lx = Axis(SDL_CONTROLLER_AXIS_LEFTX), ly = Axis(SDL_CONTROLLER_AXIS_LEFTY);
+            const bool any = abs(lx) > 20000 || abs(ly) > 20000;
+            if (any && SDL_GetTicks() >= stickAt)
+            {
+                const bool horiz = abs(lx) > abs(ly);
+                menuInput(!horiz && ly < 0, !horiz && ly > 0, horiz && lx < 0, horiz && lx > 0, false, false);
+                stickAt = SDL_GetTicks() + (stickAt ? 140 : 300);
+            }
+            else if (!any) stickAt = 0;
+        }
+
         const Uint32 now = SDL_GetTicks();
         const float dt = std::min(0.1f, (now - lastCam) / 1000.0f);
         lastCam = now;
-        if (core.fulldex_freecam && g_pad)
+        Fd::Touch& touch = Fd::T();
+        if (!menu.open && g_pad)
         {
             const float rx = Axis(SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f, ry = Axis(SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
-            const bool r3 = Pad(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
-            bool moved = false;
-            if (fabsf(rx) > 0.2f || fabsf(ry) > 0.2f)
+            const bool l3 = Pad(SDL_CONTROLLER_BUTTON_LEFTSTICK), r3 = Pad(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+            if (l3 && !l3Was) touch.cursor = !touch.cursor; // (L3: the touch cursor up or away)
+            l3Was = l3;
+            if (touch.cursor)
             {
-                if (!g_camOn) g_camOn = true;
-                g_yaw += (fabsf(rx) > 0.2f ? rx : 0) * 2.0f * dt;
-                g_pitch = std::max(-0.6f, std::min(0.9f, g_pitch + (fabsf(ry) > 0.2f ? ry : 0) * 1.2f * dt));
-                moved = true;
+                // (the right stick moves it over the touch screen; ZL, or a click of the right stick, touches where it is)
+                if (fabsf(rx) > 0.15f) touch.cu = std::clamp(touch.cu + rx * 0.9f * dt, 0.0f, 1.0f);
+                if (fabsf(ry) > 0.15f) touch.cv = std::clamp(touch.cv + ry * 0.9f * dt, 0.0f, 1.0f);
+                const bool zl = Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 16000 || r3;
+                if (zl) { touch.down = true; touch.u = touch.cu; touch.v = touch.cv; }
+                else if (zlWas) touch.down = false;
+                zlWas = zl;
             }
-            if (r3 && !r3Was) { g_yaw = g_pitch = g_dist = 0; moved = true; } // (R3: back where the game puts it)
+            else if (core.fulldex_freecam && Fd::S().freeCam)
+            {
+                // (the free camera: FullDex's spec, low behind the player, the right stick turns and tilts, R3 puts it back)
+                bool moved = false;
+                if (fabsf(rx) > 0.2f || fabsf(ry) > 0.2f)
+                {
+                    g_camOn = true;
+                    g_yaw += (fabsf(rx) > 0.2f ? rx : 0) * 2.0f * dt;
+                    g_pitch = std::max(-0.6f, std::min(0.9f, g_pitch + (fabsf(ry) > 0.2f ? ry : 0) * 1.2f * dt));
+                    moved = true;
+                }
+                if (r3 && !r3Was) { g_yaw = g_pitch = g_dist = 0; moved = true; }
+                if (moved) { SDL_GL_MakeCurrent(g_win, g_gl); SendCamera(); SDL_GL_MakeCurrent(g_win, g_present); }
+            }
             r3Was = r3;
-            if (moved) SendCamera();
         }
+        g_fast = !menu.open && (g_fastLock || Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000 || Key(SDL_SCANCODE_SPACE));
 
-        const int runs = g_fast ? 4 : 1;
-        for (int i = 0; i < runs && !g_quit; i++)
+        // (the game: paused while the menu is open; FAST FORWARD SPEED's frames a step while fast)
+        SDL_GL_MakeCurrent(g_win, g_gl);
+        if (!menu.open && !g_quit)
         {
-            core.run();
+            const int runs = g_fast ? Fd::S().fastSpeed : 1;
+            for (int i = 0; i < runs && !g_quit; i++)
+            {
+                core.run();
+                framesRun++;
+                // (once it is running: the auto save state played on from, and the cheats that were on)
+                if (framesRun == 3)
+                {
+                    if (resume && LoadState(0)) Log("[emu3ds] played on from the auto save state\n");
+                    if (Fd::CheatsOn()) Fd::ApplyCheats(core.cheat_reset, core.cheat_set);
+                }
+            }
         }
+        if (g_quit) break;
+        GLsyncX fence = pFenceSync ? pFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0) : nullptr;
+        glFlush();
+        SDL_GL_MakeCurrent(g_win, g_present);
+        if (fence) { pWaitSync(fence, 0, ~0ull); pDeleteSync(fence); }
+        if (menu.noteAt && SDL_GetTicks() - menu.noteAt > 2500) { menu.note.clear(); menu.noteAt = 0; if (menu.open) Fd::Build(slotPath); }
         Present();
+        fpsCount++;
+        if (SDL_GetTicks() - fpsAt >= 1000) { g_fpsShown = fpsCount; fpsCount = 0; fpsAt = SDL_GetTicks(); }
         static Uint32 beat = SDL_GetTicks();
         static unsigned frames = 0;
         frames++;
         if (SDL_GetTicks() - beat >= 5000) { Log("[emu3ds] %u frames in %.1f s, %dx%d\n", frames, (SDL_GetTicks() - beat) / 1000.0, g_lastW, g_lastH); beat = SDL_GetTicks(); frames = 0; }
 
-        // (paced to the game's rate; fast forward runs four frames a step)
+        // (paced to the game's rate)
         next += (Uint64)(frame * freq);
         const Uint64 t = SDL_GetPerformanceCounter();
         if (t < next)
@@ -878,10 +1255,12 @@ int main(int argc, char** argv)
         else if (t - next > (Uint64)(freq / 10)) next = t; // (fell well behind: start again from now)
     }
 
+    SDL_GL_MakeCurrent(g_win, g_gl);
     core.unload_game();
     core.deinit();
     SyncSave(id, false);
     if (g_audio) SDL_CloseAudioDevice(g_audio);
+    SDL_GL_DeleteContext(g_present);
     SDL_GL_DeleteContext(g_gl);
     SDL_DestroyWindow(g_win);
     SDL_Quit();

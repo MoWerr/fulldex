@@ -1845,7 +1845,12 @@
       "Your party's levels and HP in a corner while you play.": "Los niveles y PS de tu equipo en una esquina mientras juegas.",
       "A small map with you on it in a corner while you play.": "Un mapa pequeño contigo en una esquina mientras juegas.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Dónde va el mapa cuando ambos están activos: bajo el equipo a la izquierda, o en la esquina superior derecha.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "VOLCADO DE 3DS INCOMPLETO: LOS DATOS DEL JUEGO TERMINAN DESPUÉS DEL ARCHIVO"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "VOLCADO DE 3DS INCOMPLETO: LOS DATOS DEL JUEGO TERMINAN DESPUÉS DEL ARCHIVO",
+      "FREE CAMERA": "CÁMARA LIBRE",
+      "GAMEPLAY": "JUEGO",
+      "SAVED": "GUARDADO",
+      "NOT SAVED": "NO SE GUARDÓ",
+      "NOT LOADED": "NO SE CARGÓ"
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3692,7 +3697,12 @@
       "Your party's levels and HP in a corner while you play.": "Livelli e PS della tua squadra in un angolo mentre giochi.",
       "A small map with you on it in a corner while you play.": "Una piccola mappa con te in un angolo mentre giochi.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Dove va la mappa quando sono entrambi attivi: sotto la squadra a sinistra, o nell'angolo in alto a destra.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLETO: I DATI DI GIOCO TERMINANO DOPO IL FILE"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLETO: I DATI DI GIOCO TERMINANO DOPO IL FILE",
+      "FREE CAMERA": "TELECAMERA LIBERA",
+      "GAMEPLAY": "GIOCO",
+      "SAVED": "SALVATO",
+      "NOT SAVED": "NON SALVATO",
+      "NOT LOADED": "NON CARICATO"
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5539,7 +5549,12 @@
       "Your party's levels and HP in a corner while you play.": "Les niveaux et PV de ton équipe dans un coin pendant que tu joues.",
       "A small map with you on it in a corner while you play.": "Une petite carte avec toi dans un coin pendant que tu joues.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Où va la carte quand les deux sont actifs : sous l'équipe à gauche, ou en haut à droite.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLET : LES DONNÉES DU JEU DÉPASSENT LA FIN DU FICHIER"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP 3DS INCOMPLET : LES DONNÉES DU JEU DÉPASSENT LA FIN DU FICHIER",
+      "FREE CAMERA": "CAMÉRA LIBRE",
+      "GAMEPLAY": "JEU",
+      "SAVED": "SAUVEGARDÉ",
+      "NOT SAVED": "NON SAUVEGARDÉ",
+      "NOT LOADED": "NON CHARGÉ"
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7386,7 +7401,12 @@
       "Your party's levels and HP in a corner while you play.": "Level und KP deines Teams in einer Ecke beim Spielen.",
       "A small map with you on it in a corner while you play.": "Eine kleine Karte mit dir in einer Ecke beim Spielen.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Wo die Karte hinkommt, wenn beide an sind: unter dem Team links oder oben rechts.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "UNVOLLSTÄNDIGER 3DS-DUMP: DIE SPIELDATEN ENDEN HINTER DER DATEI"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "UNVOLLSTÄNDIGER 3DS-DUMP: DIE SPIELDATEN ENDEN HINTER DER DATEI",
+      "FREE CAMERA": "FREIE KAMERA",
+      "GAMEPLAY": "SPIEL",
+      "SAVED": "GESPEICHERT",
+      "NOT SAVED": "NICHT GESPEICHERT",
+      "NOT LOADED": "NICHT GELADEN"
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9233,7 +9253,12 @@
       "Your party's levels and HP in a corner while you play.": "遊んでいる間、画面の隅に手持ちのレベルとHPを表示します。",
       "A small map with you on it in a corner while you play.": "遊んでいる間、画面の隅に自分のいる小さなマップを表示します。",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "両方オンのときのマップの位置:左の手持ちの下、または右上。",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "不完全な3DSダンプ: ゲームデータがファイルの末尾を超えています"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "不完全な3DSダンプ: ゲームデータがファイルの末尾を超えています",
+      "FREE CAMERA": "フリーカメラ",
+      "GAMEPLAY": "ゲームプレイ",
+      "SAVED": "セーブしました",
+      "NOT SAVED": "セーブできませんでした",
+      "NOT LOADED": "読み込めませんでした"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11080,7 +11105,12 @@
       "Your party's levels and HP in a corner while you play.": "플레이하는 동안 화면 구석에 파티의 레벨과 HP를 표시합니다.",
       "A small map with you on it in a corner while you play.": "플레이하는 동안 화면 구석에 내 위치가 있는 작은 지도를 표시합니다.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "둘 다 켠 경우 지도 위치: 왼쪽 파티 아래, 또는 오른쪽 위.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "불완전한 3DS 덤프: 게임 데이터가 파일 끝을 벗어났습니다"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "불완전한 3DS 덤프: 게임 데이터가 파일 끝을 벗어났습니다",
+      "FREE CAMERA": "자유 카메라",
+      "GAMEPLAY": "게임플레이",
+      "SAVED": "저장했습니다",
+      "NOT SAVED": "저장하지 못했습니다",
+      "NOT LOADED": "불러오지 못했습니다"
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -12927,7 +12957,12 @@
       "Your party's levels and HP in a corner while you play.": "游玩时在角落显示队伍的等级和 HP。",
       "A small map with you on it in a corner while you play.": "游玩时在角落显示标有你位置的小地图。",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "两者都开启时地图的位置: 左侧队伍下方，或右上角。",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "3DS 转储不完整: 游戏数据超出文件末尾"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "3DS 转储不完整: 游戏数据超出文件末尾",
+      "FREE CAMERA": "自由视角",
+      "GAMEPLAY": "游戏",
+      "SAVED": "已保存",
+      "NOT SAVED": "未能保存",
+      "NOT LOADED": "未能读取"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -14774,7 +14809,12 @@
       "Your party's levels and HP in a corner while you play.": "Os níveis e PS da sua equipe em um canto enquanto você joga.",
       "A small map with you on it in a corner while you play.": "Um pequeno mapa com você nele em um canto enquanto você joga.",
       "Where the map goes when both are on: under the party down the left, or in the top right corner.": "Onde fica o mapa quando ambos estão ativos: abaixo da equipe à esquerda, ou no canto superior direito.",
-      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP DE 3DS INCOMPLETO: OS DADOS DO JOGO TERMINAM APÓS O ARQUIVO"
+      "INCOMPLETE 3DS DUMP: THE GAME DATA ENDS AFTER THE FILE": "DUMP DE 3DS INCOMPLETO: OS DADOS DO JOGO TERMINAM APÓS O ARQUIVO",
+      "FREE CAMERA": "CÂMERA LIVRE",
+      "GAMEPLAY": "JOGABILIDADE",
+      "SAVED": "SALVO",
+      "NOT SAVED": "NÃO SALVO",
+      "NOT LOADED": "NÃO CARREGADO"
     }
   }
 }

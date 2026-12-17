@@ -962,7 +962,8 @@ inline bool EmuHere()
     std::error_code ec;
     return std::filesystem::is_regular_file(W(EmuExe(EmuAppDir())), ec);
 }
-inline int PlayEmulator(const std::string& appDir, const Launcher::Game& g, const std::string& saveCopy, const std::string& states, bool fullscreen)
+inline int PlayEmulator(const std::string& appDir, const Launcher::Game& g, const std::string& saveCopy, const std::string& states, bool fullscreen,
+                        const std::string& settings = std::string())
 {
     const std::string data = appDir + "/3ds/emulator-data";
     std::error_code ec;
@@ -970,6 +971,16 @@ inline int PlayEmulator(const std::string& appDir, const Launcher::Game& g, cons
     std::vector<std::string> args = { EmuExe(appDir), "--rom", g.rom, "--data", data, "--save", saveCopy,
                                       "--title", Launcher::TitleCase(g.name), "--log", data + "/emulator.log" };
     if (!states.empty()) { args.push_back("--states"); args.push_back(states); }
+    // (FullDex's settings the emulator shares (FPS COUNTER, SMOOTH SCALING, VOLUME, FAST FORWARD SPEED, AUTO SAVE
+    // STATE), the game's cheats as the 3DS program has them, and its HD texture pack where FullDex put it)
+    if (!settings.empty()) { args.push_back("--settings"); args.push_back(settings); }
+    const std::string cheats = ProgramDir(appDir) + "/titles/" + IdOf(g) + "/cheats.txt";
+    if (IsFile(cheats)) { args.push_back("--cheat-list"); args.push_back(cheats); }
+    {
+        std::error_code tec;
+        for (const auto& e : std::filesystem::directory_iterator(W(g.folder + "/data/hd-textures"), tec))
+            if (e.is_directory(tec)) { args.push_back("--textures"); args.push_back(e.path().u8string()); break; }
+    }
     if (fullscreen) args.push_back("--fullscreen");
     fprintf(stderr, "[3ds] %s: in the emulator\n", g.name.c_str());
 #ifdef _WIN32

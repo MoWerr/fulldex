@@ -64,4 +64,30 @@ p = root + "/CMakeLists.txt"
 s = open(p).read()
 s = s.replace('if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND MINGW)\n', 'if (CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND MINGW AND LIBTYPE) # FullDex: MXE only\n')
 open(p, "w").write(s)
+# FullDex: HD texture packs from the folder FullDex keeps them in (FULLDEX_TEXTURES, the pack's own folder),
+# else Azahar's load/textures/<title id>.
+p = root + "/src/video_core/custom_textures/custom_tex_manager.cpp"
+s = open(p).read()
+if "FULLDEX_TEXTURES" not in s:
+    old = 'fmt::format("{}textures/{:016X}/", GetUserPath(FileUtil::UserPath::LoadDir), title_id)'
+    assert s.count(old) >= 2, "texture paths not found"
+    s = s.replace(old, "FullDexTexturesPath(title_id)")
+    hook = '#include "video_core/custom_textures/custom_tex_manager.h"\n'
+    assert hook in s
+    s = s.replace(hook, hook + """#include <cstdlib>
+
+namespace {
+// FullDex: the HD texture pack FullDex gives (FULLDEX_TEXTURES), else Azahar's own folder for the game.
+std::string FullDexTexturesPath(u64 title_id) {
+    if (const char* p = std::getenv("FULLDEX_TEXTURES"); p && *p) {
+        std::string s = p;
+        if (s.back() != '/' && s.back() != '\\\\')
+            s += '/';
+        return s;
+    }
+    return fmt::format("{}textures/{:016X}/", FileUtil::GetUserPath(FileUtil::UserPath::LoadDir), title_id);
+}
+} // namespace
+""", 1)
+    open(p, "w").write(s)
 print("patched")
