@@ -409,11 +409,16 @@ inline std::function<bool(const Game&)>& NativeBuiltHere() { static std::functio
 inline bool& PopupNativeBuilt() { static bool b = false; return b; }
 inline bool& PopupNativeDeletable() { static bool b = false; return b; } // (Android, Switch: no Put On This PC row to replace, so Delete Native Build gets item 14)
 inline bool& PlayWithEmulatorOnce() { static bool b = false; return b; } // (Play (Emulator): the next start of a DS game in the emulator)
-inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0); }
+// (Windows and Linux: a 3DS game has Play (Emulator), item 15, under Play when FullDex's 3DS emulator is with the
+// 3DS program (n3ds.h EmuHere): the game played by Azahar's core instead of its own program, built or not; set as
+// the menu is drawn, as Popup3ds is. Not on the Switch, whose 3DS games are always built.)
+inline bool& PopupEmu3ds() { static bool b = false; return b; }
+inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0) + (PopupEmu3ds() ? 1 : 0); }
 // The game's menu in the order shown: Play, Manage Saves, Add To Home, Rename, Change Picture, Add To
 // Tab, Remove Game (row -> what it is, PopupLabel's numbers).
 inline int PopupItem(int row)
 {
+    if (PopupEmu3ds()) { if (row == 1) return 15; if (row > 1) row -= 1; }
     if (PopupNativeBuilt()) { if (row == 1) return 13; if (row > 1) row -= 1; }
     if (PopupNativeDeletable()) { if (row == 1) return 14; if (row > 1) row -= 1; }
     if (PopupGl()) { if (row == 1) return 12; if (row > 1) row -= 1; }
@@ -429,6 +434,7 @@ inline std::string PopupLabel(const Game& g, int i)
         if (i == 13) return "Play (Emulator)";
         if (i == 9 || i == 14) return "Delete Native Build";
     }
+    if (i == 15) return "Play (Emulator)"; // (a 3DS game in FullDex's 3DS emulator)
     if (i == 8) return "Put On My Switch";
 #ifdef FULLDEX_NATIVE_PC_MAC
     if (i == 9) return "Put On This Mac";

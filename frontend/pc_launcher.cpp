@@ -1203,6 +1203,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         for(size_t i=0;i<games.size();i++)if(games[i].rom==keep)selected=(int)i;
         scroll=0;follow=true;
     };
+#ifdef SSR_N3DS_PC
+    N3ds::EmuAppDir() = fo.dir; // (Play (Emulator) for the 3DS games: n3ds.h EmuHere)
+#endif
 #if defined(SSR_N3DS_PC) && (defined(_WIN32) || defined(FULLDEX_NATIVE_PC_LINUX))
     // (Game Options: Play (Native), Play (Emulator) and Delete Native Build for a DS game built for this PC)
     Launcher::NativeBuiltHere() = [dir = fo.dir](const Launcher::Game& g) {
@@ -1941,6 +1944,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         // staying open and saying how it goes; then they play.
         if (games[selected].platform == Launcher::N3DS && !games[selected].comingSoon)
         {
+#ifdef SSR_N3DS_PC
+            // (Play (Emulator): FullDex's 3DS emulator plays it, built or not, another game building or not.)
+            if (Launcher::PlayWithEmulatorOnce() && N3ds::EmuHere() && !games[selected].hack) { result = selected; quit = true; return; }
+            Launcher::PlayWithEmulatorOnce() = false;
+#endif
             if (N3ds::Busy())
             {
                 const std::string rom = games[selected].rom;
@@ -1953,7 +1961,23 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 }
                 note = N3ds::Status(); if (note.empty()) note = "ONE GAME IS BEING PREPARED: WAIT FOR IT TO FINISH"; return;
             }
-            if (!N3ds::Prepared(games[selected])) { N3dsPrepRom() = games[selected].rom; N3ds::StartPrepare(fo.dir, games[selected]); note.clear(); return; }
+            if (!N3ds::Prepared(games[selected]))
+            {
+#ifdef SSR_N3DS_PC
+                // (Not built yet, the emulator here: get it ready now, or play now in the emulator.)
+                if (N3ds::EmuHere() && !games[selected].hack)
+                {
+                    Launcher::GlassFocus& F = Launcher::Focus();
+                    F.dialog = 23; F.drow = 0;
+                    F.dTitle = "Get " + N3ds::SetupName(games[selected].name) + " Ready";
+                    F.dMsg = "A one-time step so it runs at full speed.  This PC does it in 5 to 10 minutes.  Until then it can play through the emulator, without widescreen or 60 fps.";
+                    F.dItems = { "Get It Ready Now (5 To 10 Minutes)", "Play Now With The Emulator" };
+                    F.dPaths = { "#build", "#emu" };
+                    return;
+                }
+#endif
+                N3dsPrepRom() = games[selected].rom; N3ds::StartPrepare(fo.dir, games[selected]); note.clear(); return;
+            }
             result = selected;
             quit = true;
             return;
@@ -2149,11 +2173,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     F.banner = 2;
                     F.popup = 0;
 #ifdef _WIN32
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
+                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); // (its rows before it is drawn)
                     Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
                     Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (HD Texture Pack, #266)
+                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); // (HD Texture Pack, #266)
 #elif defined(FULLDEX_NATIVE_PC_MAC)
                 if (selected >= 0 && selected < (int)games.size())
                 {
@@ -2423,7 +2447,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     return;
                 }
                 // (Play (Emulator): played as Play is, but in the emulator this once, not its native build)
-                if (item == 13 && valid) Launcher::PlayWithEmulatorOnce() = true;
+                if ((item == 13 || item == 15) && valid) Launcher::PlayWithEmulatorOnce() = true; // (15: a 3DS game, FullDex's 3DS emulator)
                 else if (item >= 2) { if (valid) note = Launcher::PopupLabel(games[selected], item) + ": COMING SOON"; return; }
                 direct = true;
             }
@@ -2431,11 +2455,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 F.popup = 0; // (A on a game: its menu, Play first)
 #ifdef _WIN32
-                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (its rows before it is drawn)
+                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); // (its rows before it is drawn)
                     Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
                     Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]);
-                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; // (HD Texture Pack, #266)
+                    Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); // (HD Texture Pack, #266)
 #elif defined(FULLDEX_NATIVE_PC_MAC)
                 if (selected >= 0 && selected < (int)games.size())
                 {
@@ -2721,6 +2745,24 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 return;
             }
             launchSelected(); // (Play Now With The Emulator: as Play does, the card not shown again)
+            return;
+        }
+#endif
+#ifdef SSR_N3DS_PC
+        if (F.dialog == 23)
+        {
+            // (A 3DS game not built yet: built now, or played now in FullDex's 3DS emulator.)
+            const std::string pick = F.drow >= 0 && F.drow < (int)F.dPaths.size() ? F.dPaths[F.drow] : std::string("#close");
+            dialogClose();
+            if (selected < 0 || selected >= (int)games.size() || pick == "#close") return;
+            if (pick == "#build")
+            {
+                if (N3ds::Busy()) { note = N3ds::Status(); if (note.empty()) note = "ONE GAME IS BEING PREPARED: WAIT FOR IT TO FINISH"; return; }
+                N3dsPrepRom() = games[selected].rom; N3ds::StartPrepare(fo.dir, games[selected]); note.clear();
+                return;
+            }
+            Launcher::PlayWithEmulatorOnce() = true;
+            launchSelected();
             return;
         }
 #endif
@@ -4282,11 +4324,11 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef _WIN32
             if (selected < (int)games.size()) // (its rows first, as Game Options sets them: ITEM_ROWS)
             {
-                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack;
+                Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere();
                 Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::PopupNativeIos() = Launcher::NativeDsIosBuildable(games[selected]); Launcher::PopupNativePhone() = Launcher::NativeDsPhoneBuildable(games[selected]);
             }
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
-            if (selected < (int)games.size()) { Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; }
+            if (selected < (int)games.size()) { Launcher::PopupNativeDs() = Launcher::NativeDsBuildable(games[selected]); Launcher::PopupNativeBuilt() = Launcher::PopupNativeDs() && Launcher::NativeBuiltHere() && Launcher::NativeBuiltHere()(games[selected]); Launcher::Popup3ds() = games[selected].platform == Launcher::N3DS && !games[selected].comingSoon && !games[selected].hack; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); }
 #elif defined(FULLDEX_NATIVE_PC_MAC)
                 if (selected >= 0 && selected < (int)games.size())
                 {
@@ -4897,7 +4939,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     {
                         // (SSR_SETUP_KIND=menu: the game's options, as Game Options opens them, for a picture of its rows)
                         selected = gi; Launcher::Focus().banner = 2; Launcher::Focus().popup = 0;
-                        Launcher::Popup3ds() = g.platform == Launcher::N3DS; Launcher::PopupNativeDs() = g.platform == Launcher::DS; Launcher::PopupNativeIos() = false; Launcher::PopupNativePhone() = false;
+                        Launcher::Popup3ds() = g.platform == Launcher::N3DS; Launcher::PopupEmu3ds() = Launcher::Popup3ds() && N3ds::EmuHere(); Launcher::PopupNativeDs() = g.platform == Launcher::DS; Launcher::PopupNativeIos() = false; Launcher::PopupNativePhone() = false;
                         keysAge = 0;
                         fprintf(stderr, "[launcher] test: the game options for %s\n", so);
                         break;
@@ -5632,6 +5674,9 @@ bool Start(int& argc, char**& argv)
         // Omega Ruby or Alpha Sapphire: its own program plays it (n3ds.h), then the list again.
         if (games[chosen].platform == Launcher::N3DS)
         {
+#ifdef SSR_N3DS_PC
+            const bool inEmulator = std::exchange(Launcher::PlayWithEmulatorOnce(), false) && N3ds::EmuHere() && !games[chosen].hack;
+#endif
             const std::string rom = games[chosen].rom;
             if (FILE* f = fopen(lastPath.c_str(), "w"))
             {
@@ -5646,10 +5691,14 @@ bool Start(int& argc, char**& argv)
 #endif
             // (FPS COUNTER and SMOOTH SCALING as the DS and GBA games have them, and back if changed there.)
 #ifdef SSR_N3DS_PC
-            const std::string n3dsToml = N3ds::ProgramDir(fo.dir) + "/config/settings.toml";
-            const auto n3dsWritten = Launcher::Sync3dsSettings(fo.cfg, n3dsToml);
-            N3ds::Play(fo.dir, games[chosen]);
-            Launcher::Sync3dsSettingsBack(fo.cfg, n3dsToml, n3dsWritten);
+            if (inEmulator) N3ds::PlayEmulator(fo.dir, games[chosen], fo.saves + "/" + games[chosen].saveName, fo.states, fullscreen);
+            else
+            {
+                const std::string n3dsToml = N3ds::ProgramDir(fo.dir) + "/config/settings.toml";
+                const auto n3dsWritten = Launcher::Sync3dsSettings(fo.cfg, n3dsToml);
+                N3ds::Play(fo.dir, games[chosen]);
+                Launcher::Sync3dsSettingsBack(fo.cfg, n3dsToml, n3dsWritten);
+            }
 #else // (iOS: the engine linked in keeps its settings itself, no 3DS program folder)
             N3ds::Play(fo.dir, games[chosen]);
 #endif

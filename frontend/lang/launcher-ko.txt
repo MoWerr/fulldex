@@ -995,3 +995,7 @@ Play (Emulator)	플레이 (에뮬레이터)
 Delete Native Build	네이티브 버전 삭제
 Delete {}'s Native Build?	{}의 네이티브 버전을 삭제할까요?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	FullDex가 빌드하기 전처럼 {}을(를) 에뮬레이터로 플레이합니다. 세이브는 그대로 남습니다. '이 PC에 넣기'로 언제든 다시 빌드할 수 있습니다.
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	이 PC에서는 5~10분 걸립니다.
+Until then it can play through the emulator, without widescreen or 60 fps.	그 전까지는 에뮬레이터로 플레이할 수 있습니다(와이드 화면과 60fps 없음).
+Get It Ready Now (5 To 10 Minutes)	지금 준비하기 (5~10분)

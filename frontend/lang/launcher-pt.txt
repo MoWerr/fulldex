@@ -980,3 +980,7 @@ Play (Emulator)	Jogar (emulador)
 Delete Native Build	Apagar versão nativa
 Delete {}'s Native Build?	Apagar a versão nativa de {}?
 FullDex goes back to playing {} in the emulator, as it did before it was built. Your save stays. Put On This PC builds it again whenever you like.	O FullDex volta a jogar {} no emulador, como antes de ser compilado. Seu save continua. Colocar neste PC compila de novo quando quiser.
+# 3DS on PC: a game not built yet, or the emulator
+This PC does it in 5 to 10 minutes.	Este PC faz isso em 5 a 10 minutos.
+Until then it can play through the emulator, without widescreen or 60 fps.	Até lá, dá para jogar pelo emulador, sem widescreen nem 60 fps.
+Get It Ready Now (5 To 10 Minutes)	Preparar agora (5 a 10 minutos)
