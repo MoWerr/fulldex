@@ -326,7 +326,9 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     g.items.push_back(item("BACK", GbaGlass::BACK, -1));
     m.fsOk = Read(m.fieldCfg, m.fieldRead, m.fs);
     const State& st = m.fs;
-    auto monName = [&](const Raw& p) { return IsEgg(p) ? Species(0) : Nickname(p).empty() ? Species(U16(p.data(), O_SPECIES)) : Nickname(p); };
+    // (a nickname as its trainer wrote it: the menus' title case would make "SE" "Se", ui_settings.h AsWritten)
+    auto asWritten = [](const std::string& n) { return n.empty() ? n : std::string("\x1F") + n; };
+    auto monName = [&](const Raw& p) { return IsEgg(p) ? Species(0) : Nickname(p).empty() ? Species(U16(p.data(), O_SPECIES)) : asWritten(Nickname(p)); };
     auto monValue = [&](const Raw& p) { return IsEgg(p) ? std::string() : "Lv. " + std::to_string(p[O_LEVEL]) + "   HP " + std::to_string(U16(p.data(), O_HP)) + " / " + std::to_string(U16(p.data(), O_MAXHP)); };
     auto partyRows = [&]()
     {
@@ -399,7 +401,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         if (!n.gone.empty())
         {
             g.items.push_back(item("FAINTED", GbaGlass::SECTION, -1));
-            for (const auto& x : n.gone) { auto it = item(x.second, GbaGlass::PLAIN, -1); it.info = true; g.items.push_back(it); }
+            for (const auto& x : n.gone) { auto it = item(asWritten(x.second), GbaGlass::PLAIN, -1); it.info = true; g.items.push_back(it); }
         }
         g.items.push_back(item("RESET", GbaGlass::LINK, -1));
         break;
@@ -442,7 +444,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
                 g.items.push_back(item(Move(lm.move), GbaGlass::LINK, -1, lm.level ? "Lv. " + std::to_string(lm.level) : std::string()));
                 g.items.back().keyCol = 1000 + lm.move; // (which one: an index, not shown)
             }
-        if (seen.empty()) g.headerNote = "IT WON'T HAVE ANY EFFECT";
+        if (seen.empty()) g.headerNote = "NO MOVES TO RELEARN";
         break;
     }
     case P_NICK:
@@ -505,7 +507,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             re.desc = "Teach it again, as the Move Reminder does. With four moves already, you choose one to forget next.";
             re.disabled = !cd.ok; g.items.push_back(re);
         }
-        auto nick = item("NICKNAME", GbaGlass::LINK, -1, Nickname(mon));
+        auto nick = item("NICKNAME", GbaGlass::LINK, -1, asWritten(Nickname(mon)));
         nick.disabled = Traded(st, m.fieldRead, mon);
         g.items.push_back(nick);
         const int held = U16(mon.data(), O_HELD);

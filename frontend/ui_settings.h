@@ -31,8 +31,12 @@ constexpr uint32_t Desc = 0xFFD3DAE4, Line = 0x2EFFFFFF;
 
 // Text in pixels (px: the font's size) in either font: the clean font at that size, or the pixel
 // font at the nearest whole scale. title: written in title case (labels are kept in capitals).
+// A label beginning with \x1F is shown exactly as written, the mark left out: a name its player wrote
+// (a 3DS Pokemon's nickname), which title case would change ("SE" read "Se") and no table translates.
+inline bool AsWritten(const std::string& s) { return !s.empty() && s[0] == '\x1F'; }
 inline std::string Shown(const std::string& s, bool title)
 {
+    if (AsWritten(s)) return s.substr(1);
     return title ? CleanFont::Title(UiLang::Tr(s)) : UiLang::Tr(s);
 }
 // A description written in capitals (as the older pages had them) in sentence case: lower case but
@@ -80,14 +84,14 @@ inline int W(const std::string& s, int px, bool bold = false, bool title = true)
 {
     px = UiMinPx(px); // (larger menus: the rows' second lines and values were 6 to 9 pixels)
     if (Menu::UseClean()) return CleanFont::Width(Shown(s, title), px, bold);
-    return Canvas::TextWidth(s, PixelScale(px));
+    return Canvas::TextWidth(AsWritten(s) ? s.substr(1) : s, PixelScale(px));
 }
 // (y: the baseline.)
 inline void T(Canvas& c, int x, int y, const std::string& s, int px, uint32_t col, bool bold = false, bool title = true)
 {
     px = UiMinPx(px);
     if (Menu::UseClean()) CleanFont::Draw(c, x, y, Shown(s, title), px, col, bold);
-    else c.Text(x, y - 7 * PixelScale(px), s, PixelScale(px), col);
+    else c.Text(x, y - 7 * PixelScale(px), AsWritten(s) ? s.substr(1) : s, PixelScale(px), col);
 }
 // The buttons' hint under a page (ENTER: CHANGE   ESC: BACK): one size on every page, as the first page's
 // under its tiles, whatever the page's own scale (it was half the size on the settings pages: now about 1/32 of the screen, as under the tiles).
@@ -101,7 +105,7 @@ inline std::vector<std::string> Wrap(const std::string& s, int px, int maxW, siz
 {
     std::vector<std::string> lines;
     std::string line;
-    const std::string text = UiLang::Tr(s);
+    const std::string text = AsWritten(s) ? s.substr(1) : UiLang::Tr(s);
     // The pieces a line may break between: words at spaces, and in Japanese and Chinese, which
     // have no spaces, between characters (but not before a closing mark: 。、）...). Cut at spaces
     // only, a Japanese answer was one long line running off the panel.
