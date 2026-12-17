@@ -291,6 +291,7 @@ struct Scales {
 inline std::atomic<float> widen{1.f};
 inline std::atomic<float> zoom_want{1.f};
 inline std::atomic<float> zoom_now{1.f};
+inline std::atomic<bool> battle{false}; // (FullDex tells: a battle's module is loaded)
 
 inline void Set(float w, float z) {
     widen.store(std::clamp(w, 1.f, 2.5f));
@@ -309,14 +310,20 @@ inline u32 Pixels(u32 half_f24) {
     return half > 0.f ? static_cast<u32>(half * 2.f + 0.5f) : 0;
 }
 // (the top screen: a viewport of 240 x 400 or a whole multiple of it)
-inline Scales For(u32 half_x_f24, u32 half_y_f24) {
+inline Scales For(u32 half_x_f24, u32 half_y_f24, bool nozoom = false) {
     Scales s;
     const u32 w = Pixels(half_x_f24), h = Pixels(half_y_f24);
     if (w == 0 || h == 0 || w * 400 != h * 240)
         return s;
-    const float wd = widen.load(), z = zoom_now.load();
+    const float wd = widen.load(), z = nozoom ? 1.f : zoom_now.load();
     s.persp_x = 1.f / z;
     s.persp_y = 1.f / (wd * z);
+    // (in a battle, a draw against the screen (no depth test or write: the sky's light beams) is left as the game
+    // made it for a 5:3 screen, stretched with the rest: drawn wider, its far edge would show)
+    if (nozoom && battle.load()) {
+        s.persp_x = 1.f;
+        s.persp_y = 1.f;
+    }
     s.ortho_y = 1.f / wd;
     s.keep_edges = wd > 1.f ? 1.f : 0.f;
     return s;
@@ -388,6 +395,14 @@ extern "C" RETRO_API void fulldex_set_wide(float widen, float zoom) {
     FullDexWide::Set(widen, zoom);
 }
 """
+s = open(p).read()
+if "fulldex_set_battle" not in s:
+    s += """
+// FullDex: whether a battle is on (its module loaded), for WIDESCREEN WORLD and BATTLE ZOOM's draws against the screen
+extern "C" RETRO_API void fulldex_set_battle(int on) {
+    FullDexWide::battle.store(on != 0);
+}
+"""
     open(p, "w").write(s)
 
 # FullDex: the game's own memory, read by FullDex (which modules a game has loaded: a battle's, for BATTLE ZOOM; after
@@ -415,5 +430,21 @@ extern "C" RETRO_API bool fulldex_read(uint32_t address, void* out, uint32_t n) 
 }
 """
     open(p, "w").write(s)
+
+p = root + "/src/video_core/rasterizer_accelerated.cpp"
+s = open(p).read()
+OLDNZ = ("        const bool fd_nozoom = ((skip & 1) && om.alphablend_enable) || ((skip & 2) && !om.depth_test_enable) ||\n"
+         "                               ((skip & 4) && !om.depth_write_enable);\n")
+NZ = ("        // (BATTLE ZOOM leaves alone a draw with neither depth test nor depth write: the sky's light beams and such,\n"
+      "        // drawn against the screen, whose ends a zoom would show; the field, the Pokemon and their shadows zoom)\n"
+      "        const bool fd_nozoom = !om.depth_test_enable && !om.depth_write_enable;\n")
+if OLDNZ in s:
+    s = s.replace("        const int skip = FullDexWide::SkipMask();\n" + OLDNZ, NZ, 1)
+if "fd_nozoom" not in s:
+    s = s.replace("        const auto fw = FullDexWide::For(regs.rasterizer.viewport_size_x, regs.rasterizer.viewport_size_y);",
+        "        const auto& om = regs.framebuffer.output_merger;\n" + NZ +
+        "        const auto fw = FullDexWide::For(regs.rasterizer.viewport_size_x, regs.rasterizer.viewport_size_y, fd_nozoom);", 1)
+assert "fd_nozoom = !om.depth_test_enable" in s, "zoom skip hook not found"
+open(p, "w").write(s)
 
 print("patched")

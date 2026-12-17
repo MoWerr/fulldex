@@ -57,7 +57,9 @@ T
     $CXX -c "$HERE/emu3ds/glass_impl.cpp" -o "$PW/glass.o"
     $CXX -c "$HERE/frontend/launcher_cjk.cpp" -o "$PW/cjk.o"
     $CXX -c "$HERE/emu3ds/main.cpp" -o "$PW/main.o"
-    x86_64-w64-mingw32-g++-posix "$PW/main.o" "$PW/glass.o" "$PW/cjk.o" -o "$OUT/FullDex 3DS Emulator.exe" \
+    # (Vulkan for the core, read back into the player's frame: hw_vk.c, PokeDaisy's)
+    x86_64-w64-mingw32-gcc-posix -O2 -I"$HERE/emu3ds" -I"$SRC/externals/vulkan-headers/include" -I$SDL_ROOT/include/SDL2 -c "$HERE/emu3ds/hw_vk.c" -o "$PW/hw_vk.o"
+    x86_64-w64-mingw32-g++-posix "$PW/main.o" "$PW/glass.o" "$PW/cjk.o" "$PW/hw_vk.o" -o "$OUT/FullDex 3DS Emulator.exe" \
         "$SDL_ROOT/lib/libSDL2.dll.a" -lopengl32 -static -mwindows
     cp "$SDL_ROOT/bin/SDL2.dll" "$OUT/"
     # (the core's own runtime: libstdc++ and friends are linked in statically by mingw's -posix build only when asked)
@@ -80,7 +82,8 @@ else
     $CXX -c "$HERE/emu3ds/glass_impl.cpp" -o "$PL/glass.o"
     $CXX -c "$HERE/frontend/launcher_cjk.cpp" -o "$PL/cjk.o"
     $CXX -c "$HERE/emu3ds/main.cpp" -o "$PL/main.o"
-    g++ "$PL/main.o" "$PL/glass.o" "$PL/cjk.o" -o "$OUT/fulldex-3ds-emulator" $(sdl2-config --libs) -lGL -ldl -lpthread -Wl,-rpath,'$ORIGIN'
+    gcc -O2 -I"$HERE/emu3ds" -I"$SRC/externals/vulkan-headers/include" $(sdl2-config --cflags) -c "$HERE/emu3ds/hw_vk.c" -o "$PL/hw_vk.o"
+    g++ "$PL/main.o" "$PL/glass.o" "$PL/cjk.o" "$PL/hw_vk.o" -o "$OUT/fulldex-3ds-emulator" $(sdl2-config --libs) -lGL -ldl -lpthread -Wl,-rpath,'$ORIGIN'
 fi
 cp "$SRC/LICENSE.txt" "$OUT/LICENSE-Azahar.txt"
 say "Done: $OUT (FullDex's 3ds/emulator folder)"

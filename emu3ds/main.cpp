@@ -59,6 +59,7 @@ static struct
     uint32_t (*fulldex_bottom_count)();
     void (*fulldex_set_wide)(float, float);
     bool (*fulldex_read)(uint32_t, void*, uint32_t);
+    void (*fulldex_set_battle)(int);
 } core;
 
 // ---- settings from the command line
@@ -87,6 +88,17 @@ static bool g_optsChanged = true;
 static SDL_Window* g_win = nullptr;
 static SDL_GLContext g_gl = nullptr;
 static retro_hw_render_callback g_hw {};
+// (the core draws with Vulkan, read back into g_tex each frame: on a Mac always (Azahar has no OpenGL there), elsewhere
+// with --vulkan or FULLDEX_EMU3DS_VULKAN=1)
+#ifdef __APPLE__
+static bool g_vulkan = true;
+#else
+static bool g_vulkan = false;
+#endif
+static std::vector<uint32_t> g_vkFrame; // (the last frame read back, top row first)
+static int g_vkW = 0, g_vkH = 0;
+static bool g_vkNew = false;
+static std::string g_here; // (this program's folder: MoltenVK beside it on a Mac)
 static GLuint g_fbo = 0, g_tex = 0, g_rb = 0;
 static int g_fbW = 0, g_fbH = 0;      // (the framebuffer made for the core: its largest size)
 static int g_lastW = 400, g_lastH = 240; // (the last frame's size)
@@ -159,6 +171,9 @@ static PFN_DeleteSync pDeleteSync;
 #include "battle.h"
 #include "battle_gl.h"
 #include "scene3ds.h"
+extern "C" {
+#include "hw_vk.h" // (Vulkan for the core, read back into FullDex's frame texture: PokeDaisy's hw_vk.c)
+}
 
 static FILE* g_log = nullptr; // (--log: a file, as FullDex keeps game.log; else stderr)
 static FILE* LogFile() { return g_log ? g_log : stderr; }
@@ -230,13 +245,27 @@ static bool RETRO_CALLCONV Environment(unsigned cmd, void* data)
         return true;
     }
     case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
-        *(unsigned*)data = RETRO_HW_CONTEXT_OPENGL_CORE;
+        *(unsigned*)data = g_vulkan ? RETRO_HW_CONTEXT_VULKAN : RETRO_HW_CONTEXT_OPENGL_CORE;
+        return true;
+    case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE & ~RETRO_ENVIRONMENT_EXPERIMENTAL:
+        if (!g_vulkan) return false;
+        hwvk_set_negotiation(data);
+        return true;
+    case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE & ~RETRO_ENVIRONMENT_EXPERIMENTAL:
+        if (!g_vulkan || !hwvk_on()) return false;
+        *(const void**)data = hwvk_interface();
         return true;
     case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
         return true;
     case RETRO_ENVIRONMENT_SET_HW_RENDER:
     {
         retro_hw_render_callback* cb = (retro_hw_render_callback*)data;
+        if (cb->context_type == RETRO_HW_CONTEXT_VULKAN)
+        {
+            if (!g_vulkan || !hwvk_set_render(cb, g_here.c_str())) return false;
+            g_hw = *cb;
+            return true;
+        }
         if (cb->context_type != RETRO_HW_CONTEXT_OPENGL_CORE && cb->context_type != RETRO_HW_CONTEXT_OPENGL) return false;
         cb->get_current_framebuffer = CurrentFramebuffer;
         cb->get_proc_address = ProcAddress;
@@ -313,7 +342,19 @@ static bool RETRO_CALLCONV Environment(unsigned cmd, void* data)
 // ---- video out: the frame drawn into the window, whole, centred, its aspect kept
 static void RETRO_CALLCONV VideoRefresh(const void* data, unsigned w, unsigned h, size_t)
 {
-    if (data == RETRO_HW_FRAME_BUFFER_VALID) { g_lastW = (int)w; g_lastH = (int)h; g_frameValid = true; }
+    if (data == RETRO_HW_FRAME_BUFFER_VALID && g_vulkan)
+    {
+        // (Vulkan: the core's image read back now, uploaded into g_tex when the window is drawn)
+        static bool firstVk = true;
+        if (firstVk) { firstVk = false; Log("[emu3ds] Vulkan: first frame %ux%u\n", w, h); }
+        if (const uint32_t* px = hwvk_frame(w, h))
+        {
+            g_vkFrame.assign(px, px + (size_t)w * h);
+            g_vkW = (int)w; g_vkH = (int)h; g_vkNew = true;
+            g_lastW = (int)w; g_lastH = (int)h; g_frameValid = true;
+        }
+    }
+    else if (data == RETRO_HW_FRAME_BUFFER_VALID) { g_lastW = (int)w; g_lastH = (int)h; g_frameValid = true; }
     else if (data) { g_lastW = (int)w; g_lastH = (int)h; } // (a duplicate is drawn again as it was)
 }
 
@@ -347,6 +388,15 @@ static void Present()
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     g_screens = Fd::Place(ww, wh);
+    if (g_vkNew && g_vkW > 0 && g_vkW <= g_fbW && g_vkH <= g_fbH)
+    {
+        // (the Vulkan frame into g_tex as the OpenGL one would be: bottom row first)
+        g_vkNew = false;
+        glBindTexture(GL_TEXTURE_2D, g_tex);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        for (int y = 0; y < g_vkH; y++)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, g_vkW, 1, GL_BGRA, GL_UNSIGNED_BYTE, &g_vkFrame[(size_t)(g_vkH - 1 - y) * g_vkW]);
+    }
     if (g_frameValid && g_fbW > 0 && g_lastW > 0)
     {
         const float k = g_lastW / 400.0f;
@@ -755,7 +805,7 @@ static bool Load(void*& lib, const char* path)
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
     SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
-    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide"); SYM(fulldex_read, "fulldex_read");
+    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide"); SYM(fulldex_read, "fulldex_read"); SYM(fulldex_set_battle, "fulldex_set_battle");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -807,6 +857,8 @@ int main(int argc, char** argv)
         else if (a == "--title") g_title = next();
         else if (a == "--scale") { g_scale = std::max(1, std::min(6, atoi(next().c_str()))); g_scaleGiven = true; }
         else if (a == "--fullscreen") g_fullscreen = true;
+        else if (a == "--vulkan") g_vulkan = true;
+        else if (a == "--opengl") g_vulkan = false;
         else if (a == "--shot") g_shot = next();
         else if (a == "--log")
         {
@@ -900,6 +952,7 @@ int main(int argc, char** argv)
     if (g_rom.empty()) { Usage(); return 2; }
     char* base = SDL_GetBasePath();
     const std::string here = base ? base : "./";
+    g_here = here;
     SDL_free(base);
 #ifdef _WIN32
     if (corePath.empty()) corePath = here + "azahar_libretro.dll";
@@ -923,7 +976,8 @@ int main(int argc, char** argv)
 
     // (FullDex's choices: OpenGL, the JIT, both screens one over the other (FullDex places them itself),
     // the 3D RESOLUTION, the shader cache, the New 3DS)
-    g_force["citra_graphics_api"] = "OpenGL";
+    if (const char* v = getenv("FULLDEX_EMU3DS_VULKAN")) g_vulkan = v[0] == '1';
+    g_force["citra_graphics_api"] = g_vulkan ? "Vulkan" : "OpenGL";
     g_force["citra_use_cpu_jit"] = "enabled";
     g_force["citra_layout_option"] = "default";
     g_force["citra_swap_screen"] = "Top";
@@ -1031,7 +1085,14 @@ int main(int argc, char** argv)
     g_rate = av.timing.sample_rate > 0 ? (int)av.timing.sample_rate : 32728;
     // (big enough for both screens at the highest 3D RESOLUTION, so it never has to change)
     MakeFramebuffer(400 * 6, 480 * 6);
-    if (g_hw.context_reset) g_hw.context_reset();
+    if (g_vulkan)
+    {
+        hwvk_log_file = g_log;
+        Log("[emu3ds] Vulkan: starting\n");
+        if (!hwvk_start()) { Log("[emu3ds] Vulkan couldn't start for the core\n"); return 3; }
+        Log("[emu3ds] the core draws with Vulkan\n");
+    }
+    else if (g_hw.context_reset) g_hw.context_reset();
 
     SDL_AudioSpec want {}, got {};
     want.freq = g_rate; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;
@@ -1359,7 +1420,11 @@ int main(int argc, char** argv)
                 {
                     sceneWait = 10;
                     const bool wasKnown = scene.known;
-                    if (scene.Update(core.fulldex_read)) Log("[emu3ds] scene: %s\n", scene.battle ? "battle" : "not a battle");
+                    if (scene.Update(core.fulldex_read))
+                    {
+                        Log("[emu3ds] scene: %s\n", scene.battle ? "battle" : "not a battle");
+                        if (core.fulldex_set_battle) core.fulldex_set_battle(scene.battle ? 1 : 0);
+                    }
                     if (scene.known && !wasKnown)
                     {
                         std::string list;
