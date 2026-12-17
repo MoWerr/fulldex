@@ -918,12 +918,12 @@ static void OnBattle(bool battle)
     }
     if (changed) Challenge3ds::N().Save();
 }
-// (every tenth frame in a battle until its foe reads: up to about ten seconds)
+// (every tenth frame in a battle until its foe reads: up to about forty seconds, as a trainer's foe comes out only after the trainer's own lines)
 static void WatchFoe()
 {
     Fd::MenuState& m = Fd::M();
     if (g_foeWait < 0 || !m.fieldCfg) return;
-    if (++g_foeWait > 60) { g_foeWait = -1; return; }
+    if (++g_foeWait > 240) { g_foeWait = -1; return; }
     Challenge3ds::Foe f;
     if (!Challenge3ds::ReadFoe(m.fieldCfg, m.fieldRead, f)) return;
     g_foeWait = -1;
