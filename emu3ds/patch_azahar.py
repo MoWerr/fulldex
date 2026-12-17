@@ -390,4 +390,30 @@ extern "C" RETRO_API void fulldex_set_wide(float widen, float zoom) {
 """
     open(p, "w").write(s)
 
+# FullDex: the game's own memory, read by FullDex (which modules a game has loaded: a battle's, for BATTLE ZOOM; after
+# PokeDaisy's pk_n3ds_core.cpp). Every page is checked first, so a stale pointer reads nothing rather than half.
+p = root + "/src/citra_libretro/citra_libretro.cpp"
+s = open(p).read()
+if "fulldex_read" not in s:
+    if '#include "core/memory.h"' not in s:
+        s = s.replace('#include "citra_libretro/core_settings.h"', '#include "citra_libretro/core_settings.h"\n#include "core/memory.h"\n#include "core/hle/kernel/process.h"', 1)
+    s += """
+// FullDex: n bytes of the running game's memory at a virtual address; false where any page of it isn't mapped
+extern "C" RETRO_API bool fulldex_read(uint32_t address, void* out, uint32_t n) {
+    auto& system = Core::System::GetInstance();
+    if (!system.IsPoweredOn() || out == nullptr || n == 0)
+        return false;
+    auto process = system.Kernel().GetCurrentProcess();
+    if (!process)
+        return false;
+    auto& memory = system.Memory();
+    for (uint64_t at = address & ~0xFFFull; at < uint64_t(address) + n; at += 0x1000)
+        if (at > 0xFFFFFFFFull || !memory.IsValidVirtualAddress(*process, uint32_t(at)))
+            return false;
+    memory.ReadBlock(*process, address, out, n);
+    return true;
+}
+"""
+    open(p, "w").write(s)
+
 print("patched")

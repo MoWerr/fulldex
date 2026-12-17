@@ -358,6 +358,10 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
         g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
         g.items.push_back(item("WIDESCREEN WORLD", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.wide)));
+        I bz = item("BATTLE ZOOM", GbaGlass::PICKER, GbaGlass::IC_SPARKLE);
+        bz.choices = { "OFF", "1.25X", "1.5X" };
+        bz.choice = s.battleZoom; bz.value = bz.choices[s.battleZoom];
+        g.items.push_back(bz);
         g.items.push_back(item("SOUND", GbaGlass::SECTION, -1));
         I vol = item("VOLUME", GbaGlass::PICKER, GbaGlass::IC_SPEAKER);
         for (int v = 0; v <= 100; v += 10) vol.choices.push_back(v ? std::to_string(v) + "%" : "OFF");

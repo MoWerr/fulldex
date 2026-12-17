@@ -58,6 +58,7 @@ static struct
     uint64_t (*fulldex_tick)();
     uint32_t (*fulldex_bottom_count)();
     void (*fulldex_set_wide)(float, float);
+    bool (*fulldex_read)(uint32_t, void*, uint32_t);
 } core;
 
 // ---- settings from the command line
@@ -157,6 +158,7 @@ static PFN_DeleteSync pDeleteSync;
 #include "fdmenu.h"
 #include "battle.h"
 #include "battle_gl.h"
+#include "scene3ds.h"
 
 static FILE* g_log = nullptr; // (--log: a file, as FullDex keeps game.log; else stderr)
 static FILE* LogFile() { return g_log ? g_log : stderr; }
@@ -753,7 +755,7 @@ static bool Load(void*& lib, const char* path)
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
     SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
-    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide");
+    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide"); SYM(fulldex_read, "fulldex_read");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -1136,6 +1138,7 @@ int main(int argc, char** argv)
             else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
             else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
             else if (it.label == "WIDESCREEN WORLD") st.wide = !st.wide;
+            else if (it.label == "BATTLE ZOOM") st.battleZoom = step(st.battleZoom, 0, 2);
             else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
             else if (it.label == "FAST FORWARD SPEED") st.fastSpeed = step(st.fastSpeed, 2, 8);
             else if (it.label == "AUTO SAVE STATE") st.autoState = !st.autoState;
@@ -1347,7 +1350,26 @@ int main(int argc, char** argv)
                 static float sentWide = -1, sentZoom = -1;
                 const Fd::Rect& tr = g_screens.top;
                 const bool topWide = Fd::S().layout == Fd::L_MERGED && Fd::S().wide && !Fd::S().swap && tr.shown && tr.h > 0;
-                const float widen = topWide ? std::max(1.0f, (tr.w / tr.h) / (400.0f / 240)) : 1.0f, zoom = 1.0f;
+                // (BATTLE ZOOM: the battle's 3D further back while a battle's module is loaded, read every 10 frames)
+                static Scene3ds::Watch scene;
+                static bool sceneSet = false;
+                static int sceneWait = 0;
+                if (!sceneSet) { scene.game = Scene3ds::GameOf(strtoull(g_id.c_str(), nullptr, 16)); sceneSet = true; }
+                if (core.fulldex_read && --sceneWait <= 0)
+                {
+                    sceneWait = 10;
+                    const bool wasKnown = scene.known;
+                    if (scene.Update(core.fulldex_read)) Log("[emu3ds] scene: %s\n", scene.battle ? "battle" : "not a battle");
+                    if (scene.known && !wasKnown)
+                    {
+                        std::string list;
+                        for (const std::string& n : scene.names) list += n + " ";
+                        Log("[emu3ds] modules: %s\n", list.c_str());
+                    }
+                }
+                static const float steps[] = { 1.0f, 1.25f, 1.5f };
+                const float widen = topWide ? std::max(1.0f, (tr.w / tr.h) / (400.0f / 240)) : 1.0f;
+                const float zoom = scene.battle ? steps[std::clamp(Fd::S().battleZoom, 0, 2)] : 1.0f;
                 if (std::fabs(widen - sentWide) > 0.001f || zoom != sentZoom)
                 {
                     core.fulldex_set_wide(widen, zoom);
