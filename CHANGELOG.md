@@ -75,6 +75,7 @@
 - **GBA games: CONTROLS > KEYS AND BUTTONS**, the same keys and buttons as the DS games.
 - **3DS games on PC: FPS COUNTER and SMOOTH SCALING shared** with the DS and GBA games, both ways.
 - **The Hub's Pokédex: which saves it counts (Show and View), an entry for each Pokémon, and each region counted, with tiles, completion bars and region cards** (ideas from #169 by Coolman4128).
+- **The Hub's Bank: boxes of your own outside every game.** Pick a Pokémon up in one game or the Bank and put it down in another, a newer game only, with both saves backed up first and every write read back. With it: the Summary, Living Dex, Select Several, Find A Pokemon, Check Its Moves, box wallpapers from your own ROMs, Snapshots, Import Save from other emulators, Where To Catch, and Game Tools (Mystery Gift from your own Wonder Card files, Trainer Card, Nuzlocke Report). Edit (off to start) adds the editor, Change Many and the bag. Checked ROM hacks' saves are read, and some written (Radical Red, Unbound, Renegade Platinum, Heartfelt Gold and others). Ideas from PKForge.
 - **Pause menu: the buttons' hint is the same size on every page** (DS and GBA).
 
 ## FullDex 1.9 (8 December 2026)
