@@ -447,4 +447,11 @@ if "fd_nozoom" not in s:
 assert "fd_nozoom = !om.depth_test_enable" in s, "zoom skip hook not found"
 open(p, "w").write(s)
 
+# FullDex: Vulkan's empty texture units take a sampler by a sampler's id, not a surface's (Azahar #2933; PokeDaisy's fix)
+p = root + "/src/video_core/renderer_vulkan/vk_rasterizer.cpp"
+s = open(p).read()
+s = s.replace("res_cache.GetSampler(VideoCore::NULL_SURFACE_CUBE_ID)", "res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID)")
+s = s.replace("res_cache.GetSampler(VideoCore::NULL_SURFACE_ID)", "res_cache.GetSampler(VideoCore::NULL_SAMPLER_ID)")
+open(p, "w").write(s)
+
 print("patched")
