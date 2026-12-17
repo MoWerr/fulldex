@@ -26,15 +26,16 @@ struct Config
     uint32_t party = 0, bag = 0;
     bool gen7 = false;
     std::vector<Pocket> pockets;
+    uint32_t myStatus = 0, nameAt = 0x48; // (the trainer: ID and secret ID at +0, the name, UTF-16, at nameAt)
 };
 static const uint32_t kStride = 0x1E4, kStatsAt = 0x158, kStored = 0xE8, kFull = 0x104, kList = 0x8C, kListSize = 0x1C, kSlotObject = 0x40;
 
 inline const Config* ConfigFor(uint64_t id)
 {
-    static const Config xy { 0x08CE1CE8, 0x08C67154, false, { {0x400, 400, K_ITEMS}, {0xA40, 96, K_KEY}, {0xBC0, 106, K_TM}, {0xD68, 64, K_MEDICINE}, {0xE68, 64, K_BERRIES} } };
-    static const Config oras { 0x08CF727C, 0x08C6A880, false, xy.pockets };
-    static const Config sm { 0x34195E10, 0x330D5934, true, { {0x000, 430, K_ITEMS}, {0x6B8, 184, K_KEY}, {0x998, 108, K_TM}, {0xB48, 64, K_MEDICINE}, {0xC48, 72, K_BERRIES}, {0xD68, 30, K_OTHER} } };
-    static const Config usum { 0x33F7FA44, 0x33011934, true, { {0x000, 427, K_ITEMS}, {0x6AC, 198, K_KEY}, {0x9C4, 108, K_TM}, {0xB74, 60, K_MEDICINE}, {0xC64, 67, K_BERRIES}, {0xD70, 35, K_OTHER}, {0xDFC, 11, K_OTHER} } };
+    static const Config xy { 0x08CE1CE8, 0x08C67154, false, { {0x400, 400, K_ITEMS}, {0xA40, 96, K_KEY}, {0xBC0, 106, K_TM}, {0xD68, 64, K_MEDICINE}, {0xE68, 64, K_BERRIES} }, 0x08C79C2C, 0x48 };
+    static const Config oras { 0x08CF727C, 0x08C6A880, false, xy.pockets, 0x08C7D350, 0x48 };
+    static const Config sm { 0x34195E10, 0x330D5934, true, { {0x000, 430, K_ITEMS}, {0x6B8, 184, K_KEY}, {0x998, 108, K_TM}, {0xB48, 64, K_MEDICINE}, {0xC48, 72, K_BERRIES}, {0xD68, 30, K_OTHER} }, 0x330D67D0, 0x38 };
+    static const Config usum { 0x33F7FA44, 0x33011934, true, { {0x000, 427, K_ITEMS}, {0x6AC, 198, K_KEY}, {0x9C4, 108, K_TM}, {0xB74, 60, K_MEDICINE}, {0xC64, 67, K_BERRIES}, {0xD70, 35, K_OTHER}, {0xDFC, 11, K_OTHER} }, 0x33012818, 0x38 };
     switch (id)
     {
     case 0x0004000000055D00ull: case 0x0004000000055E00ull: return &xy;
@@ -378,7 +379,7 @@ struct Bag
 };
 
 // ---- the jobs: each answers with a word for the note (FullDex's) and the writes
-enum Result { R_OK, R_FAILED, R_CHANGED, R_NO_EFFECT, R_NONE_LEFT, R_BAG_FULL, R_EGG, R_LAST_MOVE, R_NOT_EGG, R_EGG_AHEAD };
+enum Result { R_OK, R_FAILED, R_CHANGED, R_NO_EFFECT, R_NONE_LEFT, R_BAG_FULL, R_EGG, R_LAST_MOVE, R_NOT_EGG, R_EGG_AHEAD, R_TRADED };
 
 inline Result Heal(const State& s, std::vector<Write>& w)
 {
@@ -514,6 +515,64 @@ template <class Keeps> inline Result Teach(const State& s, int slot, int move, i
 }
 inline int Known(const Raw& p) { int n = 0; for (int k = 0; k < 4; k++) n += U16(p.data(), O_MOVES + 2 * k) != 0; return n; }
 
+// ---- NICKNAME, by the Name Rater's rules: not an Egg, and only one whose first trainer is the player (the same ID,
+// secret ID and name). Twelve characters, six for a Japanese, Korean or Chinese Pokemon; its species' own name in its
+// language takes the "nicknamed" mark off.
+inline std::vector<uint16_t> Utf16(const std::string& u)
+{
+    std::vector<uint16_t> out;
+    for (size_t i = 0; i < u.size();)
+    {
+        uint32_t c = (unsigned char)u[i];
+        int n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        if (n == 2) c = ((c & 0x1F) << 6) | (u[i + 1] & 0x3F);
+        else if (n == 3) c = ((c & 0x0F) << 12) | ((u[i + 1] & 0x3F) << 6) | (u[i + 2] & 0x3F);
+        else if (n == 4) c = '?';
+        i += n;
+        if (c == 0x2642) c = 0xE08E; else if (c == 0x2640) c = 0xE08F; else if (c == '\'') c = 0x2019;
+        out.push_back((uint16_t)c);
+    }
+    return out;
+}
+inline int NameMax(const Raw& p) { const int l = p[0xE3]; return l == 1 || l == 8 || l == 9 || l == 10 ? 6 : 12; }
+// (the species' name in the record's own language: 1 Japanese, 2 English, 3 French, 4 Italian, 5 German, 7 Spanish, 8 Korean, 9 / 10 Chinese)
+inline std::string SpeciesIn(int language, int id)
+{
+    static const char* codes[] = { "en", "ja", "en", "fr", "it", "de", "en", "es", "ko", "zh", "zh" };
+    const std::string keep = LangCode();
+    LangCode() = language >= 0 && language <= 10 ? codes[language] : "en";
+    const std::string n = Species(id);
+    LangCode() = keep;
+    return n;
+}
+inline bool Traded(const State& s, ReadFn read, const Raw& p)
+{
+    uint8_t me[0x60] = {};
+    if (!read || !s.c->myStatus || !read(s.c->myStatus, me, sizeof me)) return true;
+    if (U32(p.data(), 0x0C) != U32(me, 0)) return true;
+    for (int i = 0; i < 12; i++)
+    {
+        const uint16_t a = U16(p.data(), 0xB0 + 2 * i), b = U16(me, (int)s.c->nameAt + 2 * i);
+        if (a != b) return true;
+        if (!a) break;
+    }
+    return false;
+}
+inline Result SetNickname(const State& s, ReadFn read, int slot, const std::string& name, std::vector<Write>& w)
+{
+    Raw p;
+    if (!s.mon(slot, p)) return R_CHANGED;
+    if (IsEgg(p)) return R_EGG;
+    if (Traded(s, read, p)) return R_TRADED;
+    const std::vector<uint16_t> u = Utf16(name);
+    if (u.empty() || (int)u.size() > NameMax(p)) return R_FAILED;
+    for (int i = 0; i < 13; i++) Put16(p.data(), O_NICK + 2 * i, i < (int)u.size() ? u[i] : 0);
+    const bool own = name == SpeciesIn(p[0xE3], U16(p.data(), O_SPECIES));
+    p[O_IV + 3] = (uint8_t)((p[O_IV + 3] & 0x7F) | (own ? 0 : 0x80));
+    MonWrites(s, slot, p, w);
+    return R_OK;
+}
+
 inline const char* Words(Result r)
 {
     switch (r)
@@ -527,6 +586,7 @@ inline const char* Words(Result r)
     case R_LAST_MOVE: return "IT CAN'T FORGET ITS LAST MOVE";
     case R_NOT_EGG: return "THAT ISN'T AN EGG THAT CAN HATCH";
     case R_EGG_AHEAD: return "AN EGG HIGHER IN THE PARTY HATCHES FIRST";
+    case R_TRADED: return "ONLY ITS FIRST TRAINER CAN NAME IT";
     default: return "COULD NOT CHANGE THE GAME";
     }
 }

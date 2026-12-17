@@ -1293,6 +1293,13 @@ int main(int argc, char** argv)
                     fieldDo(r, w, "DONE", Fd::P_MON);
                 }
                 else if (it.label == "MOVES") { menu.sel[Fd::P_MOVES] = 1; menu.page = Fd::P_MOVES; Fd::Build(slotPath); }
+                else if (it.label == "NICKNAME")
+                {
+                    Field3ds::Raw p;
+                    menu.fNick = st.mon(menu.fSlot, p) ? Field3ds::Nickname(p) : std::string();
+                    menu.fNickLayer = 0;
+                    menu.sel[Fd::P_NICK] = 1; menu.page = Fd::P_NICK; Fd::Build(slotPath);
+                }
                 else if (it.label == "RELEARN") { menu.sel[Fd::P_RELEARN] = 1; menu.page = Fd::P_RELEARN; Fd::Build(slotPath); }
                 else if (it.label == "TAKE") fieldDo(Field3ds::Take(st, menu.fSlot, w), w, "DONE", Fd::P_MON);
                 else if (it.label == "QUICK HATCH") fieldDo(Field3ds::Hatch(st, menu.fSlot, w), w, "IT HATCHES ON YOUR NEXT STEP", Fd::P_MON);
@@ -1348,6 +1355,19 @@ int main(int argc, char** argv)
                 if (!st.mon(menu.fSlot, p)) { fieldDo(Field3ds::R_CHANGED, w, "DONE", Fd::P_MON); break; }
                 if (Field3ds::Known(p) >= 4) { menu.sel[Fd::P_FORGETFOR] = 1; menu.page = Fd::P_FORGETFOR; Fd::Build(slotPath); break; }
                 fieldDo(Field3ds::Teach(st, menu.fSlot, menu.fTeach, -1, false, [&](int mv) { return Cart3ds::IsHm(Cart3ds::Get().family, mv); }, w), w, "DONE", Fd::P_RELEARN);
+                break;
+            }
+            case Fd::P_NICK:
+            {
+                // (a key: its letter at the end, or what it does)
+                auto chars = [](const std::string& u) { int n = 0; for (unsigned char c : u) n += (c & 0xC0) != 0x80; return n; };
+                Field3ds::Raw p;
+                const int most = st.mon(menu.fSlot, p) ? Field3ds::NameMax(p) : 12;
+                if (it.label == "OK") { fieldDo(Field3ds::SetNickname(st, menu.fieldRead, menu.fSlot, menu.fNick, w), w, "DONE", Fd::P_MON); break; }
+                if (it.label == "abc" || it.label == "ABC") menu.fNickLayer ^= 1;
+                else if (it.label == "Delete") { while (!menu.fNick.empty() && ((unsigned char)menu.fNick.back() & 0xC0) == 0x80) menu.fNick.pop_back(); if (!menu.fNick.empty()) menu.fNick.pop_back(); }
+                else if (chars(menu.fNick) < most) menu.fNick += it.label == "Space" ? std::string(" ") : it.label;
+                Fd::Build(slotPath);
                 break;
             }
             case Fd::P_FORGETFOR:

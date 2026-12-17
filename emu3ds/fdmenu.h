@@ -196,7 +196,7 @@ inline Touch& T() { static Touch t; return t; }
 // ---- the pause menu
 enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT,
               // (POKEMON: the field tools, field3ds.h)
-              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_RELEARN, P_FORGETFOR, P_PAGES };
+              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_RELEARN, P_FORGETFOR, P_NICK, P_PAGES };
 // (where B and BACK go from a page)
 inline PageId ParentOf(PageId p)
 {
@@ -212,6 +212,7 @@ inline PageId ParentOf(PageId p)
     case P_TMOVE: return P_TARGET;
     case P_RELEARN: return P_MON;
     case P_FORGETFOR: return P_FIELD;
+    case P_NICK: return P_MON;
     default: return P_ROOT;
     }
 }
@@ -243,6 +244,8 @@ struct MenuState
     uint64_t fieldTitle = 0;
     int fTeach = 0;           // (the move RELEARN or a TM teaches, and whether a TM: P_FORGETFOR then picks what goes)
     bool fTm = false;
+    std::string fNick;        // (NICKNAME: what's typed, and the keys' letters: 0 capitals, 1 small)
+    int fNickLayer = 0;
 };
 inline MenuState& M() { static MenuState m; return m; }
 inline std::string& Title() { static std::string t = "FullDex"; return t; } // (the game's name, over the first page)
@@ -398,6 +401,34 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         if (seen.empty()) g.headerNote = "IT WON'T HAVE ANY EFFECT";
         break;
     }
+    case P_NICK:
+    {
+        // (FullDex's keyboard page: the name typed in its box, ten keys to a row)
+        if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
+        g.title = "NICKNAME";
+        g.keyGrid = true;
+        g.keyText = m.fNick;
+        g.keyPrompt = Species(U16(mon.data(), O_SPECIES));
+        static const char* const layers[2][4] = { { "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.,'" },
+                                                  { "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm.,'" } };
+        auto key = [&](const std::string& label, int row, int col, int span)
+        {
+            auto it = item(label, GbaGlass::KEY, -1);
+            it.keyRow = row; it.keyCol = col; it.keySpan = span;
+            g.items.push_back(it);
+        };
+        for (int r = 0; r < 4; r++)
+        {
+            const char* row = layers[m.fNickLayer & 1][r];
+            const int n = (int)strlen(row);
+            for (int i = 0; i < n; i++) key(std::string(1, row[i]), r, 10 - n + i * 2, 2);
+        }
+        key(m.fNickLayer ? "ABC" : "abc", 4, 0, 3);
+        key("Space", 4, 3, 8);
+        key("Delete", 4, 11, 4);
+        key("OK", 4, 15, 5);
+        break;
+    }
     case P_FORGETFOR:
     {
         if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
@@ -430,6 +461,9 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             re.desc = "Teach it again, as the Move Reminder does. With four moves already, you choose one to forget next.";
             re.disabled = !cd.ok; g.items.push_back(re);
         }
+        auto nick = item("NICKNAME", GbaGlass::LINK, -1, Nickname(mon));
+        nick.disabled = Traded(st, m.fieldRead, mon);
+        g.items.push_back(nick);
         const int held = U16(mon.data(), O_HELD);
         auto take = item("TAKE", GbaGlass::LINK, -1, held ? Item(held) : std::string());
         take.disabled = !held || !CanHold(held); g.items.push_back(take);
