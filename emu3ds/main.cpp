@@ -887,6 +887,8 @@ static bool LoadState(int slot);
 // ---- the challenges (challenge3ds.h): a battle as it starts (its start kept; the foe read once it's there: a wild one
 // counted for SHINY HUNT and NUZLOCKE's area, a trainer's start kept for BOSS RETRY) and as it ends (who fainted)
 static int g_foeWait = -1, g_lastZone = -1;
+// (a save state just loaded: a battle it was already in is not a new one, nor its end the end of one played)
+static int g_justLoaded = 0; // (scene checks left, about 0.5 s)
 // (the zone the player is in, kept while on the field)
 static void WatchZone()
 {
@@ -900,6 +902,8 @@ static void OnBattle(bool battle)
     Fd::MenuState& m = Fd::M();
     if (!m.fieldCfg) return;
     if (Challenge3ds::N().path.empty()) Challenge3ds::N().Load(ChallengePath());
+    // (loaded into, or out of, a battle: not counted again for SHINY HUNT or NUZLOCKE, nor kept over BOSS RETRY's start)
+    if (g_justLoaded > 0) { g_foeWait = -1; Log("[emu3ds] %s a save state: not counted\n", battle ? "a battle from" : "the field from"); return; }
     if (battle) { g_foeWait = 0; return; }
     g_foeWait = -1;
     // (who fainted in it: NUZLOCKE counts them as gone)
@@ -955,6 +959,7 @@ static bool LoadState(int slot)
     WriteAll(GuardPath(), std::vector<char>(path.begin(), path.end()));
     const bool ok = core.unserialize(d.data(), d.size());
     g_guardFrames = 120;
+    if (ok) { g_justLoaded = 3; g_foeWait = -1; }
     Log("[emu3ds] state %d %s\n", slot, ok ? "loaded" : "NOT LOADED");
     return ok;
 }
@@ -1790,6 +1795,7 @@ int main(int argc, char** argv)
                         OnBattle(scene.battle);
                         if (core.fulldex_set_battle) core.fulldex_set_battle(scene.battle ? 1 : 0);
                     }
+                    if (g_justLoaded > 0) g_justLoaded--; // (the scene after a load settled: what changes next is played)
                     if (scene.known && !wasKnown)
                     {
                         std::string list;
