@@ -56,6 +56,8 @@ static std::string g_shot;       // (tests: a picture of the window, taken at g_
 static double g_shotAt = 0, g_quitAt = 0;
 static std::string g_shot2; static double g_shot2At = 0;           // (a second picture)
 static double g_camAt = 0; static float g_camYaw = 0, g_camPitch = 0; // (tests: the free camera turned at a time)
+struct CamTest { double at; float yaw, pitch, pivot, pivotY, fov, rot; std::string shot; bool done; };
+static std::vector<CamTest> g_camTests;                              // (tests: "at:yaw:pitch:pivot:pivotY:fov:rot:picture;...")
 struct Press { double at; unsigned id; };
 static std::vector<Press> g_presses;                                 // (tests: buttons pressed at times, 0.2 s each)
 static double g_now = 0;                                             // (seconds since the first frame)
@@ -90,6 +92,8 @@ static bool g_quit = false;
 static bool g_camOn = false;
 static float g_yaw = 0, g_pitch = 0, g_dist = 0;
 static float g_fov = 60.0f, g_near = 1.0f, g_far = 2000.0f, g_pivot = 30.0f; // (per game, below)
+static float g_rot = 1.0f;   // (the 3DS draws its screens turned a quarter: clip x and y swapped, this way round)
+static float g_pivotY = -0.3f; // (where the player stands on the screen, -1 bottom to 1 top: the camera turns about them)
 
 // GL entry points used here (SDL gives them)
 typedef void (APIENTRY* PFN_GenFramebuffers)(GLsizei, GLuint*);
@@ -307,6 +311,19 @@ static void Present()
     g_now = t;
     if (!g_shot.empty() && g_shotAt > 0 && t >= g_shotAt) { Shot(g_shot); g_shotAt = 0; }
     if (!g_shot2.empty() && g_shot2At > 0 && t >= g_shot2At) { Shot(g_shot2); g_shot2At = 0; }
+    for (CamTest& c : g_camTests)
+        if (!c.done && t >= c.at)
+        {
+            c.done = true;
+            g_camOn = true; g_yaw = c.yaw; g_pitch = c.pitch;
+            if (c.pivot > 0) g_pivot = c.pivot;
+            g_pivotY = c.pivotY;
+            if (c.fov > 0) g_fov = c.fov;
+            if (c.rot != 0) g_rot = c.rot;
+            SendCamera();
+            Log("[emu3ds] free camera %.2f %.2f, the player %.0f ahead, %.2f on the screen\n", g_yaw, g_pitch, g_pivot, g_pivotY);
+        }
+        else if (c.done && !c.shot.empty() && t >= c.at + 1.0) { Shot(c.shot); c.shot.clear(); }
     if (g_camAt > 0 && t >= g_camAt) { g_camOn = true; g_yaw = g_camYaw; g_pitch = g_camPitch; SendCamera(); g_camAt = 0; Log("[emu3ds] free camera turned %.2f, tilted %.2f\n", g_yaw, g_pitch); }
     if (g_quitAt > 0 && t >= g_quitAt) g_quit = true;
     SDL_GL_SwapWindow(g_win);
@@ -436,14 +453,21 @@ static void SendCamera()
     {
         M4 p, pi, t1, ry, rx, t2, c;
         Proj(p, pi, g_fov, g_near, g_far);
-        // (view space: the pivot g_pivot units ahead; turn about it, tilt, step back by g_dist)
-        Trans(t1, 0, 0, -g_pivot);
+        // (view space: the player g_pivot units ahead, g_pivotY down the screen; turn about them, tilt, step back by g_dist)
+        const float py = g_pivotY * g_pivot * tanf(g_fov * 3.14159265f / 360.0f);
+        Trans(t1, 0, py, -g_pivot);
         RotY(ry, g_yaw);
         RotX(rx, g_pitch);
-        Trans(t2, 0, 0, g_pivot - g_dist);
+        Trans(t2, 0, -py, g_pivot - g_dist);
         Mul(t1, ry, c); Mul(c, rx, c); Mul(c, t2, c);
         // (c moves the scene, the inverse of moving the camera: as turning the camera right turns the scene left)
         Mul(p, c, out); Mul(out, pi, out);
+        // (the 3DS's screens are drawn turned a quarter, so its clip space has x and y swapped: turned to the
+        // screen's way round first, then back)
+        M4 q, qi;
+        Ident(q); q[0] = 0; q[1] = g_rot; q[4] = -g_rot; q[5] = 0;
+        Ident(qi); qi[0] = 0; qi[1] = -g_rot; qi[4] = g_rot; qi[5] = 0;
+        Mul(qi, out, out); Mul(out, q, out);
     }
     float col[16];
     for (int r = 0; r < 4; r++) for (int k = 0; k < 4; k++) col[k * 4 + r] = out[r * 4 + k];
@@ -453,12 +477,11 @@ static void SendCamera()
 // ---- per-game: the free camera's guesses and the core's choices
 static void GameSettings(const std::string& id)
 {
-    // (title id low halves: X 55D00, Y 55E00, OR 11C400, AS 11C500, Sun 164800, Moon 175E00, US 1B5000, UM 1B5100)
-    g_fov = 45.0f; g_near = 10.0f; g_far = 5000.0f; g_pivot = 200.0f;
-    if (id.find("0055D") != std::string::npos || id.find("0055E") != std::string::npos) { g_fov = 35.0f; g_pivot = 160.0f; }
-    if (id.find("011C4") != std::string::npos || id.find("011C5") != std::string::npos) { g_fov = 30.0f; g_pivot = 220.0f; }
-    if (id.find("01648") != std::string::npos || id.find("0175E") != std::string::npos ||
-        id.find("01B50") != std::string::npos || id.find("01B51") != std::string::npos) { g_fov = 40.0f; g_pivot = 180.0f; }
+    // (the game's camera as guessed for the free camera: its field of view and how far ahead the player stands.
+    // Checked on Sun (the Pokemon League gate): the player stays where they are as the camera turns. X, Y, Omega
+    // Ruby and Alpha Sapphire take the same until checked on their own.)
+    g_fov = 45.0f; g_near = 10.0f; g_far = 5000.0f; g_pivot = 250.0f; g_pivotY = -0.3f;
+    (void)id;
 }
 
 // ---- the player's save: FullDex's copy and the one the emulator keeps (Azahar's SD card), the newer one wins
@@ -654,6 +677,20 @@ int main(int argc, char** argv)
         else if (a == "--quit-at") g_quitAt = atof(next().c_str());
         else if (a == "--shot2") g_shot2 = next();
         else if (a == "--shot2-at") g_shot2At = atof(next().c_str());
+        else if (a == "--cams")
+        {
+            std::string v = next() + ";";
+            for (size_t p = 0, c; (c = v.find(';', p)) != std::string::npos; p = c + 1)
+            {
+                CamTest t {};
+                char shot[1024] = "";
+                if (sscanf(v.substr(p, c - p).c_str(), "%lf:%f:%f:%f:%f:%f:%f:%1023[^;]", &t.at, &t.yaw, &t.pitch, &t.pivot, &t.pivotY, &t.fov, &t.rot, shot) >= 7)
+                {
+                    t.shot = shot;
+                    g_camTests.push_back(t);
+                }
+            }
+        }
         else if (a == "--cam") { const std::string v = next(); sscanf(v.c_str(), "%f,%f,%lf", &g_camYaw, &g_camPitch, &g_camAt); }
         else if (a == "--press")
         {

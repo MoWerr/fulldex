@@ -48,13 +48,13 @@ T
     say "Azahar's core for Windows"
     cmake -S "$SRC" -B "$WORK/core-windows" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$WORK/mingw.cmake" -DCMAKE_BUILD_TYPE=Release \
           -DENABLE_LIBRETRO=ON -DFULLDEX_FREECAM=ON -DENABLE_LTO=OFF -DENABLE_TESTS=OFF >/dev/null
-    cmake --build "$WORK/core-windows" --target citra_libretro -j "$(nproc)"
+    cmake --build "$WORK/core-windows" --target citra_libretro -j "$(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))"
     DLL="$(find "$WORK/core-windows" -name azahar_libretro.dll | head -1)"
     x86_64-w64-mingw32-strip -s "$DLL" -o "$OUT/azahar_libretro.dll"
     say "The player for Windows"
     x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -DSDL_MAIN_HANDLED -I"$HERE/emu3ds" -I"$SDL_ROOT/include/SDL2" \
-        "$HERE/emu3ds/main.cpp" -o "$OUT/FullDex 3DS Emulator.exe" -L"$SDL_ROOT/lib" -lSDL2 -lopengl32 \
-        -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic -mwindows
+        "$HERE/emu3ds/main.cpp" -o "$OUT/FullDex 3DS Emulator.exe" "$SDL_ROOT/lib/libSDL2.dll.a" -lopengl32 \
+        -static -mwindows
     cp "$SDL_ROOT/bin/SDL2.dll" "$OUT/"
     # (the core's own runtime: libstdc++ and friends are linked in statically by mingw's -posix build only when asked)
     for dep in libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll; do
@@ -67,7 +67,7 @@ else
     say "Azahar's core for Linux"
     cmake -S "$SRC" -B "$WORK/core-linux" -G Ninja -DCMAKE_BUILD_TYPE=Release \
           -DENABLE_LIBRETRO=ON -DFULLDEX_FREECAM=ON -DENABLE_LTO=OFF -DENABLE_TESTS=OFF >/dev/null
-    cmake --build "$WORK/core-linux" --target citra_libretro -j "$(nproc)"
+    cmake --build "$WORK/core-linux" --target citra_libretro -j "$(( $(nproc) > 2 ? $(nproc) / 2 : 1 ))"
     SO="$(find "$WORK/core-linux" -name azahar_libretro.so | head -1)"
     strip -s "$SO" -o "$OUT/azahar_libretro.so"
     say "The player for Linux"
