@@ -762,7 +762,7 @@ static std::string g_id; // (the game's title id, read once)
 // last load, for UNDO LAST LOAD; -2: a slot as it was before the last save over it, for UNDO LAST SAVE)
 static std::string StatePath(int slot)
 {
-    const std::string name = slot == -1 ? "undo-load" : slot == -2 ? "undo-save" : slot ? std::to_string(slot) : "auto";
+    const std::string name = slot == -1 ? "undo-load" : slot == -2 ? "undo-save" : slot == -3 ? "battle-start" : slot == -4 ? "boss" : slot ? std::to_string(slot) : "auto";
     return g_states + "/" + g_id + "-emu-" + name + ".state";
 }
 // (UNDO LAST SAVE's note: which slot was saved over, "<slot> empty" when it had nothing)
@@ -872,6 +872,64 @@ static void BackupSave(const std::string& path)
     kept.push_back(out);
     const size_t keep = 8;
     for (size_t i = 0; i + keep < kept.size(); i++) fs::remove(kept[i], ec);
+}
+static bool LoadState(int slot);
+// ---- the challenges (challenge3ds.h): a battle as it starts (its start kept; the foe read once it's there: a wild one
+// counted for SHINY HUNT and NUZLOCKE's area, a trainer's start kept for BOSS RETRY) and as it ends (who fainted)
+static int g_foeWait = -1, g_lastZone = -1;
+// (the zone the player is in, kept while on the field)
+static void WatchZone()
+{
+    Fd::MenuState& m = Fd::M();
+    uint16_t z = 0;
+    if (m.fieldCfg && m.fieldCfg->zone && !m.inBattle && m.fieldRead(m.fieldCfg->zone, &z, 2) && z < 2000 && z != g_lastZone) { g_lastZone = z; Log("[emu3ds] zone %d\n", z); }
+}
+static std::string ChallengePath() { return g_states + "/" + g_id + "-emu-challenges.txt"; }
+static void OnBattle(bool battle)
+{
+    Fd::MenuState& m = Fd::M();
+    if (!m.fieldCfg) return;
+    if (Challenge3ds::N().path.empty()) Challenge3ds::N().Load(ChallengePath());
+    if (battle) { g_foeWait = 0; return; }
+    g_foeWait = -1;
+    // (who fainted in it: NUZLOCKE counts them as gone)
+    Field3ds::State st;
+    if (!Field3ds::Read(m.fieldCfg, m.fieldRead, st)) return;
+    bool changed = false;
+    for (int i = 0; i < (int)st.order.size(); i++)
+    {
+        Field3ds::Raw p;
+        if (!st.mon(i, p) || Field3ds::IsEgg(p) || Field3ds::U16(p.data(), Field3ds::O_HP) != 0) continue;
+        const uint32_t pid = Field3ds::U32(p.data(), 0x18);
+        if (Challenge3ds::N().IsGone(pid)) continue;
+        const std::string name = Field3ds::Nickname(p).empty() ? Field3ds::Species(Field3ds::U16(p.data(), Field3ds::O_SPECIES)) : Field3ds::Nickname(p);
+        Challenge3ds::N().gone.push_back({ pid, name });
+        changed = true;
+    }
+    if (changed) Challenge3ds::N().Save();
+}
+// (every tenth frame in a battle until its foe reads: up to about ten seconds)
+static void WatchFoe()
+{
+    Fd::MenuState& m = Fd::M();
+    if (g_foeWait < 0 || !m.fieldCfg) return;
+    if (++g_foeWait > 60) { g_foeWait = -1; return; }
+    Challenge3ds::Foe f;
+    if (!Challenge3ds::ReadFoe(m.fieldCfg, m.fieldRead, f)) return;
+    g_foeWait = -1;
+    Challenge3ds::Notes& n = Challenge3ds::N();
+    Log("[emu3ds] foe: species %d, %s%s\n", f.species, f.wild ? "wild" : "a trainer's", f.shiny ? ", shiny" : "");
+    if (!f.wild)
+    {
+        // (BOSS RETRY: from the battle's first frames read, as the battle started)
+        m.bossReady = SaveState(-4) || m.bossReady;
+        return;
+    }
+    n.encounters++;
+    if (f.shiny) { n.shinies++; n.lastShiny = f.species; Fd::Note("SHINY HUNT: " + Field3ds::Species(f.species)); }
+    // (the place: the zone the field had last, read before the battle)
+    if (g_lastZone >= 0 && !n.HasArea(g_lastZone)) n.areas.push_back({ g_lastZone, f.species });
+    n.Save();
 }
 static bool LoadState(int slot)
 {
@@ -1152,6 +1210,9 @@ int main(int argc, char** argv)
     if (core.fulldex_read && core.fulldex_write) { Fd::M().fieldCfg = Field3ds::ConfigFor(strtoull(g_id.c_str(), nullptr, 16)); Fd::M().fieldRead = core.fulldex_read; }
     if (!g_lang.empty()) Field3ds::LangCode() = g_lang;
     Fd::M().fieldRom = g_rom; Fd::M().fieldTitle = strtoull(g_id.c_str(), nullptr, 16);
+    if (!g_lang.empty()) Fd::M().lang = g_lang;
+    { std::error_code ec; Fd::M().bossReady = !g_states.empty() && std::filesystem::exists(std::filesystem::u8path(StatePath(-4)), ec); }
+    if (Fd::M().fieldCfg && !g_states.empty()) Challenge3ds::N().Load(ChallengePath());
     Log("[emu3ds] core %s%s\n", corePath.c_str(), core.fulldex_freecam ? " (free camera)" : "");
 
     SyncSave(id, true);
@@ -1280,6 +1341,17 @@ int main(int argc, char** argv)
                 else if (it.label == "PARTY") { menu.sel[Fd::P_PARTY] = 1; menu.page = Fd::P_PARTY; Fd::Build(slotPath); }
                 else if (it.label == "BAG") { menu.sel[Fd::P_BAG] = 1; menu.page = Fd::P_BAG; Fd::Build(slotPath); }
                 else if (it.label == "QUICK HATCH") fieldDo(Field3ds::Hatch(st, Field3ds::FirstEgg(st), w), w, "IT HATCHES ON YOUR NEXT STEP", Fd::P_FIELD);
+                else if (it.label == "SHINY HUNT") { menu.sel[Fd::P_HUNT] = 1; menu.page = Fd::P_HUNT; Fd::Build(slotPath); }
+                else if (it.label == "NUZLOCKE TRACKER") { menu.sel[Fd::P_NUZLOCKE] = 1; menu.page = Fd::P_NUZLOCKE; Fd::Build(slotPath); }
+                else if (it.label == "BOSS RETRY")
+                {
+                    // (back to the trainer battle's start; UNDO LAST LOAD keeps where the game was)
+                    SDL_GL_MakeCurrent(g_win, g_gl);
+                    const bool ok = KeepBeforeLoad() && LoadState(-4);
+                    SDL_GL_MakeCurrent(g_win, g_present);
+                    Fd::Note(ok ? "LOADED" : "NOT LOADED");
+                    if (ok) openMenu(false); else Fd::Build(slotPath);
+                }
                 break;
             case Fd::P_PARTY:
                 if (pickedIndex() >= 0) { menu.fSlot = pickedIndex(); menu.sel[Fd::P_MON] = 1; menu.page = Fd::P_MON; Fd::Build(slotPath); }
@@ -1357,6 +1429,12 @@ int main(int argc, char** argv)
                 fieldDo(Field3ds::Teach(st, menu.fSlot, menu.fTeach, -1, false, [&](int mv) { return Cart3ds::IsHm(Cart3ds::Get().family, mv); }, w), w, "DONE", Fd::P_RELEARN);
                 break;
             }
+            case Fd::P_HUNT:
+            case Fd::P_NUZLOCKE:
+                if (it.label == "RESET COUNT") { Challenge3ds::N().encounters = 0; Challenge3ds::N().shinies = 0; Challenge3ds::N().lastShiny = 0; Challenge3ds::N().Save(); }
+                else if (it.label == "RESET") { Challenge3ds::N().areas.clear(); Challenge3ds::N().gone.clear(); Challenge3ds::N().Save(); }
+                Fd::Build(slotPath);
+                break;
             case Fd::P_NICK:
             {
                 // (a key: its letter at the end, or what it does)
@@ -1671,11 +1749,14 @@ int main(int argc, char** argv)
                 if (core.fulldex_read && --sceneWait <= 0)
                 {
                     sceneWait = 10;
+                    WatchFoe();
+                    WatchZone();
                     const bool wasKnown = scene.known;
                     if (scene.Update(core.fulldex_read))
                     {
                         Log("[emu3ds] scene: %s\n", scene.battle ? "battle" : "not a battle");
                         Fd::M().inBattle = scene.battle;
+                        OnBattle(scene.battle);
                         if (core.fulldex_set_battle) core.fulldex_set_battle(scene.battle ? 1 : 0);
                     }
                     if (scene.known && !wasKnown)

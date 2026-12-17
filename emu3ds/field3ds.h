@@ -27,15 +27,16 @@ struct Config
     bool gen7 = false;
     std::vector<Pocket> pockets;
     uint32_t myStatus = 0, nameAt = 0x48; // (the trainer: ID and secret ID at +0, the name, UTF-16, at nameAt)
+    uint32_t zone = 0;                   // (the zone the player is in now, a u16)
 };
 static const uint32_t kStride = 0x1E4, kStatsAt = 0x158, kStored = 0xE8, kFull = 0x104, kList = 0x8C, kListSize = 0x1C, kSlotObject = 0x40;
 
 inline const Config* ConfigFor(uint64_t id)
 {
-    static const Config xy { 0x08CE1CE8, 0x08C67154, false, { {0x400, 400, K_ITEMS}, {0xA40, 96, K_KEY}, {0xBC0, 106, K_TM}, {0xD68, 64, K_MEDICINE}, {0xE68, 64, K_BERRIES} }, 0x08C79C2C, 0x48 };
-    static const Config oras { 0x08CF727C, 0x08C6A880, false, xy.pockets, 0x08C7D350, 0x48 };
-    static const Config sm { 0x34195E10, 0x330D5934, true, { {0x000, 430, K_ITEMS}, {0x6B8, 184, K_KEY}, {0x998, 108, K_TM}, {0xB48, 64, K_MEDICINE}, {0xC48, 72, K_BERRIES}, {0xD68, 30, K_OTHER} }, 0x330D67D0, 0x38 };
-    static const Config usum { 0x33F7FA44, 0x33011934, true, { {0x000, 427, K_ITEMS}, {0x6AC, 198, K_KEY}, {0x9C4, 108, K_TM}, {0xB74, 60, K_MEDICINE}, {0xC64, 67, K_BERRIES}, {0xD70, 35, K_OTHER}, {0xDFC, 11, K_OTHER} }, 0x33012818, 0x38 };
+    static const Config xy { 0x08CE1CE8, 0x08C67154, false, { {0x400, 400, K_ITEMS}, {0xA40, 96, K_KEY}, {0xBC0, 106, K_TM}, {0xD68, 64, K_MEDICINE}, {0xE68, 64, K_BERRIES} }, 0x08C79C2C, 0x48, 0x08C6709E };
+    static const Config oras { 0x08CF727C, 0x08C6A880, false, xy.pockets, 0x08C7D350, 0x48, 0x08C6A7B2 };
+    static const Config sm { 0x34195E10, 0x330D5934, true, { {0x000, 430, K_ITEMS}, {0x6B8, 184, K_KEY}, {0x998, 108, K_TM}, {0xB48, 64, K_MEDICINE}, {0xC48, 72, K_BERRIES}, {0xD68, 30, K_OTHER} }, 0x330D67D0, 0x38, 0x300019AC };
+    static const Config usum { 0x33F7FA44, 0x33011934, true, { {0x000, 427, K_ITEMS}, {0x6AC, 198, K_KEY}, {0x9C4, 108, K_TM}, {0xB74, 60, K_MEDICINE}, {0xC64, 67, K_BERRIES}, {0xD70, 35, K_OTHER}, {0xDFC, 11, K_OTHER} }, 0x33012818, 0x38, 0x300019CC };
     switch (id)
     {
     case 0x0004000000055D00ull: case 0x0004000000055E00ull: return &xy;

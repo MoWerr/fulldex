@@ -10,6 +10,7 @@
 #include "overlay.h"
 #include "field3ds.h"
 #include "cart3ds.h"
+#include "challenge3ds.h"
 
 namespace Emu3dsLang { void Set(const std::string& code); } // (glass_impl.cpp: FullDex's words in its language)
 
@@ -196,7 +197,7 @@ inline Touch& T() { static Touch t; return t; }
 // ---- the pause menu
 enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT,
               // (POKEMON: the field tools, field3ds.h)
-              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_RELEARN, P_FORGETFOR, P_NICK, P_PAGES };
+              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_RELEARN, P_FORGETFOR, P_NICK, P_HUNT, P_NUZLOCKE, P_PAGES };
 // (where B and BACK go from a page)
 inline PageId ParentOf(PageId p)
 {
@@ -213,6 +214,7 @@ inline PageId ParentOf(PageId p)
     case P_RELEARN: return P_MON;
     case P_FORGETFOR: return P_FIELD;
     case P_NICK: return P_MON;
+    case P_HUNT: case P_NUZLOCKE: return P_FIELD;
     default: return P_ROOT;
     }
 }
@@ -246,6 +248,8 @@ struct MenuState
     bool fTm = false;
     std::string fNick;        // (NICKNAME: what's typed, and the keys' letters: 0 capitals, 1 small)
     int fNickLayer = 0;
+    bool bossReady = false;   // (BOSS RETRY: a trainer battle's start kept, to play it again from)
+    std::string lang = "en";
 };
 inline MenuState& M() { static MenuState m; return m; }
 inline std::string& Title() { static std::string t = "FullDex"; return t; } // (the game's name, over the first page)
@@ -358,6 +362,46 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         auto hatch = item("QUICK HATCH", GbaGlass::LINK, GbaGlass::IC_REWIND);
         hatch.desc = "Hatch on your next step";
         hatch.disabled = off || egg < 0; g.items.push_back(hatch);
+        // (the challenges: noted as the battles start, kept beside the save states)
+        const Challenge3ds::Notes& n = Challenge3ds::N();
+        auto hunt = item("SHINY HUNT", GbaGlass::LINK, GbaGlass::IC_SPARKLE, std::to_string(n.encounters));
+        g.items.push_back(hunt);
+        auto nuz = item("NUZLOCKE TRACKER", GbaGlass::LINK, GbaGlass::IC_TROPHY, std::to_string(n.areas.size()));
+        nuz.desc = "Notes a Nuzlocke run as you play: the first wild Pokémon met in each area, and each one that faints.";
+        g.items.push_back(nuz);
+        auto boss = item("BOSS RETRY", GbaGlass::LINK, GbaGlass::IC_REWIND);
+        boss.disabled = !m.bossReady;
+        g.items.push_back(boss);
+        break;
+    }
+    case P_HUNT:
+    {
+        const Challenge3ds::Notes& n = Challenge3ds::N();
+        g.title = "SHINY HUNT";
+        auto enc = item("ENCOUNTERS", GbaGlass::PLAIN, -1, std::to_string(n.encounters)); enc.info = true; g.items.push_back(enc);
+        auto sh = item("SHINY POKEMON", GbaGlass::PLAIN, -1, std::to_string(n.shinies) + (n.lastShiny ? "   " + Species(n.lastShiny) : std::string()));
+        sh.info = true; g.items.push_back(sh);
+        g.items.push_back(item("RESET COUNT", GbaGlass::LINK, -1));
+        break;
+    }
+    case P_NUZLOCKE:
+    {
+        const Challenge3ds::Notes& n = Challenge3ds::N();
+        g.title = "NUZLOCKE TRACKER";
+        const Cart3ds::Places& pl = Cart3ds::LoadPlaces(m.fieldRom, m.fieldTitle, m.lang);
+        g.items.push_back(item("AREAS", GbaGlass::SECTION, -1));
+        for (const auto& a : n.areas)
+        {
+            std::string place = Cart3ds::PlaceOf(pl, a.first);
+            if (place.empty()) place = "#" + std::to_string(a.first);
+            auto it = item(place, GbaGlass::PLAIN, -1, Species(a.second)); it.info = true; g.items.push_back(it);
+        }
+        if (!n.gone.empty())
+        {
+            g.items.push_back(item("FAINTED", GbaGlass::SECTION, -1));
+            for (const auto& x : n.gone) { auto it = item(x.second, GbaGlass::PLAIN, -1); it.info = true; g.items.push_back(it); }
+        }
+        g.items.push_back(item("RESET", GbaGlass::LINK, -1));
         break;
     }
     case P_PARTY:

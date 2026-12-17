@@ -274,4 +274,106 @@ inline bool IsHm(Family f, int move)
     if (move == 15 || move == 19 || move == 57 || move == 70 || move == 127) return true;
     return f == F_ORAS && (move == 249 || move == 291);
 }
+// ---- the places' names (NUZLOCKE's areas): the cart's own text in FullDex's language, and each zone's place
+inline std::vector<uint8_t> Lz11(const std::vector<uint8_t>& in)
+{
+    if (in.size() < 4 || in[0] != 0x11) return in;
+    size_t size = in[1] | (in[2] << 8) | (in[3] << 16), p = 4;
+    if (!size && in.size() >= 8) { size = U32(&in[4]); p = 8; }
+    std::vector<uint8_t> out;
+    out.reserve(size);
+    while (out.size() < size && p < in.size())
+    {
+        uint8_t flags = in[p++];
+        for (int i = 0; i < 8 && out.size() < size && p < in.size(); i++, flags <<= 1)
+        {
+            if (!(flags & 0x80)) { out.push_back(in[p++]); continue; }
+            if (p + 1 >= in.size()) return {};
+            const int b1 = in[p], ind = b1 >> 4;
+            size_t len, disp;
+            if (ind == 0) { if (p + 2 >= in.size()) return {}; len = (((b1 & 0xF) << 4) | (in[p + 1] >> 4)) + 0x11; disp = (((in[p + 1] & 0xF) << 8) | in[p + 2]) + 1; p += 3; }
+            else if (ind == 1) { if (p + 3 >= in.size()) return {}; len = (((b1 & 0xF) << 12) | (in[p + 1] << 4) | (in[p + 2] >> 4)) + 0x111; disp = (((in[p + 2] & 0xF) << 8) | in[p + 3]) + 1; p += 4; }
+            else { len = ind + 1; disp = (((b1 & 0xF) << 8) | in[p + 1]) + 1; p += 2; }
+            if (disp > out.size()) return {};
+            for (size_t k = 0; k < len && out.size() < size; k++) out.push_back(out[out.size() - disp]);
+        }
+    }
+    return out;
+}
+// (a Gen 6 / 7 text file's lines, UTF-8; the game's variables left out)
+inline std::vector<std::string> TextLines(const std::vector<uint8_t>& f)
+{
+    std::vector<std::string> out;
+    if (f.size() < 0x10) return out;
+    const int lines = U16(&f[2]);
+    const uint32_t base = U32(&f[0x0C]);
+    uint16_t key = 0x7C89;
+    for (int i = 0; i < lines; i++)
+    {
+        if (base + 8 + i * 8 + 2 > f.size()) break;
+        const uint32_t off = U32(&f[base + 4 + i * 8]);
+        const int len = U16(&f[base + 8 + i * 8]);
+        std::string s;
+        uint16_t k = key;
+        bool skip = false;
+        int skipN = 0;
+        for (int j = 0; j < len && base + off + j * 2 + 1 < f.size(); j++)
+        {
+            const uint32_t c = U16(&f[base + off + j * 2]) ^ k;
+            k = (uint16_t)((k << 3) | (k >> 13));
+            if (skipN > 0) { skipN--; continue; }
+            if (skip) { skipN = (int)c; skip = false; continue; }
+            if (c == 0) break;
+            if (c == 0x10) { skip = true; continue; }
+            if (c < 0x80) s += (char)c;
+            else if (c < 0x800) { s += (char)(0xC0 | (c >> 6)); s += (char)(0x80 | (c & 0x3F)); }
+            else { s += (char)(0xE0 | (c >> 12)); s += (char)(0x80 | ((c >> 6) & 0x3F)); s += (char)(0x80 | (c & 0x3F)); }
+        }
+        key = (uint16_t)(key + 0x2983);
+        out.push_back(s);
+    }
+    return out;
+}
+struct Places { bool tried = false; std::vector<int> zonePlace; std::vector<std::string> names; };
+inline Places& GetPlaces() { static Places p; return p; }
+// (FullDex's language code -> the games' language number: 1 Japanese, 2 English, 3 French, 4 Italian, 5 German, 7 Spanish, 8 Korean)
+inline const Places& LoadPlaces(const std::string& rom, uint64_t titleId, const std::string& lang)
+{
+    Places& pl = GetPlaces();
+    if (pl.tried) return pl;
+    pl.tried = true;
+    const Family f = FamilyOf(titleId);
+    if (f == F_NONE) return pl;
+    const bool ultra = titleId == 0x00040000001B5000ull || titleId == 0x00040000001B5100ull;
+    const int l = lang.compare(0, 2, "ja") == 0 ? 1 : lang.compare(0, 2, "fr") == 0 ? 3 : lang.compare(0, 2, "it") == 0 ? 4
+        : lang.compare(0, 2, "de") == 0 ? 5 : lang.compare(0, 2, "es") == 0 ? 7 : lang.compare(0, 2, "ko") == 0 ? 8 : 2;
+    // (the text archive a language reads: X / Y a/0/7/3.., Omega Ruby / Alpha Sapphire a/0/7/2.., Sun / Moon a/0/3/1..)
+    static const int xy[9] = { 0, 3, 4, 5, 6, 7, 0, 8, 9 }, oras[9] = { 0, 2, 3, 4, 5, 6, 0, 7, 8 }, sm[9] = { 0, 1, 2, 3, 4, 5, 0, 6, 7 };
+    const int* t = f == F_XY ? xy : f == F_ORAS ? oras : sm;
+    const std::string text = std::string(f == F_SM ? "a/0/3/" : "a/0/7/") + std::to_string(t[l]);
+    const int placesFile = f == F_XY ? 72 : f == F_ORAS ? 90 : ultra ? 72 : 67;
+    Image img;
+    if (!img.Open(rom)) return pl;
+    const auto texts = Garc(img.File(text));
+    if (placesFile < (int)texts.size()) pl.names = TextLines(texts[placesFile]);
+    // (the zones' records: X / Y the archive's last file, Omega Ruby / Alpha Sapphire its last but one, 0x38 bytes each with
+    // the place at +0x1C, 9 bits; Sun / Moon its first, 0x54 bytes each, a u16)
+    const auto zones = Garc(img.File(f == F_XY ? "a/0/1/2" : f == F_ORAS ? "a/0/1/3" : "a/0/7/7"));
+    const int at = f == F_XY ? (int)zones.size() - 1 : f == F_ORAS ? (int)zones.size() - 2 : 0;
+    const size_t rec = f == F_SM ? 0x54 : 0x38;
+    const int mask = f == F_SM ? 0xFFFF : 0x1FF;
+    if (at >= 0 && at < (int)zones.size())
+    {
+        const std::vector<uint8_t> all = Lz11(zones[at]);
+        if (!all.empty() && all.size() % rec == 0)
+            for (size_t z = 0; z < all.size() / rec; z++) pl.zonePlace.push_back(U16(&all[z * rec + 0x1C]) & mask);
+    }
+    return pl;
+}
+inline std::string PlaceOf(const Places& pl, int zone)
+{
+    if (zone < 0 || zone >= (int)pl.zonePlace.size()) return std::string();
+    const int line = pl.zonePlace[zone];
+    return line >= 0 && line < (int)pl.names.size() ? pl.names[line] : std::string();
+}
 } // namespace Cart3ds
