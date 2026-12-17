@@ -765,6 +765,10 @@ static std::string StatePath(int slot)
     const std::string name = slot == -1 ? "undo-load" : slot == -2 ? "undo-save" : slot == -3 ? "battle-start" : slot == -4 ? "boss" : slot ? std::to_string(slot) : "auto";
     return g_states + "/" + g_id + "-emu-" + name + ".state";
 }
+// (the 3DS model the core plays this game as: a state made on the other can't be loaded)
+static std::string StateMode() { auto it = g_force.find("citra_is_new_3ds"); return it == g_force.end() ? std::string() : it->second; }
+static std::string GuardPath() { return g_states + "/" + g_id + "-emu-loading.txt"; }
+static int g_guardFrames = 0;
 // (UNDO LAST SAVE's note: which slot was saved over, "<slot> empty" when it had nothing)
 static std::string UndoSaveMark() { return StatePath(-2) + ".slot"; }
 // (a copy that keeps the file's time, so a slot put back shows when it was really saved)
@@ -789,6 +793,8 @@ static bool KeepSlotForUndo(int slot)
     if (had && !CopyKeepingTime(from, to)) return false;
     fs::remove(fs::u8path(to + ".bmp"), ec);
     if (had && fs::exists(fs::u8path(from + ".bmp"), ec)) CopyKeepingTime(from + ".bmp", to + ".bmp");
+    fs::remove(fs::u8path(to + ".mode"), ec);
+    if (had && fs::exists(fs::u8path(from + ".mode"), ec)) CopyKeepingTime(from + ".mode", to + ".mode");
     const std::string mark = std::to_string(slot) + (had ? "" : " empty");
     return WriteAll(UndoSaveMark(), std::vector<char>(mark.begin(), mark.end()));
 }
@@ -811,6 +817,8 @@ static bool UndoSave()
         if (!CopyKeepingTime(from, to)) return false;
         fs::remove(fs::u8path(to + ".bmp"), ec);
         if (fs::exists(fs::u8path(from + ".bmp"), ec)) CopyKeepingTime(from + ".bmp", to + ".bmp");
+        fs::remove(fs::u8path(to + ".mode"), ec);
+        if (fs::exists(fs::u8path(from + ".mode"), ec)) CopyKeepingTime(from + ".mode", to + ".mode");
     }
     fs::remove(fs::u8path(from), ec);
     fs::remove(fs::u8path(from + ".bmp"), ec);
@@ -824,6 +832,7 @@ static bool SaveState(int slot)
     if (slot >= 1 && !KeepSlotForUndo(slot)) { Log("[emu3ds] state %d NOT SAVED (its old state could not be kept for UNDO LAST SAVE)\n", slot); return false; }
     std::vector<char> d(core.serialize_size());
     const bool ok = !d.empty() && core.serialize(d.data(), d.size()) && WriteAll(StatePath(slot), d);
+    if (ok) { const std::string m = StateMode(); WriteAll(StatePath(slot) + ".mode", std::vector<char>(m.begin(), m.end())); }
     Log("[emu3ds] state %d %s\n", slot, ok ? "saved" : "NOT SAVED");
     // (its picture beside it, as the DS games' slots: the game as it was when the menu opened)
     const Fd::MenuState& m = Fd::M();
@@ -836,6 +845,7 @@ static bool KeepBeforeLoad()
     if (g_states.empty() || !core.serialize_size) return false;
     std::vector<char> d(core.serialize_size());
     const bool ok = !d.empty() && core.serialize(d.data(), d.size()) && WriteAll(StatePath(-1), d);
+    if (ok) { const std::string md = StateMode(); WriteAll(StatePath(-1) + ".mode", std::vector<char>(md.begin(), md.end())); }
     const Fd::MenuState& m = Fd::M();
     if (ok && !m.shot.empty()) GbaGlass::SaveSlotPicture(StatePath(-1), m.shot.data(), m.shotW, m.shotH);
     Log("[emu3ds] the game as it was kept for UNDO LAST LOAD%s\n", ok ? "" : " (FAILED)");
@@ -933,11 +943,32 @@ static void WatchFoe()
 }
 static bool LoadState(int slot)
 {
-    std::vector<char> d;
-    if (g_states.empty() || !ReadAll(StatePath(slot), d)) return false;
+    std::vector<char> d, mode;
+    const std::string path = StatePath(slot);
+    if (g_states.empty() || !ReadAll(path, d)) return false;
+    if (ReadAll(path + ".mode", mode) && std::string(mode.begin(), mode.end()) != StateMode())
+    {
+        Log("[emu3ds] state %d NOT LOADED: made as %s, the game plays as %s\n", slot, std::string(mode.begin(), mode.end()).c_str(), StateMode().c_str());
+        return false;
+    }
+    // (a note while it loads: if the core closes on it, the next start sets this state aside)
+    WriteAll(GuardPath(), std::vector<char>(path.begin(), path.end()));
     const bool ok = core.unserialize(d.data(), d.size());
+    g_guardFrames = 120;
     Log("[emu3ds] state %d %s\n", slot, ok ? "loaded" : "NOT LOADED");
     return ok;
+}
+// (at the start: a state the last run closed on, set aside)
+static void SetAsideBrokenState()
+{
+    std::vector<char> was;
+    if (g_states.empty() || !ReadAll(GuardPath(), was)) return;
+    const std::string path(was.begin(), was.end());
+    std::error_code ec;
+    fs::rename(fs::u8path(path), fs::u8path(path + ".broken"), ec);
+    fs::remove(fs::u8path(path + ".bmp"), ec);
+    fs::remove(fs::u8path(GuardPath()), ec);
+    Log("[emu3ds] %s closed the emulator last time: set aside as .broken%s\n", path.c_str(), ec ? " (FAILED)" : "");
 }
 
 // ---- tests: the window as a .bmp (what the player sees)
@@ -1800,12 +1831,14 @@ int main(int argc, char** argv)
                 // (once it is running: the auto save state played on from, and the cheats that were on)
                 if (framesRun == 3)
                 {
+                    SetAsideBrokenState();
                     if (g_testLoad >= 0) LoadState(g_testLoad);
                     else if (resume && LoadState(0)) Log("[emu3ds] played on from the auto save state\n");
                     if (Fd::CheatsOn()) Fd::ApplyCheats(core.cheat_reset, core.cheat_set);
                 }
             }
         }
+        if (g_guardFrames > 0 && --g_guardFrames == 0) { std::error_code ec; fs::remove(fs::u8path(GuardPath()), ec); }
         if (g_testSaveAt > 0 && g_now >= g_testSaveAt) { SaveState(g_testSaveSlot); g_testSaveAt = 0; }
         if (g_quit) break;
         GLsyncX fence = pFenceSync ? pFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0) : nullptr;
