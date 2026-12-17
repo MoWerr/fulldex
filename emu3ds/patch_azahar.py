@@ -270,4 +270,124 @@ extern "C" RETRO_API uint32_t fulldex_bottom_count() {
 }""")
     open(p, "w").write(s)
 
+# FullDex: WIDESCREEN WORLD and BATTLE ZOOM in the emulator (from PokeDaisy's pk_wide.h, GPL-3.0): the top screen's
+# draws are moved in clip space before the host clips them. A 3D draw (clip w not 1) is drawn wider by `widen` and
+# further back by `zoom`; a 2D draw (w of 1: the game's boxes, text, menus) is only squeezed by `widen`, so it keeps its
+# size in the middle once FullDex shows the top screen `widen` times wider than 5:3. A 2D corner on the screen's edge stays
+# there (fades and backdrops fill the wide screen). The top screen is told by its viewport (240 x 400, upright).
+p = root + "/src/video_core/fulldex_wide.h"
+open(p, "w").write(r"""// FullDex: WIDESCREEN WORLD and BATTLE ZOOM for the emulated 3DS games (after PokeDaisy's pk_wide.h, GPL-3.0).
+#pragma once
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include "common/common_types.h"
+#include "video_core/pica_types.h"
+
+namespace FullDexWide {
+struct Scales {
+    float persp_x = 1.f, persp_y = 1.f, ortho_y = 1.f, keep_edges = 0.f;
+};
+inline std::atomic<float> widen{1.f};
+inline std::atomic<float> zoom_want{1.f};
+inline std::atomic<float> zoom_now{1.f};
+
+inline void Set(float w, float z) {
+    widen.store(std::clamp(w, 1.f, 2.5f));
+    zoom_want.store(std::clamp(z, 1.f, 2.f));
+}
+// (once a frame: the zoom eases toward the one wanted over about a quarter of a second)
+inline void Tick() {
+    const float want = zoom_want.load();
+    float now = zoom_now.load();
+    constexpr float step = 0.035f;
+    now = std::fabs(want - now) <= step ? want : now + (want > now ? step : -step);
+    zoom_now.store(now);
+}
+inline u32 Pixels(u32 half_f24) {
+    const float half = Pica::f24::FromRaw(half_f24).ToFloat32();
+    return half > 0.f ? static_cast<u32>(half * 2.f + 0.5f) : 0;
+}
+// (the top screen: a viewport of 240 x 400 or a whole multiple of it)
+inline Scales For(u32 half_x_f24, u32 half_y_f24) {
+    Scales s;
+    const u32 w = Pixels(half_x_f24), h = Pixels(half_y_f24);
+    if (w == 0 || h == 0 || w * 400 != h * 240)
+        return s;
+    const float wd = widen.load(), z = zoom_now.load();
+    s.persp_x = 1.f / z;
+    s.persp_y = 1.f / (wd * z);
+    s.ortho_y = 1.f / wd;
+    s.keep_edges = wd > 1.f ? 1.f : 0.f;
+    return s;
+}
+} // namespace FullDexWide
+""")
+p = root + "/src/video_core/shader/generator/shader_uniforms.h"
+s = open(p).read()
+if "fd_wide" not in s:
+    s = s.replace("    u32 freecam_skip_2d{1};\n#endif\n};", "    u32 freecam_skip_2d{1};\n#endif\n    alignas(16) Common::Vec4f fd_wide{1.f, 1.f, 1.f, 0.f}; // FullDex: video_core/fulldex_wide.h's scales\n};")
+    s = s.replace("static_assert(sizeof(VSUniformData) == 112,", "static_assert(sizeof(VSUniformData) == 128,")
+    s = s.replace("static_assert(sizeof(VSUniformData) == 32,", "static_assert(sizeof(VSUniformData) == 48,")
+    assert "fd_wide" in s and "== 128" in s and "== 48" in s, "uniforms hook not found"
+    open(p, "w").write(s)
+p = root + "/src/video_core/shader/generator/glsl_shader_gen.cpp"
+s = open(p).read()
+if "FdWide" not in s:
+    FN = (
+        "R\"(    vec4 fd_wide;\n};\n\n"
+        "// FullDex: WIDESCREEN WORLD and BATTLE ZOOM (video_core/fulldex_wide.h): a 3D draw (w not 1) scaled by .x / .y, a 2D\n"
+        "// one's y by .z unless .w is set and the vertex sits on the screen's edge.\n"
+        "vec4 FdWide(vec4 p) {\n"
+        "    if (abs(p.w - 1.0) > 0.0001) {\n"
+        "        p.x *= fd_wide.x;\n"
+        "        p.y *= fd_wide.y;\n"
+        "    } else if (fd_wide.w == 0.0 || abs(p.y) < 0.999 * abs(p.w)) {\n"
+        "        p.y *= fd_wide.z;\n"
+        "    }\n"
+        "    return p;\n"
+        "}\n\n"
+        "const vec2 EPSILON_Z")
+    s = s.replace("R\"(};\n\nconst vec2 EPSILON_Z", FN, 1)
+    s = s.replace("gl_Position = ApplyFreeCam(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w));", "gl_Position = FdWide(ApplyFreeCam(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w)));")
+    s = s.replace("gl_Position = vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w);", "gl_Position = FdWide(vec4(vtx_pos.x, vtx_pos.y, -vtx_pos.z, vtx_pos.w));")
+    assert s.count("FdWide(") >= 3, "shader hooks not found"
+    open(p, "w").write(s)
+p = root + "/src/video_core/rasterizer_accelerated.cpp"
+s = open(p).read()
+if "FullDexWide" not in s:
+    s = s.replace('#include "video_core/rasterizer_accelerated.h"', '#include "video_core/rasterizer_accelerated.h"\n#include "video_core/fulldex_wide.h"', 1)
+    s = s.replace("    vs_data_dirty |= is_flipped != prev_flipped;\n",
+        "    vs_data_dirty |= is_flipped != prev_flipped;\n\n"
+        "    // FullDex: WIDESCREEN WORLD and BATTLE ZOOM's scales for this viewport (video_core/fulldex_wide.h)\n"
+        "    {\n"
+        "        const auto fw = FullDexWide::For(regs.rasterizer.viewport_size_x, regs.rasterizer.viewport_size_y);\n"
+        "        const Common::Vec4f v{fw.persp_x, fw.persp_y, fw.ortho_y, fw.keep_edges};\n"
+        "        if (v != vs_data.fd_wide) {\n"
+        "            vs_data.fd_wide = v;\n"
+        "            vs_data_dirty = true;\n"
+        "        }\n"
+        "    }\n", 1)
+    assert "FullDexWide::For" in s, "rasterizer hook not found"
+    open(p, "w").write(s)
+p = root + "/src/video_core/gpu.cpp"
+s = open(p).read()
+if "FullDexWide" not in s:
+    s = s.replace('#include "video_core/gpu.h"', '#include "video_core/gpu.h"\n#include "video_core/fulldex_wide.h"', 1)
+    s = s.replace("    impl->renderer->SwapBuffers();\n\n    // Reschedule recurrent event",
+                  "    impl->renderer->SwapBuffers();\n    FullDexWide::Tick(); // (FullDex: BATTLE ZOOM eases a step a frame)\n\n    // Reschedule recurrent event", 1)
+    assert "FullDexWide::Tick" in s, "gpu hook not found"
+    open(p, "w").write(s)
+p = root + "/src/citra_libretro/citra_libretro.cpp"
+s = open(p).read()
+if "fulldex_set_wide" not in s:
+    s = s.replace('#include "citra_libretro/core_settings.h"', '#include "citra_libretro/core_settings.h"\n#include "video_core/fulldex_wide.h"', 1)
+    s += """
+// FullDex: WIDESCREEN WORLD (the top screen shown `widen` times wider than 5:3, 1 = off) and BATTLE ZOOM (1 = the game's)
+extern "C" RETRO_API void fulldex_set_wide(float widen, float zoom) {
+    FullDexWide::Set(widen, zoom);
+}
+"""
+    open(p, "w").write(s)
+
 print("patched")

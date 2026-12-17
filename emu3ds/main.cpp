@@ -57,6 +57,7 @@ static struct
     uint64_t (*fulldex_seen)(uint64_t*, uint32_t*, int);
     uint64_t (*fulldex_tick)();
     uint32_t (*fulldex_bottom_count)();
+    void (*fulldex_set_wide)(float, float);
 } core;
 
 // ---- settings from the command line
@@ -72,6 +73,7 @@ struct CamTest { double at; float yaw, pitch, pivot, pivotY, fov, rot; std::stri
 static std::vector<CamTest> g_camTests;                              // (tests: "at:yaw:pitch:pivot:pivotY:fov:rot:picture;...")
 struct Press { double at; unsigned id; double len = 0.2; };
 static std::vector<Press> g_presses;                                 // (tests: buttons pressed at times, 0.2 s each)
+static int g_winW0 = 1280, g_winH0 = 720; // (the window's size at the start: 16:9, as FullDex's WIDESCREEN WORLD fills it)
 static double g_now = 0;                                             // (seconds since the first frame)
 static int g_scale = 3;          // (3x, 1200x720, unless FullDex says otherwise)
 
@@ -751,7 +753,7 @@ static bool Load(void*& lib, const char* path)
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
     SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
-    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count");
+    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -765,7 +767,7 @@ static void Usage()
         "  --save <file>     FullDex's copy of the player's save, kept the same\n"
         "  --states <folder> --cheats <file> --cheat-list <file> --title <name> --scale <1-6>\n"
         "  --settings <FullDex's settings.cfg> --lang <code> --textures <the game's HD texture pack>\n"
-        "  --option key=value  --fullscreen  --mute\n");
+        "  --option key=value  --fullscreen  --mute  --window <w>x<h>\n");
 }
 
 int main(int argc, char** argv)
@@ -887,6 +889,7 @@ int main(int argc, char** argv)
             }
         }
         else if (a == "--mute") g_mute = true;
+        else if (a == "--window") sscanf(next().c_str(), "%dx%d", &g_winW0, &g_winH0); // (tests: the window's size)
         else if (a == "--option-sp") { std::string kv = next(); for (char& c : kv) if (c == '_' && kv.find('=') < (size_t)(&c - &kv[0])) c = ' '; const size_t eq = kv.find('='); if (eq != std::string::npos) g_force[kv.substr(0, eq)] = kv.substr(eq + 1); } // (tests: underscores in the value are spaces)
         else if (a == "--option") { const std::string kv = next(); const size_t eq = kv.find('='); if (eq != std::string::npos) g_force[kv.substr(0, eq)] = kv.substr(eq + 1); }
         else if (a == "--help" || a == "-h") { Usage(); return 0; }
@@ -959,7 +962,7 @@ int main(int argc, char** argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     g_fullscreen = g_fullscreen || Fd::S().fullscreen;
-    g_win = SDL_CreateWindow(g_title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 768,
+    g_win = SDL_CreateWindow(g_title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, g_winW0, g_winH0,
                              SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (g_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (!g_win) { Log("[emu3ds] window: %s\n", SDL_GetError()); return 1; }
     // (two contexts sharing their textures: the core's, whose state it keeps track of itself, and the
@@ -1132,6 +1135,7 @@ int main(int argc, char** argv)
             else if (it.label == "FPS COUNTER") st.fps = !st.fps;
             else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
             else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
+            else if (it.label == "WIDESCREEN WORLD") st.wide = !st.wide;
             else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
             else if (it.label == "FAST FORWARD SPEED") st.fastSpeed = step(st.fastSpeed, 2, 8);
             else if (it.label == "AUTO SAVE STATE") st.autoState = !st.autoState;
@@ -1337,6 +1341,20 @@ int main(int argc, char** argv)
         if (!menu.open && !g_quit)
         {
             const int runs = g_fast ? Fd::S().fastSpeed : 1;
+            // (WIDESCREEN WORLD: the core draws the top screen's 3D as wide as FullDex shows the top screen)
+            if (core.fulldex_set_wide)
+            {
+                static float sentWide = -1, sentZoom = -1;
+                const Fd::Rect& tr = g_screens.top;
+                const bool topWide = Fd::S().layout == Fd::L_MERGED && Fd::S().wide && !Fd::S().swap && tr.shown && tr.h > 0;
+                const float widen = topWide ? std::max(1.0f, (tr.w / tr.h) / (400.0f / 240)) : 1.0f, zoom = 1.0f;
+                if (std::fabs(widen - sentWide) > 0.001f || zoom != sentZoom)
+                {
+                    core.fulldex_set_wide(widen, zoom);
+                    if (std::fabs(widen - sentWide) > 0.01f) Log("[emu3ds] widescreen world: %.3fx\n", widen);
+                    sentWide = widen; sentZoom = zoom;
+                }
+            }
             for (int i = 0; i < runs && !g_quit; i++)
             {
                 core.run();

@@ -29,6 +29,9 @@ struct Settings
     bool freeCam = true;     // FREE CAMERA: the right stick turns the camera (else it is the C-stick)
     bool battleButtons = true; // BATTLE BUTTONS (FullDex's battle_buttons; its CORNER is off): the menus' own buttons in a battle
     std::string battleStyle = "strip"; // (FullDex's value for the DS games, kept when turned on again)
+    bool wide = true;        // WIDESCREEN WORLD (FullDex's wide): one screen, the 3D world drawn out to the window's sides
+    int aspect = 0;          // ASPECT RATIO (FullDex's aspect): 0 the window's own, else 16:9, 16:10, 3:2, 4:3
+    int battleZoom = 0;      // BATTLE ZOOM (FullDex's battle_zoom): 0 off, 1 1.25x, 2 1.5x
 };
 inline Settings& S() { static Settings s; return s; }
 inline std::string& OwnCfg() { static std::string p; return p; }   // (3ds/emulator-data/emulator.cfg)
@@ -81,6 +84,13 @@ inline void LoadSettings()
     s.volume = std::clamp(num(fd, "volume", 100) / 10 * 10, 0, 100);
     s.fastSpeed = std::clamp(num(fd, "fast_speed", 4), 2, 8);
     s.autoState = num(fd, "auto_state", 1) != 0;
+    s.wide = num(fd, "wide", 1) != 0;
+    s.battleZoom = std::clamp(num(fd, "battle_zoom", 0), 0, 2);
+    {
+        auto it = fd.find("aspect");
+        const std::string a = it == fd.end() ? "auto" : it->second;
+        s.aspect = a == "16:9" ? 1 : a == "16:10" ? 2 : a == "3:2" ? 3 : a == "4:3" ? 4 : 0;
+    }
     {
         auto it = fd.find("battle_buttons");
         const std::string v = it == fd.end() || it->second.empty() ? "strip" : it->second;
@@ -102,6 +112,8 @@ inline void SaveSettings()
     SetCfg(FullDexCfg(), "volume", std::to_string(s.volume));
     SetCfg(FullDexCfg(), "fast_speed", std::to_string(s.fastSpeed));
     SetCfg(FullDexCfg(), "auto_state", s.autoState ? "1" : "0");
+    SetCfg(FullDexCfg(), "wide", s.wide ? "1" : "0");
+    SetCfg(FullDexCfg(), "battle_zoom", std::to_string(s.battleZoom));
     SetCfg(FullDexCfg(), "battle_buttons", s.battleButtons ? s.battleStyle : std::string("corner"));
 }
 
@@ -121,11 +133,20 @@ inline Screens Place(int ww, int wh)
     {
     case L_MERGED:
     {
-        // (one screen: the big one fills the window, the other over its corner, as the DS games' MERGED)
-        fit(aBig, 1, k, ox, oy);
-        big = { ox, oy, aBig * k, k, true };
+        // (one screen: the big one fills the window, the other over its corner, as the DS games' MERGED. WIDESCREEN
+        // WORLD: the top screen as wide as the window, or ASPECT RATIO's shape, up to 2.5 times 5:3; the game's 3D is
+        // drawn out to its sides by FullDex's core and its 2D kept at its shape in the middle)
+        float aWide = aBig;
+        if (s.wide && !s.swap)
+        {
+            static const float shapes[] = { 0, 16.0f / 9, 16.0f / 10, 3.0f / 2, 4.0f / 3 };
+            const float want = s.aspect > 0 ? shapes[s.aspect] : (float)ww / std::max(1, wh);
+            aWide = std::clamp(want, aBig, aBig * 2.5f);
+        }
+        fit(aWide, 1, k, ox, oy);
+        big = { ox, oy, aWide * k, k, true };
         static const float frac[] = { 0.25f, 0.33f, 0.40f };
-        const float sw = big.w * frac[s.small], sh = sw / aSmall, m = big.h * 0.02f;
+        const float sw = aBig * k * frac[s.small], sh = sw / aSmall, m = big.h * 0.02f;
         small = { big.x + big.w - sw - m, big.y + big.h - sh - m, sw, sh, true };
         out.overlap = true;
         break;
@@ -336,6 +357,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("FPS COUNTER", GbaGlass::TOGGLE, GbaGlass::IC_GAUGE, OnOff(s.fps)));
         g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
         g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
+        g.items.push_back(item("WIDESCREEN WORLD", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.wide)));
         g.items.push_back(item("SOUND", GbaGlass::SECTION, -1));
         I vol = item("VOLUME", GbaGlass::PICKER, GbaGlass::IC_SPEAKER);
         for (int v = 0; v <= 100; v += 10) vol.choices.push_back(v ? std::to_string(v) + "%" : "OFF");
