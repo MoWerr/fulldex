@@ -442,13 +442,28 @@ static void Present()
             }
         }
         const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));
+        // (one screen: the touch screen over the corner is left out while it is blank (black), as while an Egg hatches
+        // or a battle opens, so it hides none of the top screen's own words, such as a YES / NO; read 7 times a second,
+        // left out after two blank readings, back at once)
+        static bool bottomBlank = false;
+        static int blankRuns = 0;
+        static Uint32 blankCheck = 0;
+        if (g_screens.overlap && !Fd::S().swap && !Fd::M().open && SDL_GetTicks() - blankCheck >= 150 && BattleGL::Init(Log))
+        {
+            blankCheck = SDL_GetTicks();
+            const uint8_t* px = BattleGL::ReadBack(live);
+            bool blank = px != nullptr;
+            if (px) for (int i = 0; i < 320 * 240 * 3; i += 3 * 7) if (px[i] > 16 || px[i + 1] > 16 || px[i + 2] > 16) { blank = false; break; }
+            blankRuns = blank ? blankRuns + 1 : 0;
+            if (bottomBlank != (blankRuns >= 2)) { bottomBlank = blankRuns >= 2; Log("[emu3ds] the touch screen %s\n", bottomBlank ? "blank: left out" : "shown again"); }
+        }
         if (hideBottom) screen(g_screens.top, top, false);
         else if (merged && !g_bPieces.empty())
         {
             screen(g_screens.top, top, false);
             BattleGL::Draw(ww, wh, g_bPieces, live);
         }
-        else if (!Fd::S().swap) { screen(g_screens.top, top, false); screen(g_screens.bottom, bot, g_screens.overlap); }
+        else if (!Fd::S().swap) { screen(g_screens.top, top, false); if (!(g_screens.overlap && bottomBlank)) screen(g_screens.bottom, bot, g_screens.overlap); }
         else { screen(g_screens.bottom, bot, false); screen(g_screens.top, top, g_screens.overlap); }
         // (the touch cursor on the stick: a dot, gold while it touches)
         const Fd::Touch& t = Fd::T();
@@ -464,7 +479,7 @@ static void Present()
     if (Fd::S().fps && !m.open)
     {
         bool changed = false;
-        const uint32_t* px = GbaGlass::NavCount(g_fpsShown, ww, wh, changed);
+        const uint32_t* px = GbaGlass::NavCount(g_fpsShown, ww, wh, changed, "FPS");
         if (px && (changed || !m.fpsPic.tex || m.fpsPic.w != ww || m.fpsPic.h != wh)) m.fpsPic.Upload(px, ww, wh);
         if (m.fpsPic.tex) Overlay::Draw(ww, wh, 0, 0, (float)ww, (float)wh, m.fpsPic);
     }

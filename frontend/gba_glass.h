@@ -152,5 +152,6 @@ const uint32_t* NavDraw(const Nav& nav, int w, int h, bool& changed);
 // The app at x, y (0 to 8); -1 off the watch, -2 on it but not on an app.
 int NavHit(const Nav& nav, int w, int h, int x, int y);
 // ENCOUNTERS shown on the picture while playing: the count alone, in its corner.
-const uint32_t* NavCount(int count, int w, int h, bool& changed);
+// (unit: the words after the number, as "FPS"; none: encounters)
+const uint32_t* NavCount(int count, int w, int h, bool& changed, const char* unit = nullptr);
 }

@@ -355,7 +355,7 @@ int NavHit(const Nav& nav, int w, int h, int x, int y)
 {
     return FdNav::Hit(NavPlace(nav, w, h), x, y);
 }
-const uint32_t* NavCount(int count, int w, int h, bool& changed)
+const uint32_t* NavCount(int count, int w, int h, bool& changed, const char* unit)
 {
     NavPicture& p = NavCounter();
     const std::string key = std::to_string(w) + "x" + std::to_string(h) + "|" + std::to_string(count);
@@ -364,7 +364,7 @@ const uint32_t* NavCount(int count, int w, int h, bool& changed)
     {
         p.c.Resize(w, h);
         p.c.Clear();
-        FdNav::DrawCount(p.c, w, h, count, 0);
+        FdNav::DrawCount(p.c, w, h, count, 0, unit);
         p.key = key;
     }
     return p.c.px.data();
