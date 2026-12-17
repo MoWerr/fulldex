@@ -31,4 +31,4 @@ See the README, LICENSE and applicable third-party licence notices for additiona
 Copyright in third-party code remains with its respective holders.
 
 This notice does not restrict rights granted by the applicable open-source licences.
-3DS emulator POKEMON field tools (emu3ds/field3ds.h): the games' party and bag structures and addresses after PokeDaisy 1.7.2-beta.1's Gen6Reader.kt, N3dsBag.kt and N3dsParty.kt (GPL-3.0); moves' PP and the names in emu3ds/gen6_data.h generated from PKSM-Core (FlagBrew, GPL-3.0) by emu3ds/gen_gen6_data.py.
+3DS emulator POKEMON field tools (emu3ds/field3ds.h, emu3ds/cart3ds.h: the cart RomFS, GARC and code tables after PokeDaisy's RomFs / Gen6Dex / Gen6Code): the games' party and bag structures and addresses after PokeDaisy 1.7.2-beta.1's Gen6Reader.kt, N3dsBag.kt and N3dsParty.kt (GPL-3.0); moves' PP and the names in emu3ds/gen6_data.h generated from PKSM-Core (FlagBrew, GPL-3.0) by emu3ds/gen_gen6_data.py.

@@ -1151,6 +1151,7 @@ int main(int argc, char** argv)
     // (POKEMON's field tools: the game's party and bag, where FullDex knows them and the core can change them)
     if (core.fulldex_read && core.fulldex_write) { Fd::M().fieldCfg = Field3ds::ConfigFor(strtoull(g_id.c_str(), nullptr, 16)); Fd::M().fieldRead = core.fulldex_read; }
     if (!g_lang.empty()) Field3ds::LangCode() = g_lang;
+    Fd::M().fieldRom = g_rom; Fd::M().fieldTitle = strtoull(g_id.c_str(), nullptr, 16);
     Log("[emu3ds] core %s%s\n", corePath.c_str(), core.fulldex_freecam ? " (free camera)" : "");
 
     SyncSave(id, true);
@@ -1292,6 +1293,7 @@ int main(int argc, char** argv)
                     fieldDo(r, w, "DONE", Fd::P_MON);
                 }
                 else if (it.label == "MOVES") { menu.sel[Fd::P_MOVES] = 1; menu.page = Fd::P_MOVES; Fd::Build(slotPath); }
+                else if (it.label == "RELEARN") { menu.sel[Fd::P_RELEARN] = 1; menu.page = Fd::P_RELEARN; Fd::Build(slotPath); }
                 else if (it.label == "TAKE") fieldDo(Field3ds::Take(st, menu.fSlot, w), w, "DONE", Fd::P_MON);
                 else if (it.label == "QUICK HATCH") fieldDo(Field3ds::Hatch(st, menu.fSlot, w), w, "IT HATCHES ON YOUR NEXT STEP", Fd::P_MON);
                 break;
@@ -1320,9 +1322,38 @@ int main(int argc, char** argv)
             case Fd::P_TARGET:
                 if (pickedIndex() < 0) break;
                 menu.fSlot = pickedIndex();
+                if (menu.fKind == Field3ds::K_TM)
+                {
+                    // (a machine: taught at once into an empty place, else P_FORGETFOR picks what goes)
+                    const Cart3ds::Data& cd = Cart3ds::Load(menu.fieldRom, menu.fieldTitle);
+                    const int mi = Cart3ds::MachineOfItem(menu.fItem, cd.family);
+                    menu.fTeach = mi >= 0 && mi < (int)cd.machines.size() ? cd.machines[mi] : 0;
+                    menu.fTm = true;
+                    Field3ds::Raw p;
+                    if (!menu.fTeach || !st.mon(menu.fSlot, p)) { fieldDo(Field3ds::R_CHANGED, w, "DONE", Fd::P_TARGET); break; }
+                    if (Field3ds::Known(p) >= 4) { menu.sel[Fd::P_FORGETFOR] = 1; menu.page = Fd::P_FORGETFOR; Fd::Build(slotPath); break; }
+                    fieldDo(Field3ds::Teach(st, menu.fSlot, menu.fTeach, -1, true, [&](int mv) { return Cart3ds::IsHm(cd.family, mv); }, w), w, "DONE", Fd::P_TARGET);
+                    break;
+                }
                 if (menu.fGive) fieldDo(Field3ds::Give(st, menu.fItem, menu.fSlot, w), w, "DONE", Fd::P_ITEM);
                 else if (Field3ds::PicksMove(Field3ds::EffectOf(menu.fItem, st.c->gen7))) { menu.sel[Fd::P_TMOVE] = 1; menu.page = Fd::P_TMOVE; Fd::Build(slotPath); }
                 else fieldDo(Field3ds::Use(st, menu.fItem, menu.fSlot, -1, w), w, "DONE", Fd::P_TARGET);
+                break;
+            case Fd::P_RELEARN:
+            {
+                if (pickedIndex() <= 0) break;
+                menu.fTeach = pickedIndex();
+                menu.fTm = false;
+                Field3ds::Raw p;
+                if (!st.mon(menu.fSlot, p)) { fieldDo(Field3ds::R_CHANGED, w, "DONE", Fd::P_MON); break; }
+                if (Field3ds::Known(p) >= 4) { menu.sel[Fd::P_FORGETFOR] = 1; menu.page = Fd::P_FORGETFOR; Fd::Build(slotPath); break; }
+                fieldDo(Field3ds::Teach(st, menu.fSlot, menu.fTeach, -1, false, [&](int mv) { return Cart3ds::IsHm(Cart3ds::Get().family, mv); }, w), w, "DONE", Fd::P_RELEARN);
+                break;
+            }
+            case Fd::P_FORGETFOR:
+                if (pickedIndex() < 0) break;
+                fieldDo(Field3ds::Teach(st, menu.fSlot, menu.fTeach, pickedIndex(), menu.fTm, [&](int mv) { return Cart3ds::IsHm(Cart3ds::Get().family, mv); }, w), w, "DONE",
+                        menu.fTm ? Fd::P_TARGET : Fd::P_RELEARN);
                 break;
             case Fd::P_TMOVE:
                 if (pickedIndex() >= 0) fieldDo(Field3ds::Use(st, menu.fItem, menu.fSlot, pickedIndex(), w), w, "DONE", Fd::P_TARGET);
@@ -1341,7 +1372,6 @@ int main(int argc, char** argv)
             else if (it.label == "FAST FORWARD") { g_fastLock = !g_fastLock; Fd::Build(slotPath); }
             else if (it.label == "CHEATS") { menu.page = Fd::P_CHEATS; Fd::Build(slotPath); }
             else if (it.label == "FREE CAMERA") { st.freeCam = !st.freeCam; applySettings(false, false); Fd::Build(slotPath); }
-            else if (it.label == "TOUCH SCREEN") { Fd::T().cursor = !Fd::T().cursor; openMenu(false); }
             else if (it.label == "SETTINGS") { menu.page = Fd::P_SETTINGS; Fd::Build(slotPath); }
             else if (it.label == "POKEMON") { menu.page = Fd::P_FIELD; Fd::Build(slotPath); }
             else if (it.label == "RESET GAME") { menu.page = Fd::P_RESET; Fd::Build(slotPath); }
@@ -1398,6 +1428,7 @@ int main(int argc, char** argv)
             else if (it.label == "SMOOTH SCALING") st.smooth = !st.smooth;
             else if (it.label == "FPS COUNTER") st.fps = !st.fps;
             else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
+            else if (it.label == "TOUCH SCREEN") Fd::T().cursor = !Fd::T().cursor;
             else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
             else if (it.label == "WIDESCREEN WORLD") st.wide = !st.wide;
             else if (it.label == "BATTLE ZOOM") st.battleZoom = step(st.battleZoom, 0, 2);

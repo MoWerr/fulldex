@@ -492,6 +492,28 @@ inline Result Take(const State& s, int slot, std::vector<Write>& w)
     bag.writes(w);
     return R_OK;
 }
+// (a move into the first empty place, or over [over]; never over an HM's ([keeps]). [keepPp]: a TM gives no more PP than
+// the move it replaces had left, the games' own rule; RELEARN gives full PP.)
+template <class Keeps> inline Result Teach(const State& s, int slot, int move, int over, bool keepPp, Keeps keeps, std::vector<Write>& w)
+{
+    Raw p;
+    if (!s.mon(slot, p)) return R_CHANGED;
+    if (IsEgg(p)) return R_EGG;
+    int now[4], into = -1;
+    for (int k = 0; k < 4; k++) { now[k] = U16(p.data(), O_MOVES + 2 * k); if (now[k] == move) return R_NO_EFFECT; }
+    for (int k = 0; k < 4 && into < 0; k++) if (!now[k]) into = k;
+    if (into < 0) into = over;
+    if (into < 0 || into > 3 || (now[into] && keeps(now[into]))) return R_FAILED;
+    const int base = MaxPp(s.c->gen7, move, 0);
+    if (!base) return R_FAILED;
+    Put16(p.data(), O_MOVES + 2 * into, move);
+    p[O_PP + into] = (uint8_t)(keepPp && now[into] ? std::min(base, (int)p[O_PP + into]) : base);
+    p[O_PPUPS + into] = 0;
+    MonWrites(s, slot, p, w);
+    return R_OK;
+}
+inline int Known(const Raw& p) { int n = 0; for (int k = 0; k < 4; k++) n += U16(p.data(), O_MOVES + 2 * k) != 0; return n; }
+
 inline const char* Words(Result r)
 {
     switch (r)

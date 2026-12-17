@@ -9,6 +9,7 @@
 #include "gba_glass.h"
 #include "overlay.h"
 #include "field3ds.h"
+#include "cart3ds.h"
 
 namespace Emu3dsLang { void Set(const std::string& code); } // (glass_impl.cpp: FullDex's words in its language)
 
@@ -195,7 +196,7 @@ inline Touch& T() { static Touch t; return t; }
 // ---- the pause menu
 enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT,
               // (POKEMON: the field tools, field3ds.h)
-              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_PAGES };
+              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_RELEARN, P_FORGETFOR, P_PAGES };
 // (where B and BACK go from a page)
 inline PageId ParentOf(PageId p)
 {
@@ -209,6 +210,8 @@ inline PageId ParentOf(PageId p)
     case P_ITEM: return P_POCKET;
     case P_TARGET: return P_ITEM;
     case P_TMOVE: return P_TARGET;
+    case P_RELEARN: return P_MON;
+    case P_FORGETFOR: return P_FIELD;
     default: return P_ROOT;
     }
 }
@@ -236,6 +239,10 @@ struct MenuState
     bool fsOk = false;
     int fSlot = 0, fMove = 0, fKind = Field3ds::K_MEDICINE, fItem = 0;
     bool fGive = false;
+    std::string fieldRom;     // (the cart, for RELEARN's and the TMs' tables: cart3ds.h)
+    uint64_t fieldTitle = 0;
+    int fTeach = 0;           // (the move RELEARN or a TM teaches, and whether a TM: P_FORGETFOR then picks what goes)
+    bool fTm = false;
 };
 inline MenuState& M() { static MenuState m; return m; }
 inline std::string& Title() { static std::string t = "FullDex"; return t; } // (the game's name, over the first page)
@@ -355,7 +362,59 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         g.title = m.page == P_PARTY ? "PARTY" : Item(m.fItem);
         if (m.page == P_TARGET) g.headerNote = m.fGive ? "GIVE" : "USE";
         partyRows();
+        if (m.page == P_TARGET && m.fKind == K_TM)
+        {
+            // (a machine: only those that can learn it and don't know it yet)
+            const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+            const int mi = Cart3ds::MachineOfItem(m.fItem, cd.family);
+            const int mv = mi >= 0 && mi < (int)cd.machines.size() ? cd.machines[mi] : 0;
+            for (auto& it : g.items)
+            {
+                if (it.keyCol < 1000) continue;
+                Raw p;
+                bool can = mv && st.mon(it.keyCol - 1000, p) && !IsEgg(p) && Cart3ds::CanLearnMachine(cd, U16(p.data(), O_SPECIES), p[O_FORM] >> 3, mi);
+                for (int k = 0; can && k < 4; k++) if (U16(p.data(), O_MOVES + 2 * k) == mv) can = false;
+                it.disabled = !can;
+            }
+        }
         break;
+    case P_RELEARN:
+    {
+        if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
+        g.title = monName(mon);
+        const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+        const int pi = Cart3ds::PersonalIndex(cd, U16(mon.data(), O_SPECIES), mon[O_FORM] >> 3);
+        std::vector<int> seen;
+        if (pi >= 0 && pi < (int)cd.levelUp.size())
+            for (const auto& lm : cd.levelUp[pi])
+            {
+                bool known = false;
+                for (int k = 0; k < 4; k++) known = known || U16(mon.data(), O_MOVES + 2 * k) == lm.move;
+                if (lm.level > mon[O_LEVEL] || !lm.move || known || std::find(seen.begin(), seen.end(), lm.move) != seen.end()) continue;
+                seen.push_back(lm.move);
+                g.items.push_back(item(Move(lm.move), GbaGlass::LINK, -1, lm.level ? "Lv. " + std::to_string(lm.level) : std::string()));
+                g.items.back().keyCol = 1000 + lm.move; // (which one: an index, not shown)
+            }
+        if (seen.empty()) g.headerNote = "IT WON'T HAVE ANY EFFECT";
+        break;
+    }
+    case P_FORGETFOR:
+    {
+        if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
+        g.title = "CHOOSE A MOVE TO FORGET";
+        g.headerNote = Move(m.fTeach);
+        const Cart3ds::Family fam = Cart3ds::Get().family;
+        for (int k = 0; k < 4; k++)
+        {
+            const int id = U16(mon.data(), O_MOVES + 2 * k);
+            if (!id) continue;
+            auto it = item(Move(id), GbaGlass::LINK, -1, "PP " + std::to_string(mon[O_PP + k]) + " / " + std::to_string(MaxPp(st.c->gen7, id, mon[O_PPUPS + k])));
+            it.disabled = Cart3ds::IsHm(fam, id);
+            g.items.push_back(it);
+            g.items.back().keyCol = 1000 + k; // (which one: an index, not shown)
+        }
+        break;
+    }
     case P_MON:
     {
         if (!haveMon) { g.title = "PARTY"; g.headerNote = "THE PARTY CHANGED"; break; }
@@ -365,6 +424,12 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         auto down = item("MOVE DOWN", GbaGlass::LINK, -1); down.disabled = m.fSlot >= n - 1; g.items.push_back(down);
         if (IsEgg(mon)) { g.items.push_back(item("QUICK HATCH", GbaGlass::LINK, -1)); break; }
         g.items.push_back(item("MOVES", GbaGlass::LINK, -1));
+        {
+            const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+            auto re = item("RELEARN", GbaGlass::LINK, -1);
+            re.desc = "Teach it again, as the Move Reminder does. With four moves already, you choose one to forget next.";
+            re.disabled = !cd.ok; g.items.push_back(re);
+        }
         const int held = U16(mon.data(), O_HELD);
         auto take = item("TAKE", GbaGlass::LINK, -1, held ? Item(held) : std::string());
         take.disabled = !held || !CanHold(held); g.items.push_back(take);
@@ -401,9 +466,9 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     {
         g.title = "BAG";
         const Bag bag(st);
-        for (int k : { K_MEDICINE, K_BERRIES, K_ITEMS })
+        for (int k : { K_MEDICINE, K_BERRIES, K_TM, K_ITEMS })
         {
-            const char* name = k == K_MEDICINE ? "MEDICINE" : k == K_BERRIES ? "BERRIES" : "ITEMS";
+            const char* name = k == K_MEDICINE ? "MEDICINE" : k == K_BERRIES ? "BERRIES" : k == K_TM ? "TMS AND HMS" : "ITEMS";
             g.items.push_back(item(name, GbaGlass::LINK, -1, std::to_string(bag.list(k).size())));
             g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
         }
@@ -411,8 +476,23 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     }
     case P_POCKET:
     {
-        g.title = m.fKind == K_MEDICINE ? "MEDICINE" : m.fKind == K_BERRIES ? "BERRIES" : "ITEMS";
+        g.title = m.fKind == K_MEDICINE ? "MEDICINE" : m.fKind == K_BERRIES ? "BERRIES" : m.fKind == K_TM ? "TMS AND HMS" : "ITEMS";
         const Bag bag(st);
+        if (m.fKind == K_TM)
+        {
+            // (a machine: its item's name and the move it teaches; they never run out in these games)
+            const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+            for (const auto& e : bag.list(K_TM))
+            {
+                const int mi = Cart3ds::MachineOfItem(e.first, cd.family);
+                const int mv = mi >= 0 && mi < (int)cd.machines.size() ? cd.machines[mi] : 0;
+                auto it = item(Item(e.first), GbaGlass::LINK, -1, mv ? Move(mv) : std::string());
+                it.disabled = !mv;
+                g.items.push_back(it);
+                g.items.back().keyCol = 1000 + e.first; // (which one: an index, not shown)
+            }
+            break;
+        }
         for (const auto& e : bag.list(m.fKind))
         {
             const bool use = EffectOf(e.first, st.c->gen7).ok, give = CanHold(e.first);
@@ -427,8 +507,9 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         g.title = Item(m.fItem);
         const Bag bag(st);
         g.headerNote = "x" + std::to_string(bag.has(m.fItem));
-        auto use = item("USE", GbaGlass::LINK, -1); use.disabled = !EffectOf(m.fItem, st.c->gen7).ok; g.items.push_back(use);
-        auto give = item("GIVE", GbaGlass::LINK, -1); give.disabled = !CanHold(m.fItem); g.items.push_back(give);
+        const bool machine = m.fKind == K_TM;
+        auto use = item("USE", GbaGlass::LINK, -1); use.disabled = !machine && !EffectOf(m.fItem, st.c->gen7).ok; g.items.push_back(use);
+        if (!machine) { auto give = item("GIVE", GbaGlass::LINK, -1); give.disabled = !CanHold(m.fItem); g.items.push_back(give); }
         break;
     }
     default: break;
@@ -462,7 +543,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("CHEATS", GbaGlass::PLAIN, GbaGlass::IC_CHEATS, CheatsOn() ? std::to_string(CheatsOn()) + " ON" : std::string()));
         g.items.push_back(item("FREE CAMERA", GbaGlass::TOGGLE, GbaGlass::IC_EXPAND, OnOff(s.freeCam)));
         g.items.back().disabled = !m.hasFreeCam;
-        g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
+        // (2 x 5 tiles: TOUCH SCREEN is on the SETTINGS page)
         if (m.fieldCfg) g.items.push_back(item("POKEMON", GbaGlass::PLAIN, GbaGlass::IC_POKEBALL));
         g.items.push_back(item("SETTINGS", GbaGlass::PLAIN, GbaGlass::IC_GEAR));
         g.items.push_back(item("RESET GAME", GbaGlass::PLAIN, GbaGlass::IC_REWIND));
@@ -538,6 +619,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("SMOOTH SCALING", GbaGlass::TOGGLE, GbaGlass::IC_SPARKLE, OnOff(s.smooth)));
         g.items.push_back(item("FPS COUNTER", GbaGlass::TOGGLE, GbaGlass::IC_GAUGE, OnOff(s.fps)));
         g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
+        g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
         g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
         g.items.push_back(item("WIDESCREEN WORLD", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.wide)));
         I bz = item("BATTLE ZOOM", GbaGlass::PICKER, GbaGlass::IC_SPARKLE);
