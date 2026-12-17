@@ -430,6 +430,26 @@ extern "C" RETRO_API bool fulldex_read(uint32_t address, void* out, uint32_t n) 
 }
 """
     open(p, "w").write(s)
+if "fulldex_write" not in s:
+    s += """
+// FullDex: n bytes into the running game's memory at a virtual address (the field tools: the party and the bag);
+// false, and nothing written, where any page of it isn't mapped
+extern "C" RETRO_API bool fulldex_write(uint32_t address, const void* in, uint32_t n) {
+    auto& system = Core::System::GetInstance();
+    if (!system.IsPoweredOn() || in == nullptr || n == 0)
+        return false;
+    auto process = system.Kernel().GetCurrentProcess();
+    if (!process)
+        return false;
+    auto& memory = system.Memory();
+    for (uint64_t at = address & ~0xFFFull; at < uint64_t(address) + n; at += 0x1000)
+        if (at > 0xFFFFFFFFull || !memory.IsValidVirtualAddress(*process, uint32_t(at)))
+            return false;
+    memory.WriteBlock(*process, address, in, n);
+    return true;
+}
+"""
+    open(p, "w").write(s)
 
 p = root + "/src/video_core/rasterizer_accelerated.cpp"
 s = open(p).read()

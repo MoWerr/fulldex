@@ -8,6 +8,7 @@
 #include <filesystem>
 #include "gba_glass.h"
 #include "overlay.h"
+#include "field3ds.h"
 
 namespace Emu3dsLang { void Set(const std::string& code); } // (glass_impl.cpp: FullDex's words in its language)
 
@@ -192,13 +193,31 @@ struct Touch { bool down = false; float u = 0.5f, v = 0.5f; bool cursor = false;
 inline Touch& T() { static Touch t; return t; }
 
 // ---- the pause menu
-enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT };
+enum PageId { P_ROOT, P_SAVE, P_LOAD, P_CHEATS, P_SETTINGS, P_RESET, P_QUIT,
+              // (POKEMON: the field tools, field3ds.h)
+              P_FIELD, P_PARTY, P_MON, P_MOVES, P_MOVE, P_BAG, P_POCKET, P_ITEM, P_TARGET, P_TMOVE, P_PAGES };
+// (where B and BACK go from a page)
+inline PageId ParentOf(PageId p)
+{
+    switch (p)
+    {
+    case P_PARTY: case P_BAG: return P_FIELD;
+    case P_MON: return P_PARTY;
+    case P_MOVES: return P_MON;
+    case P_MOVE: return P_MOVES;
+    case P_POCKET: return P_BAG;
+    case P_ITEM: return P_POCKET;
+    case P_TARGET: return P_ITEM;
+    case P_TMOVE: return P_TARGET;
+    default: return P_ROOT;
+    }
+}
 struct Cheat { std::string name, codes; bool on = false; };
 struct MenuState
 {
     bool open = false;
     PageId page = P_ROOT;
-    int sel[8] = {};
+    int sel[P_PAGES] = {};
     GbaGlass::Page glass;
     Overlay::Picture pic, fpsPic;
     std::vector<uint32_t> shot; // (the game as it was when the menu opened: under the menu, and a save state's picture)
@@ -209,6 +228,14 @@ struct MenuState
     bool hasFreeCam = false;
     std::string note;     // (a few words at the foot of the first page: SAVED TO SLOT 2)
     Uint32 noteAt = 0;
+    // (POKEMON: the game's party and bag as read when the page was built, and what was picked on the way)
+    const Field3ds::Config* fieldCfg = nullptr;
+    Field3ds::ReadFn fieldRead = nullptr;
+    bool inBattle = false;
+    Field3ds::State fs;
+    bool fsOk = false;
+    int fSlot = 0, fMove = 0, fKind = Field3ds::K_MEDICINE, fItem = 0;
+    bool fGive = false;
 };
 inline MenuState& M() { static MenuState m; return m; }
 inline std::string& Title() { static std::string t = "FullDex"; return t; } // (the game's name, over the first page)
@@ -274,6 +301,142 @@ inline void ApplyCheats(void (*reset)(), void (*set)(unsigned, bool, const char*
 inline std::string OnOff(bool b) { return b ? "ON" : "OFF"; }
 
 // The page shown, in FullDex's words (translated as the DS games' menu draws them).
+// ---- POKEMON's pages (field3ds.h does the changes; these show the party and the bag as the game has them now)
+template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem item)
+{
+    using namespace Field3ds;
+    MenuState& m = M();
+    g.style = GbaGlass::PAGE;
+    g.icon = GbaGlass::IC_POKEBALL;
+    g.note = m.note;
+    g.items.push_back(item("BACK", GbaGlass::BACK, -1));
+    m.fsOk = Read(m.fieldCfg, m.fieldRead, m.fs);
+    const State& st = m.fs;
+    auto monName = [&](const Raw& p) { return IsEgg(p) ? Species(0) : Nickname(p).empty() ? Species(U16(p.data(), O_SPECIES)) : Nickname(p); };
+    auto monValue = [&](const Raw& p) { return IsEgg(p) ? std::string() : "Lv. " + std::to_string(p[O_LEVEL]) + "   HP " + std::to_string(U16(p.data(), O_HP)) + " / " + std::to_string(U16(p.data(), O_MAXHP)); };
+    auto partyRows = [&]()
+    {
+        for (int i = 0; i < (int)st.order.size(); i++)
+        {
+            Raw p;
+            if (!st.mon(i, p)) continue;
+            auto it = item(monName(p), GbaGlass::LINK, -1, monValue(p));
+            it.info = false;
+            g.items.push_back(it);
+            g.items.back().keyCol = 1000 + (i); // (which one: an index, not shown)
+        }
+    };
+    if (!m.fsOk && m.page != P_FIELD) { g.title = "POKEMON"; g.headerNote = "COULD NOT READ THE PARTY"; return; }
+    Raw mon{};
+    const bool haveMon = m.fsOk && st.mon(m.fSlot, mon);
+    switch (m.page)
+    {
+    case P_FIELD:
+    {
+        g.title = "POKEMON";
+        if (m.inBattle) g.headerNote = "NOT DURING A BATTLE";
+        else if (!m.fsOk) g.headerNote = "COULD NOT READ THE PARTY";
+        const bool off = m.inBattle || !m.fsOk;
+        auto heal = item("POKEMON CENTER", GbaGlass::LINK, GbaGlass::IC_SPARKLE);
+        heal.desc = "Heals your party as a Pokémon Center does: HP, status and every move's PP. Not during a battle.";
+        heal.disabled = off; g.items.push_back(heal);
+        auto party = item("PARTY", GbaGlass::LINK, GbaGlass::IC_PEOPLE, m.fsOk ? std::to_string(st.order.size()) : std::string());
+        party.disabled = off; g.items.push_back(party);
+        auto bag = item("BAG", GbaGlass::LINK, GbaGlass::IC_CHIP);
+        bag.disabled = off; g.items.push_back(bag);
+        const int egg = m.fsOk ? FirstEgg(st) : -1;
+        auto hatch = item("QUICK HATCH", GbaGlass::LINK, GbaGlass::IC_REWIND);
+        hatch.desc = "Hatch on your next step";
+        hatch.disabled = off || egg < 0; g.items.push_back(hatch);
+        break;
+    }
+    case P_PARTY:
+    case P_TARGET:
+        g.title = m.page == P_PARTY ? "PARTY" : Item(m.fItem);
+        if (m.page == P_TARGET) g.headerNote = m.fGive ? "GIVE" : "USE";
+        partyRows();
+        break;
+    case P_MON:
+    {
+        if (!haveMon) { g.title = "PARTY"; g.headerNote = "THE PARTY CHANGED"; break; }
+        g.title = monName(mon);
+        const int n = (int)st.order.size();
+        auto up = item("MOVE UP", GbaGlass::LINK, -1); up.disabled = m.fSlot <= 0; g.items.push_back(up);
+        auto down = item("MOVE DOWN", GbaGlass::LINK, -1); down.disabled = m.fSlot >= n - 1; g.items.push_back(down);
+        if (IsEgg(mon)) { g.items.push_back(item("QUICK HATCH", GbaGlass::LINK, -1)); break; }
+        g.items.push_back(item("MOVES", GbaGlass::LINK, -1));
+        const int held = U16(mon.data(), O_HELD);
+        auto take = item("TAKE", GbaGlass::LINK, -1, held ? Item(held) : std::string());
+        take.disabled = !held || !CanHold(held); g.items.push_back(take);
+        break;
+    }
+    case P_MOVES:
+    case P_TMOVE:
+    {
+        if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
+        g.title = monName(mon);
+        if (m.page == P_TMOVE) g.headerNote = Item(m.fItem);
+        for (int k = 0; k < 4; k++)
+        {
+            const int id = U16(mon.data(), O_MOVES + 2 * k);
+            if (!id) continue;
+            g.items.push_back(item(Move(id), GbaGlass::LINK, -1, "PP " + std::to_string(mon[O_PP + k]) + " / " + std::to_string(MaxPp(st.c->gen7, id, mon[O_PPUPS + k]))));
+            g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
+        }
+        break;
+    }
+    case P_MOVE:
+    {
+        if (!haveMon) { g.headerNote = "THE PARTY CHANGED"; break; }
+        const int id = U16(mon.data(), O_MOVES + 2 * m.fMove);
+        g.title = Move(id);
+        int known = 0;
+        for (int k = 0; k < 4; k++) known += U16(mon.data(), O_MOVES + 2 * k) != 0;
+        auto up = item("MOVE UP", GbaGlass::LINK, -1); up.disabled = m.fMove <= 0; g.items.push_back(up);
+        auto down = item("MOVE DOWN", GbaGlass::LINK, -1); down.disabled = m.fMove >= known - 1; g.items.push_back(down);
+        auto forget = item("FORGET", GbaGlass::LINK, -1); forget.disabled = known <= 1; g.items.push_back(forget);
+        break;
+    }
+    case P_BAG:
+    {
+        g.title = "BAG";
+        const Bag bag(st);
+        for (int k : { K_MEDICINE, K_BERRIES, K_ITEMS })
+        {
+            const char* name = k == K_MEDICINE ? "MEDICINE" : k == K_BERRIES ? "BERRIES" : "ITEMS";
+            g.items.push_back(item(name, GbaGlass::LINK, -1, std::to_string(bag.list(k).size())));
+            g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
+        }
+        break;
+    }
+    case P_POCKET:
+    {
+        g.title = m.fKind == K_MEDICINE ? "MEDICINE" : m.fKind == K_BERRIES ? "BERRIES" : "ITEMS";
+        const Bag bag(st);
+        for (const auto& e : bag.list(m.fKind))
+        {
+            const bool use = EffectOf(e.first, st.c->gen7).ok, give = CanHold(e.first);
+            if (!use && !give) continue;
+            g.items.push_back(item(Item(e.first), GbaGlass::LINK, -1, "x" + std::to_string(e.second)));
+            g.items.back().keyCol = 1000 + (e.first); // (which one: an index, not shown)
+        }
+        break;
+    }
+    case P_ITEM:
+    {
+        g.title = Item(m.fItem);
+        const Bag bag(st);
+        g.headerNote = "x" + std::to_string(bag.has(m.fItem));
+        auto use = item("USE", GbaGlass::LINK, -1); use.disabled = !EffectOf(m.fItem, st.c->gen7).ok; g.items.push_back(use);
+        auto give = item("GIVE", GbaGlass::LINK, -1); give.disabled = !CanHold(m.fItem); g.items.push_back(give);
+        break;
+    }
+    default: break;
+    }
+    // (what the last change did, over the page)
+    if (!m.note.empty()) g.headerNote = m.note;
+}
+
 inline void Build(const std::function<std::string(int)>& slotPath)
 {
     MenuState& m = M();
@@ -300,6 +463,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("FREE CAMERA", GbaGlass::TOGGLE, GbaGlass::IC_EXPAND, OnOff(s.freeCam)));
         g.items.back().disabled = !m.hasFreeCam;
         g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
+        if (m.fieldCfg) g.items.push_back(item("POKEMON", GbaGlass::PLAIN, GbaGlass::IC_POKEBALL));
         g.items.push_back(item("SETTINGS", GbaGlass::PLAIN, GbaGlass::IC_GEAR));
         g.items.push_back(item("RESET GAME", GbaGlass::PLAIN, GbaGlass::IC_REWIND));
         g.items.push_back(item("QUIT", GbaGlass::PLAIN, GbaGlass::IC_POWER));
@@ -400,6 +564,9 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.title = m.page == P_RESET ? "RESET GAME" : "QUIT GAME";
         g.items.push_back(item(m.page == P_RESET ? "RESET GAME" : "QUIT GAME", GbaGlass::PLAIN, -1));
         g.items.push_back(item("CANCEL", GbaGlass::PLAIN, -1));
+        break;
+    default:
+        BuildField(g, item);
         break;
     }
     g.selected = std::clamp(keep, 0, std::max(0, (int)g.items.size() - 1));
