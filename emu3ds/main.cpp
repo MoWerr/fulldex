@@ -6,6 +6,7 @@
 // L3 the touch cursor, ZL touches, the right stick the free camera, R3 puts it back).
 // GPL v3, as FullDex and Azahar.
 #include <SDL.h>
+#include <ctime>
 #include <SDL_opengl.h>
 #include <cmath>
 #include <cstdarg>
@@ -756,11 +757,70 @@ static void SyncSave(const std::string& id, bool before)
 
 // ---- save states: FullDex's slots folder, one file per slot
 static std::string g_id; // (the game's title id, read once)
-// (slot 0: the auto save state, kept as the 3DS program keeps its own)
-static std::string StatePath(int slot) { return g_states + "/" + g_id + "-emu-" + (slot ? std::to_string(slot) : std::string("auto")) + ".state"; }
+// (slot 0: the auto save state, kept as the 3DS program keeps its own; -1: the game as it was before the
+// last load, for UNDO LAST LOAD; -2: a slot as it was before the last save over it, for UNDO LAST SAVE)
+static std::string StatePath(int slot)
+{
+    const std::string name = slot == -1 ? "undo-load" : slot == -2 ? "undo-save" : slot ? std::to_string(slot) : "auto";
+    return g_states + "/" + g_id + "-emu-" + name + ".state";
+}
+// (UNDO LAST SAVE's note: which slot was saved over, "<slot> empty" when it had nothing)
+static std::string UndoSaveMark() { return StatePath(-2) + ".slot"; }
+// (a copy that keeps the file's time, so a slot put back shows when it was really saved)
+static bool CopyKeepingTime(const std::string& from, const std::string& to)
+{
+    std::error_code ec;
+    fs::copy_file(fs::u8path(from), fs::u8path(to + ".tmp"), fs::copy_options::overwrite_existing, ec);
+    if (ec) return false;
+    const auto t = fs::last_write_time(fs::u8path(from), ec);
+    fs::rename(fs::u8path(to + ".tmp"), fs::u8path(to), ec);
+    if (ec) return false;
+    std::error_code ignore;
+    fs::last_write_time(fs::u8path(to), t, ignore);
+    return true;
+}
+// (before a slot is saved over: as it was, for UNDO LAST SAVE)
+static bool KeepSlotForUndo(int slot)
+{
+    std::error_code ec;
+    const std::string from = StatePath(slot), to = StatePath(-2);
+    const bool had = fs::exists(fs::u8path(from), ec);
+    if (had && !CopyKeepingTime(from, to)) return false;
+    fs::remove(fs::u8path(to + ".bmp"), ec);
+    if (had && fs::exists(fs::u8path(from + ".bmp"), ec)) CopyKeepingTime(from + ".bmp", to + ".bmp");
+    const std::string mark = std::to_string(slot) + (had ? "" : " empty");
+    return WriteAll(UndoSaveMark(), std::vector<char>(mark.begin(), mark.end()));
+}
+static bool UndoSave()
+{
+    std::vector<char> mark;
+    if (!ReadAll(UndoSaveMark(), mark)) return false;
+    const std::string m(mark.begin(), mark.end());
+    const int slot = atoi(m.c_str());
+    if (slot < 1) return false;
+    std::error_code ec;
+    const std::string to = StatePath(slot), from = StatePath(-2);
+    if (m.find("empty") != std::string::npos)
+    {
+        fs::remove(fs::u8path(to), ec);
+        fs::remove(fs::u8path(to + ".bmp"), ec);
+    }
+    else
+    {
+        if (!CopyKeepingTime(from, to)) return false;
+        fs::remove(fs::u8path(to + ".bmp"), ec);
+        if (fs::exists(fs::u8path(from + ".bmp"), ec)) CopyKeepingTime(from + ".bmp", to + ".bmp");
+    }
+    fs::remove(fs::u8path(from), ec);
+    fs::remove(fs::u8path(from + ".bmp"), ec);
+    fs::remove(fs::u8path(UndoSaveMark()), ec);
+    Log("[emu3ds] slot %d put back as it was before the last save\n", slot);
+    return true;
+}
 static bool SaveState(int slot)
 {
     if (g_states.empty() || !core.serialize_size) return false;
+    if (slot >= 1 && !KeepSlotForUndo(slot)) { Log("[emu3ds] state %d NOT SAVED (its old state could not be kept for UNDO LAST SAVE)\n", slot); return false; }
     std::vector<char> d(core.serialize_size());
     const bool ok = !d.empty() && core.serialize(d.data(), d.size()) && WriteAll(StatePath(slot), d);
     Log("[emu3ds] state %d %s\n", slot, ok ? "saved" : "NOT SAVED");
@@ -768,6 +828,49 @@ static bool SaveState(int slot)
     const Fd::MenuState& m = Fd::M();
     if (ok && !m.shot.empty()) GbaGlass::SaveSlotPicture(StatePath(slot), m.shot.data(), m.shotW, m.shotH);
     return ok;
+}
+// (before a load: the game as it is, for UNDO LAST LOAD)
+static bool KeepBeforeLoad()
+{
+    if (g_states.empty() || !core.serialize_size) return false;
+    std::vector<char> d(core.serialize_size());
+    const bool ok = !d.empty() && core.serialize(d.data(), d.size()) && WriteAll(StatePath(-1), d);
+    const Fd::MenuState& m = Fd::M();
+    if (ok && !m.shot.empty()) GbaGlass::SaveSlotPicture(StatePath(-1), m.shot.data(), m.shotW, m.shotH);
+    Log("[emu3ds] the game as it was kept for UNDO LAST LOAD%s\n", ok ? "" : " (FAILED)");
+    return ok;
+}
+// ---- save copies: the last few saves that differ, in a backups folder beside the save
+// (backups/<save>-YYYYMMDD-HHMMSS.sav, as the DS games' are, so RESTORE BACKUP lists them)
+static void BackupSave(const std::string& path)
+{
+    std::vector<char> data;
+    if (path.empty() || !ReadAll(path, data) || data.empty()) return;
+    const fs::path p = fs::u8path(path);
+    const fs::path dir = (p.has_parent_path() ? p.parent_path() : fs::path(".")) / "backups";
+    const std::string stem = p.stem().u8string();
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) { Log("[emu3ds] cannot make the save backups folder\n"); return; }
+    std::vector<fs::path> kept;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+    {
+        const std::string n = it->path().filename().u8string();
+        if (n.size() == stem.size() + 20 && n.compare(0, stem.size() + 1, stem + "-") == 0 && it->path().extension() == ".sav")
+            kept.push_back(it->path());
+    }
+    std::sort(kept.begin(), kept.end());
+    std::vector<char> last;
+    if (!kept.empty() && ReadAll(kept.back().u8string(), last) && last == data) return;
+    char when[32];
+    const time_t now = time(nullptr);
+    strftime(when, sizeof when, "%Y%m%d-%H%M%S", localtime(&now));
+    const fs::path out = dir / fs::u8path(stem + "-" + when + ".sav");
+    if (!WriteAll(out.u8string(), data)) { Log("[emu3ds] cannot write the save backup\n"); return; }
+    Log("[emu3ds] save backup %s\n", out.filename().u8string().c_str());
+    kept.push_back(out);
+    const size_t keep = 8;
+    for (size_t i = 0; i + keep < kept.size(); i++) fs::remove(kept[i], ec);
 }
 static bool LoadState(int slot)
 {
@@ -1047,6 +1150,7 @@ int main(int argc, char** argv)
     Log("[emu3ds] core %s%s\n", corePath.c_str(), core.fulldex_freecam ? " (free camera)" : "");
 
     SyncSave(id, true);
+    BackupSave(g_save);
     // (the auto save state is played on from only when it is newer than the save: else the game was saved
     // since, in the emulator or in the game's own program)
     bool resume = false;
@@ -1167,9 +1271,26 @@ int main(int argc, char** argv)
         case Fd::P_LOAD:
         {
             if (dir) return;
-            const int slot = it.label == "AUTO SAVE STATE" ? 0 : atoi(it.label.c_str() + 5);
+            if (it.label == "UNDO LAST SAVE")
+            {
+                const bool ok = UndoSave();
+                Fd::Note(ok ? "SAVE UNDONE" : "COULD NOT UNDO THE SAVE");
+                Fd::Build(slotPath);
+                break;
+            }
+            const bool undoLoad = it.label == "UNDO LAST LOAD";
+            const int slot = undoLoad ? -1 : it.label == "AUTO SAVE STATE" ? 0 : atoi(it.label.c_str() + 5);
             const bool saving = menu.page == Fd::P_SAVE;
             SDL_GL_MakeCurrent(g_win, g_gl);
+            // (a load keeps the game as it was first, for UNDO LAST LOAD; none if it cannot be kept)
+            if (!saving && !undoLoad && !KeepBeforeLoad())
+            {
+                SDL_GL_MakeCurrent(g_win, g_present);
+                Fd::Note("LOAD CANCELLED - COULD NOT KEEP UNDO STATE");
+                menu.page = Fd::P_ROOT;
+                Fd::Build(slotPath);
+                break;
+            }
             const bool ok = saving ? SaveState(slot) : LoadState(slot);
             SDL_GL_MakeCurrent(g_win, g_present);
             Fd::Note(ok ? (saving ? "SAVED" : "LOADED") : (saving ? "NOT SAVED" : "NOT LOADED"));
@@ -1526,6 +1647,7 @@ int main(int argc, char** argv)
     core.unload_game();
     core.deinit();
     SyncSave(id, false);
+    BackupSave(g_save);
     if (g_audio) SDL_CloseAudioDevice(g_audio);
     SDL_GL_DeleteContext(g_present);
     SDL_GL_DeleteContext(g_gl);

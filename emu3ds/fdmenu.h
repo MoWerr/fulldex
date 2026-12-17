@@ -5,6 +5,7 @@
 // their pictures, the game's cheats from FullDex's 3DS program, and the auto save state.
 // Included once, by main.cpp, after its own globals.
 #pragma once
+#include <filesystem>
 #include "gba_glass.h"
 #include "overlay.h"
 
@@ -323,6 +324,23 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         }
         if (!saving && !GbaGlass::SlotWhen(slotPath(0)).empty())
             g.items.push_back(item("AUTO SAVE STATE", GbaGlass::SLOT, -1, GbaGlass::SlotWhen(slotPath(0))));
+        // (UNDO LAST LOAD: the game as it was before the last load; UNDO LAST SAVE: the slot last saved over, as it was)
+        if (!saving && !GbaGlass::SlotWhen(slotPath(-1)).empty())
+        {
+            I it = item("UNDO LAST LOAD", GbaGlass::SLOT, -1, GbaGlass::SlotWhen(slotPath(-1)));
+            GbaGlass::LoadSlotPicture(slotPath(-1), it.thumb, it.thumbW, it.thumbH);
+            g.items.push_back(it);
+        }
+        if (saving)
+        {
+            std::error_code ec;
+            if (std::filesystem::exists(std::filesystem::u8path(slotPath(-2) + ".slot"), ec))
+            {
+                I it = item("UNDO LAST SAVE", GbaGlass::SLOT, -1, GbaGlass::SlotWhen(slotPath(-2)));
+                GbaGlass::LoadSlotPicture(slotPath(-2), it.thumb, it.thumbW, it.thumbH);
+                g.items.push_back(it);
+            }
+        }
         break;
     }
     case P_CHEATS:
