@@ -23,7 +23,8 @@ using MenuGL::Piece;
 enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1,
             DEX_HOME, DEX_ENTRY, DEX_HABITAT, DEX_SEEN, DEX_BOX, XY_DEX_HOME, XY_DEX_HABITAT, PHOTO_XY, HOLO_LIST0, HOLO_LIST1, MAISON_LIST, MAISON_CARD,
             TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, DEX_SEARCH, NAV_BACK, BATTLE_BAG_US0, BATTLE_BAG_US1, BATTLE_BAG_US2, ROTO_PAGE_US0, ROTO_PAGE_US1, BATTLE_DETAIL_US,
-            XMENU_SM0, XMENU_SM1, PARTY_SM0, PARTY_SM1, SAVE_SM0, SAVE_SM1, BATTLE_DETAIL_SM0, BATTLE_DETAIL_SM1, BATTLE_BAG_SM0, BATTLE_BAG_SM1, MARKS };
+            XMENU_SM0, XMENU_SM1, PARTY_SM0, PARTY_SM1, SAVE_SM0, SAVE_SM1, BATTLE_DETAIL_SM0, BATTLE_DETAIL_SM1, BATTLE_BAG_SM0, BATTLE_BAG_SM1,
+            LOTO0, LOTO1, LOTO2, LOTO3, LINK0, LINK1, MARKS };
 // each mark's last frame and its draws then, the frame now
 struct Marks
 {
@@ -73,6 +74,13 @@ inline const std::vector<Watch>& Watched()
     v.push_back({ 0xc42ee4af953ca2ebull, 256, 512, KEYBOARD1 });
     const std::pair<uint64_t, int> us[4] = { { 0x5194f7157964675aull, RIDE_US0 }, { 0x60abe6d311b6ba0full, RIDE_US1 }, { 0x4580d7dbfbe50119ull, ROTOM_US0 }, { 0x541b1c8c1286a31eull, ROTOM_US1 } };
     for (const auto& u : us) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    // Roto Loto on the bottom screen (its window and the reel's pictures) and Quick Link's prompt (its console picture and
+    // finger): sizes not noted
+    {
+        const std::pair<uint64_t, int> ll[6] = { { 0xcb48077bd473680aull, LOTO0 }, { 0x83976da7a499c01eull, LOTO1 }, { 0x83e0a683b024a7a6ull, LOTO2 },
+                                                 { 0xf8e42c79ef4dac16ull, LOTO3 }, { 0x342062fd68b8a830ull, LINK0 }, { 0xa10340ffa26d23e7ull, LINK1 } };
+        for (const auto& u : ll) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    }
     // Omega Ruby and Alpha Sapphire's PlayNav: the DexNav's search dial, and the round back button of the pages that fill
     // the bottom screen while walking (Pokemon-Amie, Super Training, the PSS) (sizes not noted)
     const std::pair<uint64_t, int> nav[2] = { { 0xc5ebbe6ee4455e8full, DEX_SEARCH }, { 0x2af4da61f4ef6029ull, NAV_BACK } };
@@ -104,6 +112,13 @@ inline const std::vector<Watch>& WatchedSm()
     v.push_back({ 0xc42ee4af953ca2ebull, 256, 512, KEYBOARD1 });
     const std::pair<uint64_t, int> us[4] = { { 0x5194f7157964675aull, RIDE_US0 }, { 0x60abe6d311b6ba0full, RIDE_US1 }, { 0x4580d7dbfbe50119ull, ROTOM_US0 }, { 0x541b1c8c1286a31eull, ROTOM_US1 } };
     for (const auto& u : us) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    // Roto Loto on the bottom screen (its window and the reel's pictures) and Quick Link's prompt (its console picture and
+    // finger): sizes not noted
+    {
+        const std::pair<uint64_t, int> ll[6] = { { 0xcb48077bd473680aull, LOTO0 }, { 0x83976da7a499c01eull, LOTO1 }, { 0x83e0a683b024a7a6ull, LOTO2 },
+                                                 { 0xf8e42c79ef4dac16ull, LOTO3 }, { 0x342062fd68b8a830ull, LINK0 }, { 0xa10340ffa26d23e7ull, LINK1 } };
+        for (const auto& u : ll) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    }
     const std::pair<uint64_t, int> sm[10] = { { 0x64110a8f43d9e231ull, XMENU_SM0 }, { 0x934928cf82e4e802ull, XMENU_SM1 }, { 0x762444c86087b744ull, PARTY_SM0 },
                                               { 0xea519f96a6669394ull, PARTY_SM1 }, { 0x8308f45698c77109ull, SAVE_SM0 }, { 0x1fad1f498d43be1aull, SAVE_SM1 },
                                               { 0x92936632393d7b0cull, BATTLE_DETAIL_SM0 }, { 0x50fcfafdc79a6e98ull, BATTLE_DETAIL_SM1 },
@@ -215,8 +230,8 @@ template <class Has> inline Screen PickUs(Has has, const Marks& m, bool sm = fal
     if (sm && has("FieldMenu") && (m.Recent(SAVE_SM0) || m.Recent(SAVE_SM1))) return NONE;
     if (sm && m.Recent(PARTY_SM0) && m.Recent(PARTY_SM1) && !has("Battle")) return US_PARTY;
     // the Ride Pager and Rotom talking on the bottom screen: the bottom screen in a panel over the world (James chose A)
-    if (has("FieldMenu") && m.Recent(RIDE_US0) && m.Recent(RIDE_US1)) return US_RIDE;
-    if (has("FieldMenu") && m.Recent(ROTOM_US0) && m.Recent(ROTOM_US1)) return US_ROTOM;
+    if (has("FieldMenu") && ((m.Recent(RIDE_US0) && m.Recent(RIDE_US1)) || (m.Recent(LINK0) && m.Recent(LINK1)))) return US_RIDE;
+    if (has("FieldMenu") && ((m.Recent(ROTOM_US0) && m.Recent(ROTOM_US1)) || m.Recent(LOTO0) || m.Recent(LOTO1) || m.Recent(LOTO2) || m.Recent(LOTO3))) return US_ROTOM;
     // Festival Plaza: its menu always up in a panel (James chose it)
     if (has("JoinFestaSubScreen")) return US_PLAZA;
     if (m.Recent(PARTY_US0) && m.Recent(PARTY_US1)) return US_PARTY;
