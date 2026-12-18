@@ -548,6 +548,15 @@ static void Present()
             }
             else screen(g_screens.top, top, false);
             BattleGL::Draw(ww, wh, g_bPieces, live);
+            // (Ultra Sun and Moon's X menu: the letters on its L and R plates, dark)
+            if (xcut && XMenu3ds::LrPlates().ok)
+                for (int i = 0; i < 2; i++)
+                {
+                    const float* r = XMenu3ds::LrPlates().r[i];
+                    const float lw = r[3] * 0.38f, lh = r[3] * 0.54f;
+                    for (const auto& b : XMenu3ds::LetterBlocks(i ? 'R' : 'L', r[0] + (r[2] - lw) / 2, r[1] + (r[3] - lh) / 2, lw, lh))
+                        Overlay::Fill(ww, wh, b[0], b[1], b[2], b[3], 0.16f, 0.17f, 0.2f, 1);
+                }
         }
         else if (!Fd::S().swap) { screen(g_screens.top, top, false); if (!(g_screens.overlap && (bottomBlank || g_bottomHidden))) screen(g_screens.bottom, bot, g_screens.overlap); }
         else { screen(g_screens.bottom, bot, false); screen(g_screens.top, top, g_screens.overlap); }
@@ -2069,6 +2078,9 @@ int main(int argc, char** argv)
                             else if (has("DllField") || has("DllBattle")) picking = false;
                             const bool pick = picking || g_marks.Recent(Menus3ds::TEAM_PICK0) || g_marks.Recent(Menus3ds::TEAM_PICK1) || g_marks.Recent(Menus3ds::TEAM_PICK2);
                             g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, g_marks) : Menus3ds::Pick(has, g_marks, g_bt.game == Battle::G_XY, pick);
+                            // (Ultra Sun and Moon in a battle: the party, a Pokemon picked from it, the bag)
+                            if (Fd::M().inBattle && g_xm.kind == XMenu3ds::US)
+                                g_mScreen = Menus3ds::PickUsBattle(g_marks, g_bt.scene.state == UsScene::MOVES || g_bt.scene.state == UsScene::ZMOVE || g_bt.scene.state == UsScene::TARGETS);
                             // (walking around: the world alone, or the PlayNav brought up; X and Y's is the PSS's page)
                             g_field = g_mScreen == Menus3ds::NONE && !Fd::M().inBattle && !g_xm.up && g_xm.kind == XMenu3ds::XY && has("DllField");
                             const Menus3ds::Nav& nv = Menus3ds::N();

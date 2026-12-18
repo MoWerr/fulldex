@@ -6,6 +6,7 @@
 // (James chose A). Which menu is up comes from the textures the game draws it with (the core's fulldex_watch, the
 // same hashes as menus.rs) and the modules it has loaded (scene3ds.h).
 #pragma once
+#include <array>
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -94,10 +95,34 @@ struct State
     }
 };
 
+// Ultra Sun and Moon: the L and R plates either side of the page marker (window pixels), so it shows that L and R swap
+// the pages; their letters are drawn over the pieces (LetterBlocks); ok while laid out
+struct Plates { bool ok = false; float r[2][4] = {}; };
+inline Plates& LrPlates() { static Plates p; return p; }
+// a letter (L or R) as blocks on a 5 x 7 grid, in a box: x, y, w, h of each block
+inline std::vector<std::array<float, 4>> LetterBlocks(char ch, float x, float y, float w, float h)
+{
+    static const char* L[7] = { "#....", "#....", "#....", "#....", "#....", "#....", "#####" };
+    static const char* R[7] = { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" };
+    const char** g = ch == 'L' ? L : R;
+    std::vector<std::array<float, 4>> out;
+    const float cw = w / 5, chh = h / 7;
+    for (int r = 0; r < 7; r++)
+        for (int c = 0; c < 5; )
+        {
+            if (g[r][c] != '#') { c++; continue; }
+            int e = c; while (e < 5 && g[r][e] == '#') e++;
+            out.push_back({ x + c * cw, y + r * chh, (e - c) * cw, chh });
+            c = e;
+        }
+    return out;
+}
+
 // the pieces over the top screen's area (x, y, w, h in window pixels), laid out on a 1280 x 720 canvas centred on it
 inline void Layout(const State& st, const float area[4], std::vector<Look::Piece>& pieces, std::vector<Look::Button>& buttons)
 {
     using namespace Look;
+    LrPlates().ok = false;
     const float k = std::min(area[2] / 1280.0f, area[3] / 720.0f);
     const float ox = area[0] + std::max(0.0f, (area[2] - 1280 * k) / 2), oy = area[1] + std::max(0.0f, (area[3] - 720 * k) / 2);
     Drawing d(k, st.now);
@@ -140,6 +165,16 @@ inline void Layout(const State& st, const float area[4], std::vector<Look::Piece
         const float lh = US_MARK[3] * s, top = y - gap - 34;
         const float mark[4] = { US_MARK[0], US_MARK[1], US_MARK[0] + US_MARK[2], US_MARK[1] + US_MARK[3] };
         d.Panel(mark, ox + (x0 + 46) * k, oy + (top + (34 - lh) / 2) * k, US_MARK[2] * s * k, lh * k, Shape { 0, 0, 10 * k }, nullptr);
+        // (the L and R plates either side of it, light, as the built games draw them)
+        static const float light[4] = { 0.91f, 0.925f, 0.94f, 1 };
+        const float px[2] = { x0, x0 + 52 + US_MARK[2] * s };
+        Plates& pl = LrPlates();
+        for (int i = 0; i < 2; i++)
+        {
+            d.Plate(ox + px[i] * k, oy + top * k, 40 * k, 34 * k, Shape { 0, 0, 9 * k }, light);
+            pl.r[i][0] = ox + px[i] * k; pl.r[i][1] = oy + top * k; pl.r[i][2] = 40 * k; pl.r[i][3] = 34 * k;
+        }
+        pl.ok = true;
         for (int r = 0; r < 3; r++)
         {
             for (int c = 0; c < 2; c++)
