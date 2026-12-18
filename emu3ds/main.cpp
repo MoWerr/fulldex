@@ -171,6 +171,7 @@ static PFN_DeleteSync pDeleteSync;
 
 #include "fdmenu.h"
 #include "battle.h"
+#include "xmenu3ds.h"
 #include "battle_gl.h"
 #include "scene3ds.h"
 extern "C" {
@@ -367,6 +368,12 @@ static bool g_battleOn = false;
 static Battle::Tracker g_bt; // (the menu up and what the corner shows)
 static std::vector<Battle::Piece> g_bPieces;
 static std::vector<Battle::Button> g_bButtons;
+// (the game's own X menu on the one screen, its buttons cut out: xmenu3ds.h. Its textures are watched after the battle's,
+// from g_xmAt; g_watchN all watched; the module its menu needs loaded; the game's D-pad key sent for a move along its column)
+static XMenu3ds::State g_xm;
+static int g_watchN = 0, g_xmAt = 0;
+static bool g_xmModule = false;
+static XMenu3ds::Key g_xmKey = XMenu3ds::K_NONE;
 static bool g_bTap = false;
 struct ButtonTap { double at; int index; bool done; };
 static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tapped at t)
@@ -444,6 +451,13 @@ static void Present()
                 Battle::Layout(g_bt, area, 100, g_bPieces, g_bButtons);
             }
         }
+        // (the game's X menu on the one screen: its buttons cut out over the world, xmenu3ds.h)
+        const bool xcut = g_xm.up && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && g_bPieces.empty() && BattleGL::Init(Log);
+        if (xcut)
+        {
+            const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
+            XMenu3ds::Layout(g_xm, area, g_bPieces, g_bButtons);
+        }
         const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));
         // (one screen: the touch screen over the corner is left out while it is blank (black), as while an Egg hatches
         // or a battle opens, so it hides none of the top screen's own words, such as a YES / NO; read 7 times a second,
@@ -461,9 +475,17 @@ static void Present()
             if (bottomBlank != (blankRuns >= 2)) { bottomBlank = blankRuns >= 2; Log("[emu3ds] the touch screen %s\n", bottomBlank ? "blank: left out" : "shown again"); }
         }
         if (hideBottom) screen(g_screens.top, top, false);
-        else if (merged && !g_bPieces.empty())
+        else if ((merged || xcut) && !g_bPieces.empty())
         {
-            screen(g_screens.top, top, false);
+            // (X and Y's and Omega Ruby and Alpha Sapphire's X menu: the world without the top screen's "look down" bar, its
+            // top 202 rows at their own shape over the whole area, as omega-nx's world(202))
+            if (xcut && g_xm.kind == XMenu3ds::XY)
+            {
+                const float rows = 202, wide = rows * 400 / 240;
+                const float crop[4] = { (400 - wide) / 2 * k / g_fbW, top[1], (400 + wide) / 2 * k / g_fbW, top[1] - rows * k / g_fbH }; // (corners: the frame bottom row first)
+                screen(g_screens.top, crop, false);
+            }
+            else screen(g_screens.top, top, false);
             BattleGL::Draw(ww, wh, g_bPieces, live);
         }
         else if (!Fd::S().swap) { screen(g_screens.top, top, false); if (!(g_screens.overlap && bottomBlank)) screen(g_screens.bottom, bot, g_screens.overlap); }
@@ -585,13 +607,23 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
     switch (device)
     {
     case RETRO_DEVICE_JOYPAD:
+    {
+        // (with the X menu's column up, the game's D-pad is the presses a move along the column sends: xmenu3ds.h)
+        auto pad = [](unsigned i) -> int16_t
+        {
+            if (g_xm.TakesPad() && !Fd::M().open && (i == RETRO_DEVICE_ID_JOYPAD_UP || i == RETRO_DEVICE_ID_JOYPAD_DOWN || i == RETRO_DEVICE_ID_JOYPAD_LEFT || i == RETRO_DEVICE_ID_JOYPAD_RIGHT))
+                return (i == RETRO_DEVICE_ID_JOYPAD_UP && g_xmKey == XMenu3ds::K_UP) || (i == RETRO_DEVICE_ID_JOYPAD_DOWN && g_xmKey == XMenu3ds::K_DOWN) ||
+                       (i == RETRO_DEVICE_ID_JOYPAD_LEFT && g_xmKey == XMenu3ds::K_LEFT) || (i == RETRO_DEVICE_ID_JOYPAD_RIGHT && g_xmKey == XMenu3ds::K_RIGHT);
+            return Joypad(i);
+        };
         if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
         {
             int16_t m = 0;
-            for (unsigned i = 0; i < 16; i++) if (Joypad(i)) m |= (int16_t)(1 << i);
+            for (unsigned i = 0; i < 16; i++) if (pad(i)) m |= (int16_t)(1 << i);
             return m;
         }
-        return Joypad(id);
+        return pad(id);
+    }
     case RETRO_DEVICE_ANALOG:
         if (Fd::M().open) return 0;
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
@@ -1307,13 +1339,28 @@ int main(int argc, char** argv)
     // (the battle buttons: the textures that tell a battle's menus apart, watched for in the games battle.h knows)
     g_battleOn = Battle::Knows(g_id) && core.fulldex_watch && core.fulldex_seen && core.fulldex_tick;
     g_bt.game = Battle::GameOf(g_id);
-    if (g_battleOn)
+    // (and the X menu's, in the games xmenu3ds.h knows: X and Y, Omega Ruby and Alpha Sapphire, Sun and Moon, Ultra Sun and Moon)
+    {
+        const uint64_t tid = strtoull(g_id.c_str(), nullptr, 16);
+        g_xm.kind = g_bt.game == Battle::G_XY || g_bt.game == Battle::G_ORAS ? XMenu3ds::XY
+                  : g_bt.game == Battle::G_USUM || tid == 0x0004000000164800ull || tid == 0x0004000000175E00ull ? XMenu3ds::US : XMenu3ds::NONE;
+        if (!(core.fulldex_watch && core.fulldex_seen && core.fulldex_tick)) g_xm.kind = XMenu3ds::NONE;
+    }
+    if (g_battleOn || g_xm.kind != XMenu3ds::NONE)
     {
         std::vector<uint64_t> hashes;
         std::vector<uint32_t> sizes;
-        for (int i = 0; i < Battle::M_COUNT; i++) { hashes.push_back(Battle::Markers()[i].hash); sizes.push_back(Battle::Markers()[i].w); sizes.push_back(Battle::Markers()[i].h); }
-        core.fulldex_watch(hashes.data(), sizes.data(), Battle::M_COUNT);
-        Log("[emu3ds] battle buttons: watching %d textures\n", Battle::M_COUNT);
+        if (g_battleOn) for (int i = 0; i < Battle::M_COUNT; i++) { hashes.push_back(Battle::Markers()[i].hash); sizes.push_back(Battle::Markers()[i].w); sizes.push_back(Battle::Markers()[i].h); }
+        g_xmAt = (int)hashes.size();
+        if (g_xm.kind != XMenu3ds::NONE)
+        {
+            hashes.push_back(XMenu3ds::X_MENU); sizes.push_back(64); sizes.push_back(32);
+            for (uint64_t h : XMenu3ds::X_ICONS) { hashes.push_back(h); sizes.push_back(32); sizes.push_back(32); }
+            hashes.push_back(XMenu3ds::XMENU_US); sizes.push_back(32); sizes.push_back(64);
+        }
+        g_watchN = (int)hashes.size();
+        core.fulldex_watch(hashes.data(), sizes.data(), g_watchN);
+        Log("[emu3ds] battle buttons and X menu: watching %d textures\n", g_watchN);
     }
     retro_system_av_info av {};
     core.get_system_av_info(&av);
@@ -1728,6 +1775,7 @@ int main(int argc, char** argv)
                 if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && Battle::Touched(g_bButtons, px, py, bx, by))
                 {
                     t.down = true; t.u = bx / 320; t.v = by / 240; g_bTap = true;
+                    if (g_xm.up) g_xm.Touched(bx, by);
                     continue;
                 }
                 const Fd::Rect& r = g_screens.bottom;
@@ -1825,6 +1873,11 @@ int main(int argc, char** argv)
                         if (core.fulldex_set_battle) core.fulldex_set_battle(scene.battle ? 1 : 0);
                     }
                     if (g_justLoaded > 0) g_justLoaded--; // (the scene after a load settled: what changes next is played)
+                    // (the X menu's module: X and Y's and Omega Ruby and Alpha Sapphire's field, Sun and Moon's field menu)
+                    {
+                        const char* want = g_xm.kind == XMenu3ds::XY ? "DllField" : "FieldMenu";
+                        g_xmModule = std::find(scene.names.begin(), scene.names.end(), want) != scene.names.end();
+                    }
                     if (scene.known && !wasKnown)
                     {
                         std::string list;
@@ -1844,14 +1897,32 @@ int main(int argc, char** argv)
             }
             for (int i = 0; i < runs && !g_quit; i++)
             {
+                // (the X menu's column: Up and Down pressed turned into the game's own moves, sent a frame at a time)
+                {
+                    static bool upWas = false, downWas = false;
+                    const bool u = Joypad(RETRO_DEVICE_ID_JOYPAD_UP), dn = Joypad(RETRO_DEVICE_ID_JOYPAD_DOWN);
+                    if (g_xm.TakesPad() && !Fd::M().open) { if (u && !upWas) g_xm.Press(XMenu3ds::K_UP); if (dn && !downWas) g_xm.Press(XMenu3ds::K_DOWN); }
+                    upWas = u; downWas = dn;
+                    g_xmKey = g_xm.TakesPad() ? g_xm.Send() : XMenu3ds::K_NONE;
+                }
                 core.run();
                 framesRun++;
+                uint64_t last[64] = {};
+                uint32_t times[64] = {};
+                uint64_t now = 0;
+                if (g_watchN > 0)
+                {
+                    now = core.fulldex_seen(last, times, g_watchN);
+                    core.fulldex_tick();
+                    if (g_xm.kind != XMenu3ds::NONE)
+                    {
+                        const bool was = g_xm.up;
+                        g_xm.Update(now, last + g_xmAt, g_xmModule, Fd::M().inBattle);
+                        if (g_xm.up != was) Log("[emu3ds] X menu: %s (%d buttons, frame %llu)\n", g_xm.up ? "up, its buttons cut out" : "gone", g_xm.kind == XMenu3ds::XY ? g_xm.Count() : 8, (unsigned long long)now);
+                    }
+                }
                 if (g_battleOn)
                 {
-                    uint64_t last[Battle::M_COUNT] = {};
-                    uint32_t times[Battle::M_COUNT] = {};
-                    const uint64_t now = core.fulldex_seen(last, times, Battle::M_COUNT);
-                    core.fulldex_tick();
                     const Battle::Menu was = g_bt.menu;
                     const Battle::Show shown = g_bt.show;
                     // (A held or the screen touched, a new press counted once; B pressed)
