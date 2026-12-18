@@ -58,6 +58,7 @@ static struct
     uint64_t (*fulldex_seen)(uint64_t*, uint32_t*, int);
     uint64_t (*fulldex_tick)();
     uint32_t (*fulldex_bottom_count)();
+    uint32_t (*fulldex_draw_count)(); // (draws with a texture in the last frame; an older core has none)
     void (*fulldex_set_wide)(float, float);
     bool (*fulldex_read)(uint32_t, void*, uint32_t);
     bool (*fulldex_write)(uint32_t, const void*, uint32_t);
@@ -390,6 +391,10 @@ static std::vector<Menus3ds::Button> g_mButtons;
 // bottom screen touched for it (g_navTouching))
 static bool g_field = false, g_bottomHidden = false, g_xmPad = false, g_navTouching = false;
 static uint32_t g_navTake = 0;
+// (Ultra Sun and Moon fade to black between menus, drawing nothing for a moment: frames in a row with no draw, and the
+// panel left black while there are two or more, so no layout's frames or panels stand alone over the black)
+static int g_quietFrames = 0;
+static bool g_blank = false;
 static int g_quiet = 0;
 static bool g_bTap = false;
 struct ButtonTap { double at; int index; bool done; };
@@ -426,7 +431,7 @@ static void Present()
         for (int y = 0; y < g_vkH; y++)
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, g_vkW, 1, GL_BGRA, GL_UNSIGNED_BYTE, &g_vkFrame[(size_t)(g_vkH - 1 - y) * g_vkW]);
     }
-    if (g_frameValid && g_fbW > 0 && g_lastW > 0)
+    if (g_frameValid && g_fbW > 0 && g_lastW > 0 && !(g_blank && !Fd::M().open))
     {
         const float k = g_lastW / 400.0f;
         const float top[4] = { 0, 480 * k / g_fbH, 400 * k / g_fbW, 240 * k / g_fbH };
@@ -1126,7 +1131,7 @@ static bool Load(void*& lib, const char* path)
     SYM(load_game, "retro_load_game"); SYM(unload_game, "retro_unload_game"); SYM(run, "retro_run");
     SYM(serialize_size, "retro_serialize_size"); SYM(serialize, "retro_serialize"); SYM(unserialize, "retro_unserialize");
     SYM(cheat_set, "retro_cheat_set"); SYM(cheat_reset, "retro_cheat_reset"); SYM(reset, "retro_reset"); SYM(fulldex_freecam, "fulldex_set_freecam");
-    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_set_wide, "fulldex_set_wide"); SYM(fulldex_read, "fulldex_read"); SYM(fulldex_write, "fulldex_write"); SYM(fulldex_set_battle, "fulldex_set_battle");
+    SYM(fulldex_watch, "fulldex_watch"); SYM(fulldex_seen, "fulldex_seen"); SYM(fulldex_tick, "fulldex_tick"); SYM(fulldex_bottom_count, "fulldex_bottom_count"); SYM(fulldex_draw_count, "fulldex_draw_count"); SYM(fulldex_set_wide, "fulldex_set_wide"); SYM(fulldex_read, "fulldex_read"); SYM(fulldex_write, "fulldex_write"); SYM(fulldex_set_battle, "fulldex_set_battle");
 #undef SYM
     return core.init && core.run && core.load_game;
 }
@@ -2057,6 +2062,7 @@ int main(int argc, char** argv)
                 if (g_watchN > 0)
                 {
                     now = core.fulldex_seen(last, times, g_watchN);
+                    if (core.fulldex_draw_count) g_quietFrames = core.fulldex_draw_count() == 0 ? g_quietFrames + 1 : 0;
                     core.fulldex_tick();
                     if (g_xm.kind != XMenu3ds::NONE)
                     {
@@ -2088,6 +2094,11 @@ int main(int argc, char** argv)
                             {
                                 const bool page = g_bt.game == Battle::G_XY || g_marks.Recent(Menus3ds::NAV_BACK, now - nv.since < 45 ? 45 : 6);
                                 g_mScreen = g_marks.Recent(Menus3ds::DEX_SEARCH, 45) ? Menus3ds::NAV_SEARCH : page ? Menus3ds::NAV_PAGE : Menus3ds::NAV_AREA;
+                            }
+                            {
+                                const bool blank = g_xm.kind == XMenu3ds::US && Fd::S().menuLayouts && g_screens.overlap && !Fd::S().swap && !has("MovieLib") && g_quietFrames >= 2;
+                                if (blank != g_blank) Log("[emu3ds] menu: %s (frame %llu)\n", blank ? "a fade to black: the panel black" : "the fade over", (unsigned long long)now);
+                                g_blank = blank;
                             }
                             if (g_mScreen != ws) Log("[emu3ds] menu: %s (frame %llu)\n", Menus3ds::Name(g_mScreen), (unsigned long long)now);
                         }

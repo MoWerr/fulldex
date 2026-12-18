@@ -119,6 +119,8 @@ inline std::atomic<uint64_t> epoch{1};
 // draws with a texture on the bottom screen (its viewport 320 rows of the sideways buffer): this frame's, the last frame's
 inline std::atomic<bool> on_bottom{false};
 inline std::atomic<uint32_t> bottom_now{0}, bottom_last{0};
+// draws with a texture on either screen: this frame's, the last frame's (none: a fade to black between menus)
+inline std::atomic<uint32_t> draws_now{0}, draws_last{0};
 inline std::mutex lock;
 inline std::vector<Watch> watched;
 // (each texture hashed once a frame: its address and shape, the frame, the hash)
@@ -157,6 +159,7 @@ template <class Memory>
 inline void Saw(Memory& memory, uint32_t addr, uint32_t width, uint32_t height, uint32_t format) {
     if (on_bottom.load(std::memory_order_relaxed))
         bottom_now.fetch_add(1, std::memory_order_relaxed);
+    draws_now.fetch_add(1, std::memory_order_relaxed);
     std::lock_guard<std::mutex> g(lock);
     bool wanted = false;
     for (const Watch& w : watched)
@@ -268,6 +271,18 @@ if "fulldex_bottom_count" not in s:
 extern "C" RETRO_API uint32_t fulldex_bottom_count() {
     return FullDexSights::bottom_last.load();
 }""")
+    open(p, "w").write(s)
+
+s = open(p).read()
+if "fulldex_draw_count" not in s:
+    s = s.replace("""    FullDexSights::bottom_last.store(FullDexSights::bottom_now.exchange(0));""", """    FullDexSights::bottom_last.store(FullDexSights::bottom_now.exchange(0));
+    FullDexSights::draws_last.store(FullDexSights::draws_now.exchange(0));""")
+    s += """
+// FullDex: draws with a texture on either screen in the last frame (none: Ultra Sun and Moon's fade to black between menus)
+extern "C" RETRO_API uint32_t fulldex_draw_count() {
+    return FullDexSights::draws_last.load();
+}
+"""
     open(p, "w").write(s)
 
 # FullDex: WIDESCREEN WORLD and BATTLE ZOOM in the emulator (from PokeDaisy's pk_wide.h, GPL-3.0): the top screen's
