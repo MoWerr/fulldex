@@ -22,7 +22,7 @@ using MenuGL::Piece;
 // picture of the game could be
 enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1,
             DEX_HOME, DEX_ENTRY, DEX_HABITAT, DEX_SEEN, DEX_BOX, XY_DEX_HOME, XY_DEX_HABITAT, PHOTO_XY, HOLO_LIST0, HOLO_LIST1, MAISON_LIST, MAISON_CARD,
-            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, MARKS };
+            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, MARKS };
 // each mark's last frame and its draws then, the frame now
 struct Marks
 {
@@ -66,6 +66,12 @@ inline const std::vector<Watch>& Watched()
     v.push_back({ 0xa15cd055334dc37dull, 64, 32, TEAM_PICK0 });
     v.push_back({ 0xca918de997680457ull, 64, 32, TEAM_PICK1 });
     v.push_back({ 0x203acbf8d26e20b5ull, 64, 32, TEAM_PICK2 });
+    // Ultra Sun and Moon: the name keyboard's two textures (256x512 RGB8 and LA8); the Ride Pager's list and Rotom talking
+    // on the bottom screen (sizes not noted)
+    v.push_back({ 0x73d331bf3fd735f1ull, 256, 512, KEYBOARD0 });
+    v.push_back({ 0xc42ee4af953ca2ebull, 256, 512, KEYBOARD1 });
+    const std::pair<uint64_t, int> us[4] = { { 0x5194f7157964675aull, RIDE_US0 }, { 0x60abe6d311b6ba0full, RIDE_US1 }, { 0x4580d7dbfbe50119ull, ROTOM_US0 }, { 0x541b1c8c1286a31eull, ROTOM_US1 } };
+    for (const auto& u : us) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
     // Ultra Sun and Moon's party, which loads no module the scene knows: its big list pictures say it is up
     static const uint32_t big[10][2] = { { 64, 64 }, { 128, 64 }, { 128, 128 }, { 256, 64 }, { 256, 128 }, { 256, 256 }, { 512, 256 }, { 256, 512 }, { 512, 512 }, { 128, 256 } };
     for (const auto& s : big) { v.push_back({ 0x3cd12611ed2d4db5ull, s[0], s[1], PARTY_US0 }); v.push_back({ 0xec2913f6463273bcull, s[0], s[1], PARTY_US1 }); }
@@ -75,14 +81,16 @@ inline const std::vector<Watch>& Watched()
 enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, SUMMARY_MOVES, OPTIONS, SAVE, BOXES, PC_MENU, PC_TEXT_UP, BAG,
               US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO,
               CARD, CARD_BADGES, SOAR, DEX_HOME_ONE, DEX_HOME_TWO, DEX_LIST, DEX_ENTRY_UP, DEX_HABITAT_UP, DEX_SEEN_UP, MAISON_TALK, MAISON_CARD_UP, TEAM_PICK,
-              XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO };
+              XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO,
+              US_KEYBOARD, US_TOP_ONLY, US_RIDE, US_ROTOM, US_PLAZA, US_BESIDE, US_RANK_PICK, US_TEAM_LIST, US_TEAM_PICK };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
                                "PC's choices", "PC talking", "bag", "Trainer Passport", "Town Map", "Battle Video", "summary", "Pokedex", "PC boxes", "options", "bag",
                                "party", "Poke Pelago", "trainer card", "badges", "soaring", "Pokedex opening", "Pokedex opening (National)", "Pokedex list",
                                "Pokedex entry", "Pokedex habitat", "Pokedex entry (seen)", "Battle Maison desk", "Battle Maison formats", "team choice", "Town Map",
-                               "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster" };
+                               "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster",
+                               "name keyboard", "the top screen alone", "Ride Pager", "Rotom", "Festival Plaza", "side by side", "rank list", "team list", "team choice" };
     return n[s];
 }
 
@@ -123,15 +131,30 @@ template <class Has> inline Screen Pick(Has has, const Marks& m, bool xy, bool p
 // Ultra Sun and Moon's, from their modules (and the party from its pictures), as menus.rs tells them
 template <class Has> inline Screen PickUs(Has has, const Marks& m)
 {
+    // the battle facilities (Battle Royal, Battle Tree): the team choice, the rank list and the team list before it
+    if (has("FieldBattleInstEvent") && !has("FieldRo") && !has("TeamSelect") && !has("RegulationSelect")) return US_TEAM_PICK;
+    if (has("RegulationSelect")) return US_RANK_PICK;
+    if (has("TeamSelect")) return US_TEAM_LIST;
     if (has("Zukan")) return US_DEX;
     if (has("TownMap")) return US_TOWNMAP;
     if (has("Status") || has("StatusUpper")) return US_SUMMARY;
     if (has("Box")) return US_BOX;
     if (has("Config")) return US_OPTIONS;
+    // the QR Scanner: both screens side by side (its questions' Yes and No in view)
+    if (has("QRReader")) return US_BESIDE;
+    // the name keyboard, and the opening's questions that go with it; a shop (all on the top screen)
+    if (has("StrInput") && !has("Zukan") && (m.Recent(KEYBOARD0) || m.Recent(KEYBOARD1))) return US_KEYBOARD;
+    if (has("StrInput") && !has("Zukan") && !has("FieldMenu")) return US_TOP_ONLY;
     if (has("Bag")) return US_BAG;
     if (has("TrainerPass")) return US_PASSPORT;
     if (has("Resort")) return US_PELAGO;
     if (has("BattleVideoPlayer")) return US_VIDEO;
+    if (has("Shop")) return US_TOP_ONLY;
+    // the Ride Pager and Rotom talking on the bottom screen: the bottom screen in a panel over the world (James chose A)
+    if (has("FieldMenu") && m.Recent(RIDE_US0) && m.Recent(RIDE_US1)) return US_RIDE;
+    if (has("FieldMenu") && m.Recent(ROTOM_US0) && m.Recent(ROTOM_US1)) return US_ROTOM;
+    // Festival Plaza: its menu always up in a panel (James chose it)
+    if (has("JoinFestaSubScreen")) return US_PLAZA;
     if (m.Recent(PARTY_US0) && m.Recent(PARTY_US1)) return US_PARTY;
     return NONE;
 }
@@ -878,6 +901,61 @@ inline void PairXy(Canvas& c, int which)
     Part(c, b, bottom, 14);
 }
 
+// ---- Ultra Sun and Moon: more of their menus
+// the world over the panel with the whole bottom screen in a rounded panel on it, touched where it is
+inline void PanelUs(Canvas& c, std::initializer_list<float> to, float radius)
+{
+    World(c, 240);
+    float t[4]; std::copy(to.begin(), to.end(), t);
+    const float all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, t, Round(radius));
+    c.Region(t, all);
+}
+// the name keyboard (a: the world over the panel, the keyboard in the lower right corner, rounded)
+inline void KeyboardUs(Canvas& c)
+{
+    World(c, 240);
+    const float k = 1.8f, w = 320 * k, h = 240 * k, to[4] = { 1280 - w - 12, 12, w, h }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to, Round(12));
+    c.Region(to, all);
+}
+// two screens side by side, the bars above and below filled by stretching each screen's own top or bottom edge
+inline void BesideUs(Canvas& c)
+{
+    const float h = 1280.0f / 720 * 240, y = (720 - h) / 2, w = 1280.0f / 720 * 400;
+    c.Put(TOP, { 0, 0, 400, 3 }, { 0, 0, w, y });
+    c.Put(TOP, { 0, 0, 400, 3 }, { 0, y + h, w, y });
+    c.Put(TOP, { 330, 0, 8, 3 }, { w, 0, 1280 - w, y });
+    c.Put(TOP, { 330, 0, 8, 3 }, { w, y + h, 1280 - w, y });
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, y, w, h });
+    const float to[4] = { w, y, 1280 - w, h }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to);
+    c.Region(to, all);
+}
+// a battle facility's rank list: the bottom screen's water over the panel, the rank list framed on the left and the
+// rules (the whole top screen) framed on the right, back in the lower left corner (James approved it)
+inline void RankPickUs(Canvas& c)
+{
+    c.Put(BOTTOM, { 0, 60, 320, 140 }, { 0, 0, 1280, 720 });
+    const float rules[4] = { 548, 126, 700, 420 };
+    Rim(c, rules, 14);
+    c.Put(TOP, { 0, 0, 400, 240 }, { rules[0], rules[1], rules[2], rules[3] }, Round(14));
+    const float list[4] = { 32, 126, 488, 339 };
+    Rim(c, list, 14);
+    Part(c, { 14, 0, 288, 200 }, { list[0], list[1], list[2], list[3] }, 14);
+    Part(c, { 0, 206, 41, 34 }, { 0, 645, 90, 75 }, 0);
+}
+// a battle facility's team list: the top screen's water over the panel, the whole touch screen the panel's height in
+// the middle, framed (James approved it)
+inline void TeamListUs(Canvas& c)
+{
+    c.Put(TOP, { 0, 60, 400, 140 }, { 0, 0, 1280, 720 });
+    const float f1[4] = { 150, 0, 980, 720 }, f2[4] = { 156, 0, 968, 720 };
+    c.Fill(f1, 8, 24, 64, 0);
+    c.Fill(f2, 232, 244, 250, 0);
+    Part(c, { 0, 0, 320, 240 }, { 160, 0, 960, 720 }, 0);
+}
+
 // the pieces and buttons of a screen over the area (x, y, w, h in window pixels)
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
@@ -924,6 +1002,15 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case XY_PAIR_TUTORIAL: PairXy(c, 4); break;
     case XY_PAIR_PHOTOS: PairXy(c, 5); break;
     case XY_HOLO: World(c, 240); break;
+    case US_KEYBOARD: KeyboardUs(c); break;
+    case US_TOP_ONLY: World(c, 240); break;
+    case US_RIDE: PanelUs(c, { 636, 40, 624, 468 }, 18); break;
+    case US_ROTOM: PanelUs(c, { 833, 20, 427, 320 }, 16); break;
+    case US_PLAZA: PanelUs(c, { 918, 20, 342, 256 }, 14); break;
+    case US_BESIDE: BesideUs(c); break;
+    case US_RANK_PICK: RankPickUs(c); break;
+    case US_TEAM_LIST: TeamListUs(c); break;
+    case US_TEAM_PICK: TeamPick(c); break;
     default: break;
     }
     pieces = std::move(c.pieces);
