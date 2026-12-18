@@ -3453,6 +3453,7 @@ struct App
     }
     // FREE FLIGHT (PokeDaisy's pk_flight.c): the game's own Fly bird, steered over the field; set up when the game's
     // functions are where its record says (flight_records.h).
+    bool KantoFlight() const { return gameCode.rfind("BPR", 0) == 0 || gameCode.rfind("BPG", 0) == 0 || gameCode == "PUVV"; }
     const GbaFlight::Record* flightRec = nullptr;
     // (The record's functions checked in the ROM as it came: the widescreen patch rewrites some (Ruby's
     // CurrentMapDrawMetatileAt draws the wider view), and those are still the game's own to call.)
@@ -3707,7 +3708,7 @@ struct App
     uint32_t objGfxTable = 0, objPalTable = 0, objPalCount = 0;   // (the ROM's object graphics and palette tables; 1: not found)
     bool LegendFrames(const std::string& which, std::vector<uint8_t>& px, int& outW, int& outH, uint32_t pal[16])
     {
-        const bool emerald = gameCode.rfind("BPE", 0) == 0, kanto = gameCode.rfind("BPR", 0) == 0 || gameCode.rfind("BPG", 0) == 0;
+        const bool emerald = gameCode.rfind("BPE", 0) == 0, kanto = KantoFlight();
         if (!emerald && !kanto) return false;
         const struct GBA* gba = (const struct GBA*)core->board;
         const uint8_t* rom = (const uint8_t*)gba->memory.rom;
@@ -4194,7 +4195,7 @@ struct App
         {
             // (As the mount: Emerald's own legendary, else the party icon, else FireRed and LeafGreen's legendary.)
             const char* legend = LegendFor(national);
-            const bool kanto = gameCode.rfind("BPR", 0) == 0 || gameCode.rfind("BPG", 0) == 0;
+            const bool kanto = KantoFlight();
             std::vector<uint8_t> px;
             uint32_t abgr[16];
             bool got = legend && !kanto && LegendFrames(legend, px, m.w, m.h, abgr);
@@ -4350,7 +4351,7 @@ struct App
         // (Without HeartGold / SoulSilver: Emerald's own legendaries, which face sideways; then the game's party icon,
         // which faces west; FireRed and LeafGreen's legendaries face only the front, so they come last.)
         const char* legend = LegendFor(national);
-        const bool kanto = gameCode.rfind("BPR", 0) == 0 || gameCode.rfind("BPG", 0) == 0;
+        const bool kanto = KantoFlight();
         if (legend && !kanto && LegendMount(legend)) return true;
         if (IconMount(national)) return true;
         return legend && LegendMount(legend);
