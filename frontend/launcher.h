@@ -3709,7 +3709,9 @@ inline void KeyboardDone(int& tab, std::string& note)
     else if (F.kbFor == 20) MoverBatch("Set Level For Each", t);
     else if (F.kbFor == 21) MoverFind(t);
     else if (F.kbFor == 22 || F.kbFor == 23) MoverBagTyped(t, F.kbFor);
+#ifdef SSR_POKEMON_HUB // (Event Flags: saves_page.h has them with the Hub)
     else if (F.kbFor == 24) SavesFlagSearch(t);
+#endif
     else if (F.kbFor == 6) GalleryEnterCode(t);
     else if (F.kbFor == 3 && !t.empty() && F.kbTab >= 0 && F.kbTab < (int)tabs.size())
     {

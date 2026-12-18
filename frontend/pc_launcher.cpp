@@ -1575,6 +1575,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             }
 #endif
             if (const char* q = strchr(hb, ':')) { Launcher::Mover().from = atoi(q + 1); if (const char* r = strchr(q, ',')) Launcher::Mover().to = atoi(r + 1); }
+#ifdef SSR_POKEMON_HUB // (the Hub's Move Pokemon test hooks need the Hub: PKSM-Core, not in every build)
             if (!strncmp(hb, "moved", 5))
             {
                 const auto ml = Launcher::MoverList();
@@ -1833,6 +1834,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             if (!strncmp(hb, "moveedit", 8)) { Launcher::Mover().summary = true; Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::MoverDo(Launcher::MOVER_FIRST, 1); }
             if (!strncmp(hb, "moveeditivs", 11)) { if (!Launcher::HubEditing()) Launcher::MoverDo(Launcher::MOVER_FIRST, 0); Launcher::MoverDo(Launcher::MOVER_FIRST, 0); }
             // (movebankname: the Bank's first box named "Favourites", as the keyboard does.)
+#endif
 #ifdef SSR_POKEMON_HUB
             // (movenick: the first Pokemon named "Sparky", editing on, as the keyboard does.)
             if (!strncmp(hb, "movenick", 8)) { Launcher::MoverOpenSaves(); Launcher::HubEditingSet(true); const auto mons = Launcher::MoverList(); if (!mons.empty()) { Launcher::Mover().nickBox = mons[0].box; Launcher::Mover().nickSlot = mons[0].slot; Launcher::MoverNicknamed("Sparky"); } Launcher::Focus().prow = Launcher::MOVER_FIRST; Launcher::Mover().summary = true; }
