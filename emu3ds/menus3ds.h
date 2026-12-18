@@ -130,7 +130,7 @@ enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, S
               CARD, CARD_BADGES, SOAR, DEX_HOME_ONE, DEX_HOME_TWO, DEX_LIST, DEX_ENTRY_UP, DEX_HABITAT_UP, DEX_SEEN_UP, MAISON_TALK, MAISON_CARD_UP, TEAM_PICK,
               XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO,
               US_KEYBOARD, US_TOP_ONLY, US_RIDE, US_ROTOM, US_PLAZA, US_BESIDE, US_RANK_PICK, US_TEAM_LIST, US_TEAM_PICK,
-              NAV_AREA, NAV_SEARCH, NAV_PAGE, US_BATTLE_PARTY, US_BATTLE_DETAIL, US_BATTLE_BAG, US_BATTLE_ROTO, SM_XMENU, SM_BATTLE_BAG };
+              NAV_AREA, NAV_SEARCH, NAV_PAGE, XY_SIDE, US_BATTLE_PARTY, US_BATTLE_DETAIL, US_BATTLE_BAG, US_BATTLE_ROTO, SM_XMENU, SM_BATTLE_BAG };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
@@ -139,7 +139,7 @@ inline const char* Name(Screen s)
                                "Pokedex entry", "Pokedex habitat", "Pokedex entry (seen)", "Battle Maison desk", "Battle Maison formats", "team choice", "Town Map",
                                "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster",
                                "name keyboard", "the top screen alone", "Ride Pager", "Rotom", "Festival Plaza", "side by side", "rank list", "team list", "team choice",
-                               "PlayNav", "DexNav search", "PlayNav page", "battle party", "battle party's Pokemon", "battle bag", "battle bag (Roto Boost)", "X menu (Sun and Moon)", "battle bag (Sun and Moon)" };
+                               "PlayNav", "DexNav search", "PlayNav page", "side by side, bars filled", "battle party", "battle party's Pokemon", "battle bag", "battle bag (Roto Boost)", "X menu (Sun and Moon)", "battle bag (Sun and Moon)" };
     return n[s];
 }
 
@@ -174,6 +174,16 @@ template <class Has> inline Screen Pick(Has has, const Marks& m, bool xy, bool p
     if (has("DllSkyTrip")) return SOAR;
     if (has("DllReport")) return SAVE;
     if (xy && has("DllField") && m.Recent(PHOTO_XY, 30)) return XY_PAIR_CAMERA;
+    // X and Y: any other menu (Super Training's, the shops, ...) side by side with the bars filled rather than black (James:
+    // no black bars): the modules scene.rs counts as menus. Their PSS stays out: it is the bottom screen while walking.
+    if (xy)
+    {
+        static const char* const menus[] = { "DllBag", "DllPokeList", "DllStatus", "DllBox", "DllBoxSearch", "DllSangoZukan", "DllZkUtil", "DllConfig",
+            "DllTrainerCase", "DllStrInput", "DllNumberInput", "DllWazaOboe", "DllWazaOmoidashi", "DllPCMenu", "DllPokeViewer", "DllTownmap",
+            "DllHologramMail", "DllPorocCase", "DllNuts", "DllTradelist", "DllPoke3Select", "DllBattlePartySelect", "DllSubScreenTutorial",
+            "DllSparringMenu", "DllTrialDownload", "DllZukan", "DllKisekae", "DllKawaigariArrange", "DllPhotoViewer" };
+        for (const char* n : menus) if (has(n)) return XY_SIDE;
+    }
     return NONE;
 }
 
@@ -1307,6 +1317,19 @@ inline void XMenuSm(Canvas& c)
     }
 }
 
+// X and Y's other menus: the two screens side by side at the panel's height, the bars above and below each filled with one
+// colour from its own edge (the top screen's top and bottom rows' middle, the bottom screen's left edge and last row's middle)
+inline void SideFilled(Canvas& c)
+{
+    const float s = 1280.0f / 720.0f, tw = 400 * s, h = 240 * s, y = (720 - h) / 2, bw = 1280 - tw;
+    c.Put(TOP, { 200, 2, 1, 1 }, { 0, 0, tw, y + 1 });
+    c.Put(TOP, { 200, 237, 1, 1 }, { 0, y + h - 1, tw, 720 - y - h + 1 });
+    c.Put(BOTTOM, { 0, 120, 1, 1 }, { tw, 0, bw, y + 1 });
+    c.Put(BOTTOM, { 160, 238, 1, 1 }, { tw, y + h - 1, bw, 720 - y - h + 1 });
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, y, tw, h });
+    Part(c, { 0, 0, 320, 240 }, { tw, y, bw, h }, 0);
+}
+
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
     Canvas c(area);
@@ -1369,6 +1392,7 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case US_BATTLE_BAG: BattleBagUs(c, false); break;
     case US_BATTLE_ROTO: BattleBagUs(c, true); break;
     case SM_XMENU: XMenuSm(c); break;
+    case XY_SIDE: SideFilled(c); break;
     case SM_BATTLE_BAG: BattleBagSm(c); break;
     default: break;
     }

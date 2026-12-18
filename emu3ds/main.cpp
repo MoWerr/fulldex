@@ -397,6 +397,7 @@ static int g_quietFrames = 0;
 static bool g_blank = false;
 static int g_quiet = 0;
 static bool g_bTap = false;
+static int g_tapRegion = -1; // (a laid-out menu's piece touched where the touch falls on it, held: the drag follows it across that piece)
 struct ButtonTap { double at; int index; bool done; };
 static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tapped at t)
 static double g_tapUp = 0;
@@ -405,7 +406,8 @@ static std::vector<TouchAt> g_touches; // (tests: the bottom screen touched at a
 // (tests: a party Pokemon's HP set at a time, on the field, as a fight would leave it: NUZLOCKE's fainted list tried)
 struct HpAt { double at; int slot, hp; bool done; };
 static std::vector<HpAt> g_testHp;
-static bool g_testShiny = false; // (tests: --test-shiny-foe, every wild foe made shiny as its battle starts)
+static bool g_testShiny = false;
+static int g_testMenu = -1; // (tests: --test-menu n, menus3ds.h's screen n laid out whatever is up, to look at a layout) // (tests: --test-shiny-foe, every wild foe made shiny as its battle starts)
 static Fd::Screens g_screens;            // (where the screens were last drawn, drawable pixels)
 static int g_drawW = 0, g_drawH = 0, g_winW = 1, g_winH = 1;
 static int g_fpsShown = 0;
@@ -1245,6 +1247,7 @@ int main(int argc, char** argv)
             }
         }
         else if (a == "--test-shiny-foe") g_testShiny = true;
+        else if (a == "--test-menu") g_testMenu = atoi(next().c_str());
         else if (a == "--test-hp")
         {
             // ("t:slot:hp,...": tests only)
@@ -1853,12 +1856,27 @@ int main(int argc, char** argv)
                 // (the touch screen under the mouse or a finger)
                 Fd::Touch& t = Fd::T();
                 // (a battle button: the bottom screen touched where that button is, held until let go)
-                if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && g_bTap) { t.down = false; g_bTap = false; continue; }
+                if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && g_bTap) { t.down = false; g_bTap = false; g_tapRegion = -1; continue; }
+                // (dragging on a piece that is a part of the bottom screen, as a page in the corner: the touch moves with it, kept on
+                // that piece, so stroking and dragging work as with a finger)
+                if (e.type == SDL_MOUSEMOTION && g_bTap && g_tapRegion >= 0 && g_tapRegion < (int)g_mButtons.size())
+                {
+                    const Menus3ds::Button& b = g_mButtons[g_tapRegion];
+                    const float fx = std::clamp((px - b.area[0]) / std::max(1, b.area[2]), 0.0f, 0.999f), fy = std::clamp((py - b.area[1]) / std::max(1, b.area[3]), 0.0f, 0.999f);
+                    t.u = (b.r[0] + fx * b.r[2]) / 320; t.v = (b.r[1] + fy * b.r[3]) / 240;
+                    continue;
+                }
                 if (e.type == SDL_MOUSEMOTION && g_bTap) continue;
                 float bx = 0, by = 0;
                 if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && !g_mButtons.empty() && Menus3ds::Touched(g_mButtons, px, py, bx, by))
                 {
                     t.down = true; t.u = bx / 320; t.v = by / 240; g_bTap = true;
+                    g_tapRegion = -1;
+                    for (size_t i = 0; i < g_mButtons.size(); i++)
+                    {
+                        const Menus3ds::Button& b = g_mButtons[i];
+                        if (px >= b.area[0] && py >= b.area[1] && px < b.area[0] + b.area[2] && py < b.area[1] + b.area[3]) { if (b.region) g_tapRegion = (int)i; break; }
+                    }
                     continue;
                 }
                 if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && Battle::Touched(g_bButtons, px, py, bx, by))
@@ -2091,6 +2109,7 @@ int main(int argc, char** argv)
                             // (Ultra Sun and Moon in a battle: the party, a Pokemon picked from it, the bag)
                             if (Fd::M().inBattle && (g_xm.kind == XMenu3ds::US || g_xm.kind == XMenu3ds::SM))
                                 g_mScreen = Menus3ds::PickUsBattle(g_marks, g_bt.scene.state == UsScene::MOVES || g_bt.scene.state == UsScene::ZMOVE || g_bt.scene.state == UsScene::TARGETS, g_xm.kind == XMenu3ds::SM);
+                            if (g_testMenu > 0) g_mScreen = (Menus3ds::Screen)g_testMenu;
                             // (walking around: the world alone, or the PlayNav brought up; X and Y's is the PSS's page)
                             g_field = g_mScreen == Menus3ds::NONE && !Fd::M().inBattle && !g_xm.up && g_xm.kind == XMenu3ds::XY && has("DllField");
                             const Menus3ds::Nav& nv = Menus3ds::N();
