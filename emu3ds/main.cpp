@@ -1666,8 +1666,7 @@ int main(int argc, char** argv)
         case Fd::P_ROOT:
             if (dir && it.kind != GbaGlass::TOGGLE) return;
             if (it.label == "RESUME") openMenu(false);
-            else if (it.label == "SAVE") { menu.page = Fd::P_SAVE; Fd::Build(slotPath); }
-            else if (it.label == "LOAD") { menu.page = Fd::P_LOAD; Fd::Build(slotPath); }
+            else if (it.label == "SAVE / LOAD") { menu.page = Fd::P_SAVE; Fd::Build(slotPath); }
             else if (it.label == "FAST FORWARD") { g_fastLock = !g_fastLock; Fd::Build(slotPath); }
             else if (it.label == "CHEATS") { menu.page = Fd::P_CHEATS; Fd::Build(slotPath); }
             else if (it.label == "FREE CAMERA") { st.freeCam = !st.freeCam; applySettings(false, false); Fd::Build(slotPath); }
@@ -1680,6 +1679,8 @@ int main(int argc, char** argv)
         case Fd::P_LOAD:
         {
             if (dir) return;
+            // (the pill over the slots: SAVE STATE and LOAD STATE, one to the other)
+            if (it.label == "LOAD" || it.label == "SAVE") { menu.page = it.label == "LOAD" ? Fd::P_LOAD : Fd::P_SAVE; Fd::Build(slotPath); break; }
             if (it.label == "UNDO LAST SAVE")
             {
                 const bool ok = UndoSave();

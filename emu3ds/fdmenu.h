@@ -780,8 +780,8 @@ inline void Build(const std::function<std::string(int)>& slotPath)
     case P_ROOT:
         g.style = GbaGlass::TILES;
         g.items.push_back(item("RESUME", GbaGlass::PLAIN, GbaGlass::IC_PLAY));
-        g.items.push_back(item("SAVE", GbaGlass::PLAIN, GbaGlass::IC_SAVE));
-        g.items.push_back(item("LOAD", GbaGlass::PLAIN, GbaGlass::IC_LOAD));
+        // (SAVE and LOAD share a tile, as the built games' pause menu: SAVE STATE's pill goes to LOAD STATE and back)
+        g.items.push_back(item("SAVE / LOAD", GbaGlass::PLAIN, GbaGlass::IC_SAVE));
         g.items.push_back(item("FAST FORWARD", GbaGlass::TOGGLE, GbaGlass::IC_FAST, OnOff(g_fastLock)));
         g.items.push_back(item("CHEATS", GbaGlass::PLAIN, GbaGlass::IC_CHEATS, CheatsOn() ? std::to_string(CheatsOn()) + " ON" : std::string()));
         g.items.push_back(item("FREE CAMERA", GbaGlass::TOGGLE, GbaGlass::IC_EXPAND, OnOff(s.freeCam)));
@@ -829,6 +829,9 @@ inline void Build(const std::function<std::string(int)>& slotPath)
                 g.items.push_back(it);
             }
         }
+        // (a pill over the slots: the other of SAVE and LOAD)
+        g.items.push_back(item(saving ? "LOAD" : "SAVE", GbaGlass::LINK, saving ? GbaGlass::IC_LOAD : GbaGlass::IC_SAVE));
+        g.items.back().desc = saving ? "Shows the slots to load from." : "Shows the slots to save into.";
         break;
     }
     case P_CHEATS:
