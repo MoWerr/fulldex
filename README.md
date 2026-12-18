@@ -161,9 +161,9 @@ Layouts that also send keyboard shortcuts for the same gamepad buttons can produ
 input; the launcher combines matching actions received together. Direct trackpad behaviour
 outside Steam still depends on the controller driver and needs device verification.
 
-**Saves** go in the `saves` folder, one per game (`black2.sav`, `soulsilver.sav`,
-`platinum.sav`, ...). To carry on from another emulator, put its `.sav` there
-under that name. **Pictures**: the list shows each game's box art; for your own,
+**Saves** go in the `saves` folder, a folder for each game (`Black 2/save.sav`,
+with its save states, cheats and backups). To carry on from another emulator, put
+its `.sav` in the game's folder as `save.sav`. **Pictures**: the list shows each game's box art; for your own,
 put a JPEG or PNG in an `icons` folder beside the program, named after the game's
 code (`IREO.jpg` for Black 2, see the `README.txt`).
 You can also open a game's menu and choose **Change Picture > Import A Picture**.
@@ -598,7 +598,12 @@ cartridge. Copy it in under the game's name, in this folder:
 | iPhone and iPad | Files app: On My iPhone (or iPad) > Pokémon Fulldex > `saves` |
 | Nintendo Switch | `/switch/pokemon-ds-wide/saves/` on the SD card |
 
-| Game | Save name |
+Since 1.9.4 each game has a folder of its own in `saves` (`saves/Black 2/save.sav`, its
+states, cheats and backups beside it), and the names below are moved into it the first time
+the list opens. A save copied into `saves` under one of these names before the game's first
+start is moved in too.
+
+| Game | Save name (before 1.9.4) |
 |---|---|
 | Black 2 / White 2 | `black2.sav` / `white2.sav` |
 | Black / White | `black.sav` / `white.sav` |

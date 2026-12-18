@@ -20,7 +20,7 @@ Controls:
 
 Saves:
   In a saves folder inside your ROMs folder (made for you). To carry on from
-  another emulator, put its .sav there under the game's name (black2.sav ...).
+  another emulator, put its .sav in the game's folder there as save.sav (saves/Black 2/save.sav).
   A game's menu > Manage Saves shows its save, backups and save states.
   The settings and game.log are in Android/data/io.github.mamesj.pokemonds/files
 

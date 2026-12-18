@@ -128,12 +128,12 @@ WHERE THINGS ARE KEPT
                   IPKE HeartGold, IPGE SoulSilver, CPUE Platinum), in place of the box art
                   the list shows. A picture named like the ROM (Black 2.jpg beside Black 2.nds)
                   works too.
-  saves/          your saved games, one per game (black2.sav, soulsilver.sav, ...)
+  saves/          a folder for each game: its save (Black 2/save.sav), states, cheats, backups
   settings.cfg    your settings
   game.log        what happened in the last session (send it with a bug report)
 
-To carry on a game from another emulator, put its .sav file in the saves folder with the name
-above (for example saves/platinum.sav). Back your saves up before you do.
+To carry on a game from another emulator, put its .sav file in the game's folder as save.sav
+(for example saves/Platinum/save.sav). Back your saves up before you do.
 
 
 CONTROLS

@@ -28,8 +28,10 @@ Start each game from the HOME Menu (recommended):
   Full guide: https://github.com/mamesj/fulldex#the-3ds-games-beta
 
 Saves:
-  In /switch/pokemon-ds-wide/saves/ (black2.sav, soulsilver.sav, emerald.sav ...).
-  To carry on from an emulator or a flash cart, copy your save in under that name.
+  In /switch/pokemon-ds-wide/saves/, a folder for each game (saves/Black 2/save.sav),
+  with its save states, cheats and backups.
+  To carry on from an emulator or a flash cart, copy your save into the game's folder
+  as save.sav (or into saves/ as black2.sav, soulsilver.sav ... before its first start).
   A game's menu > Manage Saves shows its save, its backups and its save states,
   and can restore a backup or start the game from a save state.
 
