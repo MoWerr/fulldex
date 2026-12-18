@@ -28,6 +28,10 @@ fi
 PATCHES="$IN/gba-patches"
 [ -f "$PATCHES/emerald-wide.ips" ] || PATCHES="$SRC/wide-patches"
 [ -f "$PATCHES/emerald-wide.ips" ] || { echo "no widescreen patches (inputs gba-patches/ or gba/wide-patches)"; exit 1; }
+# (the inputs' patches with any this checkout has that they lack: a patch added since they were made)
+if [ "$PATCHES" = "$IN/gba-patches" ] && [ -d "$SRC/wide-patches" ]; then
+    for f in "$SRC/wide-patches"/*; do [ -e "$PATCHES/$(basename "$f")" ] || cp "$f" "$PATCHES/"; done
+fi
 COMMIT="$(tr -d '[:space:]' < "$SRC/patches/mgba.commit")"
 MGBA="$IN/mgba"
 if [ ! -f "$MGBA/include/mgba/internal/gba/video.h" ]; then
