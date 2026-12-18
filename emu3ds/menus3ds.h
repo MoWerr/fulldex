@@ -20,7 +20,16 @@ using MenuGL::Piece;
 
 // ---- the textures watched for (menus.rs): each by its hash, at its size where noted there, else at the sizes a small
 // picture of the game could be
-enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1, MARKS };
+enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1,
+            DEX_HOME, DEX_ENTRY, DEX_HABITAT, DEX_SEEN, DEX_BOX, XY_DEX_HOME, XY_DEX_HABITAT, PHOTO_XY, HOLO_LIST0, HOLO_LIST1, MAISON_LIST, MAISON_CARD,
+            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, MARKS };
+// each mark's last frame and its draws then, the frame now
+struct Marks
+{
+    uint64_t now = 0, last[MARKS] = {};
+    uint32_t times[MARKS] = {};
+    bool Recent(int m, uint64_t window = 6) const { return last[m] != 0 && now - last[m] <= window; }
+};
 struct Watch { uint64_t hash; uint32_t w, h; int mark; };
 inline const std::vector<Watch>& Watched()
 {
@@ -35,6 +44,28 @@ inline const std::vector<Watch>& Watched()
     const std::pair<uint64_t, int> unsized[5] = { { 0x1b4e72a9e79b5acbull, CONTEST }, { 0xf65090b44a98c6b4ull, MEMO }, { 0x46b4cc30bc8a3d50ull, MOVE_CHECK0 },
                                                    { 0x5771d2ab181ec502ull, MOVE_CHECK1 }, { 0xceca8ad672151900ull, PC_TEXT } };
     for (const auto& u : unsized) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    // the Pokedex's (Omega Ruby and Alpha Sapphire): its opening device, an entry, the Habitat page (pictures, so the same in
+    // every language; sizes not noted), a Pokemon seen but not caught (64x32), the opening's see-through box (256x128,
+    // drawn twice with the National Pokedex's)
+    const std::pair<uint64_t, int> dex[3] = { { 0xecf9f9fee1be4356ull, DEX_HOME }, { 0x129bdaa4ffb791aeull, DEX_ENTRY }, { 0x0bbd89c2b1b915bbull, DEX_HABITAT } };
+    for (const auto& u : dex) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    for (const auto& s : { std::array<uint32_t, 2>{ 128, 128 }, std::array<uint32_t, 2>{ 256, 128 }, std::array<uint32_t, 2>{ 256, 256 } })
+        for (const auto& u : dex) v.push_back({ u.first, s[0], s[1], u.second });
+    v.push_back({ 0x1db4deee886fdf6eull, 64, 32, DEX_SEEN });
+    v.push_back({ 0xb31b9d7eea7fe091ull, 256, 128, DEX_BOX });
+    // X and Y's Pokedex opening (512x256) and habitat (256x32); X and Y's photo spot camera (128x64); X and Y's Holo
+    // Caster list (32x64); the Battle Maison's list of formats (32x64) and its rules card (256x256); a battle facility's
+    // team list (64x32)
+    v.push_back({ 0x594c3c2004926a81ull, 512, 256, XY_DEX_HOME });
+    v.push_back({ 0x132415feb4e453daull, 256, 32, XY_DEX_HABITAT });
+    v.push_back({ 0x16bbfb13f4cdcbedull, 128, 64, PHOTO_XY });
+    v.push_back({ 0x5ae6b1a422ac3102ull, 32, 64, HOLO_LIST0 });
+    v.push_back({ 0xd89685b3265e82acull, 32, 64, HOLO_LIST1 });
+    v.push_back({ 0x1da0701d666aec64ull, 32, 64, MAISON_LIST });
+    v.push_back({ 0xf9608a06a7c8a5f1ull, 256, 256, MAISON_CARD });
+    v.push_back({ 0xa15cd055334dc37dull, 64, 32, TEAM_PICK0 });
+    v.push_back({ 0xca918de997680457ull, 64, 32, TEAM_PICK1 });
+    v.push_back({ 0x203acbf8d26e20b5ull, 64, 32, TEAM_PICK2 });
     // Ultra Sun and Moon's party, which loads no module the scene knows: its big list pictures say it is up
     static const uint32_t big[10][2] = { { 64, 64 }, { 128, 64 }, { 128, 128 }, { 256, 64 }, { 256, 128 }, { 256, 256 }, { 512, 256 }, { 256, 512 }, { 512, 512 }, { 128, 256 } };
     for (const auto& s : big) { v.push_back({ 0x3cd12611ed2d4db5ull, s[0], s[1], PARTY_US0 }); v.push_back({ 0xec2913f6463273bcull, s[0], s[1], PARTY_US1 }); }
@@ -42,32 +73,55 @@ inline const std::vector<Watch>& Watched()
 }
 
 enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, SUMMARY_MOVES, OPTIONS, SAVE, BOXES, PC_MENU, PC_TEXT_UP, BAG,
-              US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO };
+              US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO,
+              CARD, CARD_BADGES, SOAR, DEX_HOME_ONE, DEX_HOME_TWO, DEX_LIST, DEX_ENTRY_UP, DEX_HABITAT_UP, DEX_SEEN_UP, MAISON_TALK, MAISON_CARD_UP, TEAM_PICK,
+              XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
                                "PC's choices", "PC talking", "bag", "Trainer Passport", "Town Map", "Battle Video", "summary", "Pokedex", "PC boxes", "options", "bag",
-                               "party", "Poke Pelago" };
+                               "party", "Poke Pelago", "trainer card", "badges", "soaring", "Pokedex opening", "Pokedex opening (National)", "Pokedex list",
+                               "Pokedex entry", "Pokedex habitat", "Pokedex entry (seen)", "Battle Maison desk", "Battle Maison formats", "team choice", "Town Map",
+                               "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster" };
     return n[s];
 }
 
-// what is up now: from the modules loaded and the marks seen lately (recent: a mark drawn with in the last few frames)
-template <class Has, class Recent> inline Screen Pick(Has has, Recent recent, bool xy)
+// what is up now: from the modules loaded and the marks seen lately; picking: a battle facility's team choice is on (its
+// module loaded since the field, or its list's pictures drawn); xy: X and Y
+template <class Has> inline Screen Pick(Has has, const Marks& m, bool xy, bool picking)
 {
     if (has("DllStatus"))
-        return recent(MOVE_CHECK0) || recent(MOVE_CHECK1) ? SUMMARY_MOVES : recent(MEMO) ? SUMMARY_MEMO : recent(CONTEST) ? SUMMARY_CONTEST : SUMMARY;
-    if (xy && has("DllTownmap")) return NONE; // (X and Y's Fly map over the party: as it is)
-    if (has("DllPokeList")) return recent(CHOICES) || (xy && recent(CHOICES_XY0)) ? CHOICES_UP : PARTY;
+        return m.Recent(MOVE_CHECK0) || m.Recent(MOVE_CHECK1) ? SUMMARY_MOVES : m.Recent(MEMO) ? SUMMARY_MEMO : m.Recent(CONTEST) ? SUMMARY_CONTEST : SUMMARY;
+    if (has("DllPokeList") && picking) return TEAM_PICK;
+    if (xy && has("DllTownmap") && !has("DllZukan")) return XY_TOWNMAP;
+    if (has("DllPokeList")) return m.Recent(CHOICES) || (xy && m.Recent(CHOICES_XY0)) ? CHOICES_UP : PARTY;
     if (has("DllConfig")) return OPTIONS;
     if (has("DllBox")) return BOXES;
-    if (has("DllPCMenu")) return recent(PC_TEXT) ? PC_TEXT_UP : PC_MENU;
+    if (has("DllPCMenu")) return m.Recent(PC_TEXT) ? PC_TEXT_UP : PC_MENU;
+    if (xy && has("DllHologramMail")) return m.Recent(HOLO_LIST0) || m.Recent(HOLO_LIST1) ? SAVE : XY_HOLO;
     if (has("DllBag")) return BAG;
+    if (has("DllTrainerCase")) return m.Recent(BRACKETS) ? CARD_BADGES : CARD;
+    if (has("DllSangoZukan"))
+    {
+        if (m.Recent(DEX_ENTRY) || m.Recent(DEX_HABITAT)) return m.Recent(DEX_HABITAT) ? DEX_HABITAT_UP : m.Recent(DEX_SEEN) ? DEX_SEEN_UP : DEX_ENTRY_UP;
+        if (m.Recent(DEX_HOME)) return m.times[DEX_BOX] >= 2 ? DEX_HOME_TWO : DEX_HOME_ONE;
+        return DEX_LIST; // (the list's own pictures are not drawn every frame)
+    }
+    if (has("DllTrialDownload")) return m.Recent(MAISON_CARD) || m.Recent(MAISON_LIST) ? MAISON_CARD_UP : MAISON_TALK;
+    if (xy && has("DllSubScreenTutorial")) return XY_PAIR_TUTORIAL;
+    if (xy && has("DllPhotoViewer")) return XY_PAIR_PHOTOS;
+    if (has("DllZukan") && m.Recent(XY_DEX_HABITAT, 30)) return XY_DEX_HABITAT_UP;
+    if (has("DllZukan") && m.Recent(XY_DEX_HOME)) return XY_DEX_HOME_UP;
+    if (has("DllZukan")) return XY_PAIR_DEX;
+    if (xy && has("DllKisekae")) return XY_PAIR_FITTING;
+    if (has("DllSkyTrip")) return SOAR;
     if (has("DllReport")) return SAVE;
+    if (xy && has("DllField") && m.Recent(PHOTO_XY, 30)) return XY_PAIR_CAMERA;
     return NONE;
 }
 
 // Ultra Sun and Moon's, from their modules (and the party from its pictures), as menus.rs tells them
-template <class Has, class Recent> inline Screen PickUs(Has has, Recent recent)
+template <class Has> inline Screen PickUs(Has has, const Marks& m)
 {
     if (has("Zukan")) return US_DEX;
     if (has("TownMap")) return US_TOWNMAP;
@@ -78,7 +132,7 @@ template <class Has, class Recent> inline Screen PickUs(Has has, Recent recent)
     if (has("TrainerPass")) return US_PASSPORT;
     if (has("Resort")) return US_PELAGO;
     if (has("BattleVideoPlayer")) return US_VIDEO;
-    if (recent(PARTY_US0) && recent(PARTY_US1)) return US_PARTY;
+    if (m.Recent(PARTY_US0) && m.Recent(PARTY_US1)) return US_PARTY;
     return NONE;
 }
 
@@ -536,6 +590,294 @@ inline void PelagoUs(Canvas& c)
     c.Put(TOP, { 0, 0, 400, 240 }, { 16, 16, 512, 288 }, Round(16));
 }
 
+// ---- Omega Ruby, Alpha Sapphire, X and Y: more of their menus (menus.rs)
+inline void Btn(Canvas& c, std::initializer_list<float> from, std::initializer_list<float> to, Look look = Look())
+{
+    float a[4], b[4]; std::copy(from.begin(), from.end(), a); std::copy(to.begin(), to.end(), b); c.Btn(a, b, look);
+}
+// a button cut out that is touched where the touch falls in it (not at its middle)
+inline void BtnRegion(Canvas& c, const float from[4], const float to[4], Look look = Look())
+{
+    c.Put(BOTTOM, from, to, look);
+    c.Region(to, from);
+}
+// the trainer card big on the left on the case's own grey, the badge case top right with its buttons under it; on the
+// badges page the picture without the game's black bars and only back (James approved both)
+inline void Card(Canvas& c, bool badges)
+{
+    const float all[4] = { 0, 0, 1280, 720 };
+    c.Fill(all, 64, 64, 64, 0);
+    const float cs = 2.12f, cw = 400 * cs, ch = 240 * cs, cy = (720 - ch) / 2;
+    if (badges) c.Put(TOP, { 0, 20, 400, 200 }, { 12, cy + 20 * cs, cw, 200 * cs }, Round(10 * cs));
+    else c.Put(TOP, { 0, 0, 400, 240 }, { 12, cy, cw, ch }, Round(10 * cs));
+    const float kase[4] = { 0, 0, 320, 193 }, w = 320 * 1.2f, h = 193 * 1.2f, x = 1280 - w - 12;
+    const float kto[4] = { x, cy, w, h };
+    BtnRegion(c, kase, kto);
+    const float s = 1.9f, by = cy + h + 40;
+    if (!badges)
+    {
+        Btn(c, { 6, 212, 112, 26 }, { x + 10, by - 13 * s, 112 * s, 26 * s }, Round(13 * s));
+        Btn(c, { 242, 212, 26, 26 }, { x + w - 110 - 13 * s, by - 13 * s, 26 * s, 26 * s }, Round(13 * s));
+    }
+    Btn(c, { 282, 212, 26, 26 }, { x + w - 40 - 13 * s, by - 13 * s, 26 * s, 26 * s }, Round(13 * s));
+}
+// soaring: the sky full screen and the touch screen's map of Hoenn over it on the right, centred down, 1.45 times
+inline void Soar(Canvas& c)
+{
+    World(c, 240);
+    const float w = 320 * 1.45f, h = 240 * 1.45f;
+    const float to[4] = { 1280 - w - 16, (720 - h) / 2, w, h }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to, Round(12));
+    c.Region(to, all);
+}
+// the Pokedex's opening device, its screen made wide enough for the see-through box (the device widened in the
+// middle), the box's words on a solid screen, the parts the box hid carried on from beside it (James chose it)
+inline void DexHome(Canvas& c)
+{
+    c.Put(TOP, { 20, 0, 1, 240 }, { 0, 0, 1280, 720 });
+    const float s = 2.85f, n = 112, y0 = 20, rows = 183, top = (720 - rows * s) / 2 - 30;
+    const Look blue = Keyed(0.02f, 0.38f, 0.75f, 0.14f);
+    auto part = [&](std::initializer_list<float> f, float wx, float wide, Look look)
+    {
+        float a[4]; std::copy(f.begin(), f.end(), a);
+        const float to[4] = { wx * s, top + (a[1] - y0) * s, wide * s, a[3] * s };
+        c.Put(BOTTOM, a, to, look);
+    };
+    part({ 0, y0, 160, rows }, 0, 160, blue);
+    part({ 160, y0, 1, rows }, 160, n, blue);
+    part({ 161, y0, 159, rows }, 160 + n, 159, blue);
+    auto place = [&](std::initializer_list<float> f, float wx, float row, float wide, float rws)
+    {
+        float a[4]; std::copy(f.begin(), f.end(), a);
+        const float to[4] = { wx * s, top + (row - y0) * s, wide * s, rws * s };
+        c.Put(BOTTOM, a, to);
+    };
+    const float b0 = 62, b1 = 157;
+    place({ 62, b0, 1, b1 - b0 }, 64, b0, 92 - 64, b1 - b0);
+    place({ 92, 60, 9, 1 }, 92, b0, 9, b1 - b0);
+    place({ 222, 60, 8, 1 }, 222 + n, b0, 8, b1 - b0);
+    place({ 312, b0, 1, b1 - b0 }, 230 + n, b0, 312 - 230, b1 - b0);
+    place({ 92, 166, 68, 9 }, 92, 157, 68, 9);
+    place({ 160, 166, 1, 9 }, 160, 157, n, 9);
+    place({ 161, 166, 69, 9 }, 161 + n, 157, 69, 9);
+    place({ 62, 148, 1, 1 }, 52, 150, 92 - 52, 18);
+    place({ 312, 148, 1, 1 }, 230 + n, 150, 312 - 230, 16);
+    const float screen[4] = { 101, 60, 222 - 101 + n, 113 };
+    const float sto[4] = { screen[0] * s, top + (screen[1] - y0) * s, screen[2] * s, screen[3] * s };
+    c.Fill(sto, 62, 186, 218, 4 * s);
+    const float words[4] = { 76, 74, 222, 76 };
+    const float wx = screen[0] + (screen[2] - words[2]) / 2, wy = screen[1] + (screen[3] - words[3]) / 2;
+    const float wto[4] = { wx * s, top + (wy - y0) * s, words[2] * s, words[3] * s };
+    c.Put(BOTTOM, words, wto, Keyed(0.3f, 0.72f, 0.8f, 0.16f));
+    const float d = 26 * 2.6f;
+    Btn(c, { 242, 212, 26, 26 }, { 1280 - 150 - d / 2, 660 - d / 2, d, d }, Round(d / 2));
+    Btn(c, { 282, 212, 26, 26 }, { 1280 - 55 - d / 2, 660 - d / 2, d, d }, Round(d / 2));
+}
+// with the National Pokedex: the device as the game draws it, flush left at 3x, its boxes and the game's own cursor on
+// them; close and back where the one-box layout has them
+inline void DexHomeTwo(Canvas& c)
+{
+    c.Put(TOP, { 20, 0, 1, 240 }, { 0, 0, 1280, 720 });
+    const float s = 3;
+    const float device[4] = { 0, 0, 320, 207 }, to[4] = { 0, (720 - device[3] * s) / 2, device[2] * s, device[3] * s };
+    c.Put(BOTTOM, device, to, Keyed(0.02f, 0.38f, 0.75f, 0.14f));
+    c.Region(to, device);
+    const float d = 26 * 2.6f;
+    Btn(c, { 242, 212, 26, 26 }, { 1280 - 150 - d / 2, 660 - d / 2, d, d }, Round(d / 2));
+    Btn(c, { 282, 212, 26, 26 }, { 1280 - 55 - d / 2, 660 - d / 2, d, d }, Round(d / 2));
+}
+// the Pokedex's list: the touch screen at 3x flush left, its bars and the selection carried on to the right edge
+inline void DexList(Canvas& c)
+{
+    const float to[4] = { 0, 0, 960, 720 }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to);
+    c.Put(BOTTOM, { 319, 0, 1, 240 }, { 960, 0, 320, 720 });
+    c.Region(to, all);
+}
+// an entry's Info or Habitat button: the pill alone, cut to its round ends, the cursor's red corners kept round it
+inline void DexPill(Canvas& c, const float from[4], const float to[4])
+{
+    const float s = to[2] / from[2];
+    const float body[4] = { from[0] + 0.5f, from[1] + 5.5f, from[2] - 1, 23.5f };
+    const float at[4] = { to[0] + 0.5f * s, to[1] + 5.5f * s, body[2] * s, body[3] * s };
+    c.Btn(body, at, Round(at[3] / 2));
+    c.Brackets(from, to);
+}
+// the entry of a Pokemon seen but not caught: the card big in the middle over the top screen, the buttons under it
+inline void DexSeen(Canvas& c)
+{
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, 0, 1280, 720 });
+    const float card[4] = { 0, 0, 320, 171 }, cw = card[2] * 2.9f, ch = card[3] * 2.9f;
+    const float cto[4] = { (1280 - cw) / 2, 40, cw, ch };
+    BtnRegion(c, card, cto, Round(16));
+    const float bs = 2.2f, cy = 40 + ch + (720 - 40 - ch) / 2;
+    const float parts[6][4] = { { 2, 212, 25, 26 }, { 31, 212, 25, 26 }, { 58, 207, 92, 33 }, { 150, 207, 91, 33 }, { 242, 212, 26, 26 }, { 282, 212, 26, 26 } };
+    const bool circle[6] = { true, true, false, false, true, true };
+    float total = 14 * 5;
+    for (const auto& f : parts) total += f[2] * bs;
+    float x = (1280 - total) / 2;
+    for (int i = 0; i < 6; i++)
+    {
+        const float w = parts[i][2] * bs, h = parts[i][3] * bs;
+        const float to[4] = { x, cy - h / 2, w, h };
+        if (circle[i]) c.Btn(parts[i], to, Round(h / 2)); else DexPill(c, parts[i], to);
+        x += w + 14;
+    }
+}
+// a Pokedex entry: the top screen's backdrop and model big on the left, the description (or the habitat's bar) along
+// the bottom, the card (or the habitat map) top right, the buttons under it (James chose G)
+inline void DexEntry(Canvas& c, bool habitat)
+{
+    const float split = habitat ? 203.0f : 166.0f, dh = (240 - split) * 1280 / 400, s = (720 - dh + 0.15f * dh) / split;
+    const float ox = 330 - 200 * s, x0 = -ox / s, wide = 400 - x0;
+    c.Put(TOP, { x0, 0, wide, split }, { 0, 0, wide * s, split * s });
+    c.Put(TOP, { 399, 0, 1, split }, { wide * s - 1, 0, 1281 - wide * s, split * s });
+    const float df[4] = { 0, split, 400, 240 - split }, dto[4] = { 0, 720 - dh, 1280, dh };
+    c.Put(TOP, df, dto, Keyed(0.04f, 0.44f, 0.79f, 0.12f));
+    const float card[4] = { 0, 0, 320, habitat ? 210.0f : 171.0f }, cw = card[2] * 2, ch = card[3] * 2;
+    const float cto[4] = { 1280 - cw, 0, cw, ch };
+    BtnRegion(c, card, cto, Round(14));
+    const float bs = 1.85f, gap = 8 * bs, total = (25 + 25 + 92 + 91 + 26 + 26) * bs + gap * 3.8f, cy = ch + (720 - dh - ch) / 2;
+    float x = 1280 - cw + (cw - total) / 2;
+    for (const auto& cr : { std::array<float, 2>{ 15, 12.5f }, std::array<float, 2>{ 44, 12.5f } })
+    {
+        const float d = 2 * cr[1] * bs;
+        Btn(c, { cr[0] - cr[1], 225 - cr[1], 2 * cr[1], 2 * cr[1] }, { x, cy - d / 2, d, d }, Round(d / 2));
+        x += d + gap;
+    }
+    x -= gap * 0.6f;
+    const float pills[2][4] = { { 58, 207, 92, 33 }, { 150, 207, 91, 33 } };
+    for (const auto& f : pills)
+    {
+        const float w = f[2] * bs, h = f[3] * bs;
+        const float to[4] = { x, cy - h / 2 + 1.5f * bs, w, h };
+        DexPill(c, f, to);
+        x += w;
+    }
+    x += gap;
+    for (float cx : { 255.0f, 295.0f })
+    {
+        const float d = 26 * bs;
+        Btn(c, { cx - 13, 212, 26, 26 }, { x, cy - d / 2, d, d }, Round(d / 2));
+        x += d + gap;
+    }
+}
+// the Battle Maison's desk: its list of formats or Participate / Info / Quit as two rounded cards on the top screen's
+// orange darkened (James picked it), else its message over the top screen
+inline void Maison(Canvas& c, bool card)
+{
+    if (card)
+    {
+        Look dark; dark.shade = 0.55f;
+        c.Put(TOP, { 2, 120, 1, 1 }, { 0, 0, 1280, 720 }, dark);
+        const float gap = 22, k = (1280 - 3 * gap) / 720, tw = 400 * k, bw = 320 * k, h = 240 * k, y = (720 - h) / 2;
+        for (int i = 0; i < 2; i++)
+        {
+            const bool top = i == 0;
+            const float x = top ? gap : gap + tw + gap, w = top ? tw : bw;
+            const float r1[4] = { x - 7, y - 5, w + 14, h + 14 }, r2[4] = { x - 4, y - 4, w + 8, h + 8 };
+            c.Fill(r1, 70, 26, 8, 20);
+            c.Fill(r2, 255, 236, 214, 18);
+            const float from[4] = { 0, 0, top ? 400.0f : 320.0f, 240 }, to[4] = { x, y, w, h };
+            c.Put(top, from, to, Round(14));
+        }
+        const float bto[4] = { gap + tw + gap, y, bw, h }, all[4] = { 0, 0, 320, 240 };
+        c.Region(bto, all);
+        return;
+    }
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, 0, 1280, 720 });
+    const float s = 2.3f, message[4] = { 0, 0, 320, 57 }, w = message[2] * s, h = message[3] * s;
+    const float to[4] = { (1280 - w) / 2, 720 - 16 - h, w, h };
+    c.Put(BOTTOM, message, to, Round(9 * s));
+    c.Region(to, message);
+}
+// a battle facility's team choice: the top screen as the background, the touch screen filling the panel's height on the
+// right, the seam cleaned with a soft dark edge and a light rim
+inline void TeamPick(Canvas& c)
+{
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, 0, 1280, 720 });
+    const float w = 320 * 3.0f, x = 1280 - w;
+    const float e1[4] = { x - 14, 0, 14, 720 }, e2[4] = { x - 6, 0, 6, 720 };
+    c.Fill(e1, 14, 30, 20, 0);
+    c.Fill(e2, 226, 238, 228, 0);
+    const float to[4] = { x, 0, w, 720 }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to);
+    c.Region(to, all);
+}
+// X and Y's town map (Fly): the map big on the right with its bar under it, the place name and its words on the left
+inline void XyTownMap(Canvas& c)
+{
+    c.Put(TOP, { 380, 100, 1, 1 }, { 0, 0, 1280, 720 });
+    const float s = 2.3f, map[4] = { 0, 0, 320, 209 }, mw = map[2] * s, mh = map[3] * s;
+    const float mx = 1280 - mw - 20, my = (720 - (mh + 12 + 31 * s)) / 2;
+    const float mto[4] = { mx, my, mw, mh };
+    BtnRegion(c, map, mto, Round(18));
+    const float bar[4] = { 0, 209, 320, 31 }, bto[4] = { mx, my + mh + 12, mw, bar[3] * s };
+    BtnRegion(c, bar, bto, Round(14));
+    const float name[4] = { 0, 0, 400, 34 }, ns = (mx - 20) / name[2];
+    const float nto[4] = { 0, my, name[2] * ns, name[3] * ns };
+    c.Put(TOP, name, nto);
+    const float words[4] = { 4, 183, 392, 55 }, ws = (mx - 32) / words[2];
+    const float wto[4] = { 12, my + name[3] * ns + 24, words[2] * ws, words[3] * ws };
+    c.Put(TOP, words, wto, Round(10));
+}
+// X and Y's Pokedex opening: the device over the panel, the list of Pokedexes cut out and laid over its top (James chose it)
+inline void XyDexHome(Canvas& c)
+{
+    c.Put(TOP, { 0, 7.5f, 400, 225 }, { 0, 0, 1280, 720 });
+    const float list[4] = { 0, 64, 320, 108 }, k = 2;
+    const float to[4] = { (1280 - list[2] * k) / 2, 26, list[2] * k, list[3] * k };
+    BtnRegion(c, list, to, Round(18));
+}
+// X and Y's Pokedex habitat: the Pokemon over the panel, the map on the right, the seven buttons under it (James chose it)
+inline void XyDexHabitat(Canvas& c)
+{
+    c.Put(TOP, { 0, 7.5f, 400, 225 }, { 0, 0, 1280, 720 });
+    const float map[4] = { 0, 0, 320, 210 }, k = 2.35f, mw = map[2] * k, mh = map[3] * k, mx = 1280 - mw - 20, my = 84;
+    const float mto[4] = { mx, my, mw, mh };
+    BtnRegion(c, map, mto, Round(18));
+    const float b[7][4] = { { 4.5f, 212, 23.5f, 26 }, { 32.5f, 212, 24.5f, 26 }, { 72.5f, 212, 55, 26 }, { 130, 212, 50, 26 }, { 185, 212, 50, 26 }, { 242.5f, 212, 25.5f, 26 }, { 282.5f, 212, 25.5f, 26 } };
+    const float bk = 1.9f, x0 = mx + 10, x1 = 1280 - 30;
+    float total = 0;
+    for (const auto& f : b) total += f[2] * bk;
+    const float gap = (x1 - x0 - total) / 6;
+    float x = x0;
+    const float y = my + mh + 16;
+    for (const auto& f : b)
+    {
+        const float w = f[2] * bk, h = f[3] * bk, to[4] = { x, y, w, h };
+        c.Btn(f, to, Round(h / 2));
+        x += w + gap;
+    }
+}
+// X and Y: both screens whole at one scale, framed and lined up over a backdrop from the game's own screen: the
+// Pokedex's list and entry pages (0), the camera (1), the fitting room and the boutiques (2), the Habitat page (3), the
+// tutorials (4), the photo viewer (5) (James approved the mockups)
+inline void PairXy(Canvas& c, int which)
+{
+    const float K = 400.0f / 427;
+    float from[4], tw, back[4];
+    auto set = [&](std::array<float, 4> f, float t, std::array<float, 4> b) { std::copy(f.begin(), f.end(), from); tw = t; std::copy(b.begin(), b.end(), back); };
+    switch (which)
+    {
+    case 1: set({ 26 * K, 11, 375 * K, 217 }, 375, { 100 * K, 30, 100 * K, 40 }); break;
+    case 2: set({ 4 * K, 0, 423 * K, 240 }, 423, { 380 * K, 60, 30 * K, 60 }); break;
+    case 3: set({ 0, 0, 400, 240 }, 427, { 408 * K, 230, 16 * K, 8 }); break;
+    case 4: set({ 0, 0, 400, 240 }, 427, { 160 * K, 1, 40 * K, 8 }); break;
+    case 5: set({ 12, 11, 380, 217 }, 405.7f, { 150, 190, 20, 6 }); break;
+    default: set({ 0, 0, 400, 240 }, 427, { 408 * K, 110, 16 * K, 30 }); break;
+    }
+    const float all[4] = { 0, 0, 1280, 720 };
+    c.Put(which == 5 ? BOTTOM : TOP, back, all);
+    const float th = from[3], s = std::min((1280 - 84) / (tw + 320), 660 / std::max(th, 240.0f)), g = (1280 - (tw + 320) * s) / 3;
+    const float top[4] = { g, (720 - th * s) / 2, tw * s, th * s };
+    Rim(c, top, 14);
+    c.Put(TOP, from, top, Round(14));
+    const float bottom[4] = { 2 * g + tw * s, (720 - 240 * s) / 2, 320 * s, 240 * s }, b[4] = { 0, 0, 320, 240 };
+    Rim(c, bottom, 14);
+    Part(c, b, bottom, 14);
+}
+
 // the pieces and buttons of a screen over the area (x, y, w, h in window pixels)
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
@@ -561,6 +903,27 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case US_BAG: BagUs(c); break;
     case US_PARTY: PartyUs(c); break;
     case US_PELAGO: PelagoUs(c); break;
+    case CARD: Card(c, false); break;
+    case CARD_BADGES: Card(c, true); break;
+    case SOAR: Soar(c); break;
+    case DEX_HOME_ONE: DexHome(c); break;
+    case DEX_HOME_TWO: DexHomeTwo(c); break;
+    case DEX_LIST: DexList(c); break;
+    case DEX_ENTRY_UP: DexEntry(c, false); break;
+    case DEX_HABITAT_UP: DexEntry(c, true); break;
+    case DEX_SEEN_UP: DexSeen(c); break;
+    case MAISON_TALK: Maison(c, false); break;
+    case MAISON_CARD_UP: Maison(c, true); break;
+    case TEAM_PICK: TeamPick(c); break;
+    case XY_TOWNMAP: XyTownMap(c); break;
+    case XY_DEX_HOME_UP: XyDexHome(c); break;
+    case XY_DEX_HABITAT_UP: PairXy(c, 3); break; // (the framed pair, as the built games now have it over XyDexHabitat)
+    case XY_PAIR_DEX: PairXy(c, 0); break;
+    case XY_PAIR_CAMERA: PairXy(c, 1); break;
+    case XY_PAIR_FITTING: PairXy(c, 2); break;
+    case XY_PAIR_TUTORIAL: PairXy(c, 4); break;
+    case XY_PAIR_PHOTOS: PairXy(c, 5); break;
+    case XY_HOLO: World(c, 240); break;
     default: break;
     }
     pieces = std::move(c.pieces);

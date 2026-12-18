@@ -381,7 +381,7 @@ static bool g_mOn = false;
 static int g_mAt = 0;
 static std::vector<std::string> g_modules;
 static Menus3ds::Screen g_mScreen = Menus3ds::NONE;
-static bool g_mRecent[Menus3ds::MARKS] = {};
+static Menus3ds::Marks g_marks;
 static std::vector<Menus3ds::Piece> g_mPieces;
 static std::vector<Menus3ds::Button> g_mButtons;
 static bool g_bTap = false;
@@ -490,7 +490,7 @@ static void Present()
                 if (wl != choiceLeft || wr != choiceRows)
                     Log("[emu3ds] menu: the party's choices from x %.1f, %d of them\n", choiceLeft, choiceRows);
             }
-            Menus3ds::Layout(g_mScreen, area, g_bt.game == Battle::G_XY, g_mRecent[Menus3ds::CHOICES_XY0], choiceLeft, choiceRows, g_mPieces, g_mButtons);
+            Menus3ds::Layout(g_mScreen, area, g_bt.game == Battle::G_XY, g_marks.Recent(Menus3ds::CHOICES_XY0), choiceLeft, choiceRows, g_mPieces, g_mButtons);
         }
         const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));
         // (one screen: the touch screen over the corner is left out while it is blank (black), as while an Egg hatches
@@ -1399,7 +1399,7 @@ int main(int argc, char** argv)
         g_mAt = (int)hashes.size();
         g_mOn = g_xm.kind != XMenu3ds::NONE;
         if (g_mOn) for (const Menus3ds::Watch& w : Menus3ds::Watched()) { hashes.push_back(w.hash); sizes.push_back(w.w); sizes.push_back(w.h); }
-        g_watchN = (int)hashes.size();
+        g_watchN = std::min((int)hashes.size(), 256); // (the frame loop reads up to 256)
         core.fulldex_watch(hashes.data(), sizes.data(), g_watchN);
         Log("[emu3ds] battle buttons and X menu: watching %d textures\n", g_watchN);
     }
@@ -1954,8 +1954,8 @@ int main(int argc, char** argv)
                 }
                 core.run();
                 framesRun++;
-                uint64_t last[128] = {};
-                uint32_t times[128] = {};
+                uint64_t last[256] = {};
+                uint32_t times[256] = {};
                 uint64_t now = 0;
                 if (g_watchN > 0)
                 {
@@ -1968,14 +1968,19 @@ int main(int argc, char** argv)
                         if (g_mOn)
                         {
                             // (the other menus: the marks seen in the last few frames, and the menu the modules and marks say is up)
-                            for (bool& r : g_mRecent) r = false;
+                            g_marks = Menus3ds::Marks();
+                            g_marks.now = now;
                             const auto& w = Menus3ds::Watched();
                             for (size_t j = 0; j < w.size() && g_mAt + (int)j < g_watchN; j++)
-                                if (last[g_mAt + j] && now - last[g_mAt + j] <= 6) g_mRecent[w[j].mark] = true;
+                                if (last[g_mAt + j] > g_marks.last[w[j].mark]) { g_marks.last[w[j].mark] = last[g_mAt + j]; g_marks.times[w[j].mark] = times[g_mAt + j]; }
                             const Menus3ds::Screen ws = g_mScreen;
                             auto has = [](const char* n) { return std::find(g_modules.begin(), g_modules.end(), n) != g_modules.end(); };
-                            auto rec = [](int m) { return g_mRecent[m]; };
-                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, rec) : Menus3ds::Pick(has, rec, g_bt.game == Battle::G_XY);
+                            // (a battle facility's team choice: its module loaded since the field, or its list's pictures drawn)
+                            static bool picking = false;
+                            if (has("DllBattlePartySelect")) picking = true;
+                            else if (has("DllField") || has("DllBattle")) picking = false;
+                            const bool pick = picking || g_marks.Recent(Menus3ds::TEAM_PICK0) || g_marks.Recent(Menus3ds::TEAM_PICK1) || g_marks.Recent(Menus3ds::TEAM_PICK2);
+                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, g_marks) : Menus3ds::Pick(has, g_marks, g_bt.game == Battle::G_XY, pick);
                             if (g_mScreen != ws) Log("[emu3ds] menu: %s (frame %llu)\n", Menus3ds::Name(g_mScreen), (unsigned long long)now);
                         }
                         if (g_xm.up != was) Log("[emu3ds] X menu: %s (%d buttons, frame %llu)\n", g_xm.up ? "up, its buttons cut out" : "gone", g_xm.kind == XMenu3ds::XY ? g_xm.Count() : 8, (unsigned long long)now);
