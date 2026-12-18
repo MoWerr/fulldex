@@ -1339,11 +1339,10 @@ int main(int argc, char** argv)
     // (the battle buttons: the textures that tell a battle's menus apart, watched for in the games battle.h knows)
     g_battleOn = Battle::Knows(g_id) && core.fulldex_watch && core.fulldex_seen && core.fulldex_tick;
     g_bt.game = Battle::GameOf(g_id);
-    // (and the X menu's, in the games xmenu3ds.h knows: X and Y, Omega Ruby and Alpha Sapphire, Sun and Moon, Ultra Sun and Moon)
+    // (and the X menu's, in the games xmenu3ds.h knows: X and Y, Omega Ruby and Alpha Sapphire, Ultra Sun and Ultra Moon; Sun and
+    // Moon's own X menu is laid out otherwise and drawn with other textures, so it stays the touch screen in the corner)
     {
-        const uint64_t tid = strtoull(g_id.c_str(), nullptr, 16);
-        g_xm.kind = g_bt.game == Battle::G_XY || g_bt.game == Battle::G_ORAS ? XMenu3ds::XY
-                  : g_bt.game == Battle::G_USUM || tid == 0x0004000000164800ull || tid == 0x0004000000175E00ull ? XMenu3ds::US : XMenu3ds::NONE;
+        g_xm.kind = g_bt.game == Battle::G_XY || g_bt.game == Battle::G_ORAS ? XMenu3ds::XY : g_bt.game == Battle::G_USUM ? XMenu3ds::US : XMenu3ds::NONE;
         if (!(core.fulldex_watch && core.fulldex_seen && core.fulldex_tick)) g_xm.kind = XMenu3ds::NONE;
     }
     if (g_battleOn || g_xm.kind != XMenu3ds::NONE)

@@ -1,7 +1,7 @@
 // emu3ds: the game's own X menu on the one screen, as FullDex's built 3DS games lay it out (omega-nx's menus.rs,
 // ported): its buttons cut out of the bottom screen and laid over the world, a tap on one touching the bottom screen
 // where it came from. Omega Ruby, Alpha Sapphire, X and Y: the buttons in a column on the right (James chose 1), Up
-// and Down along it sent to the game as its own moves over its two columns. Sun, Moon, Ultra Sun and Ultra Moon: the
+// and Down along it sent to the game as its own moves over its two columns. Ultra Sun and Ultra Moon: the
 // six pill buttons two by two in the lower right corner, back and save under them, the game's page marker above
 // (James chose A). Which menu is up comes from the textures the game draws it with (the core's fulldex_watch, the
 // same hashes as menus.rs) and the modules it has loaded (scene3ds.h).
@@ -18,13 +18,13 @@ constexpr uint64_t X_MENU = 0xd28fe561cc8a93ceull;
 // the X menu's Pokemon and Pokedex icons (32x32): early in the game one or both are missing and the buttons are
 // fewer, packed from the first place (Omega Ruby and Alpha Sapphire's two, X and Y's own two)
 constexpr uint64_t X_ICONS[4] = { 0x374588e9b9f871e9ull, 0x9ff38bd522a31064ull, 0x711af21c8d2490f1ull, 0x8ac878048682582cull };
-// Sun, Moon, Ultra Sun and Ultra Moon: the X menu's pill-shaped buttons (leaves on each; 32x64, found on Ultra Moon)
+// Ultra Sun and Ultra Moon: the X menu's pill-shaped buttons (leaves on each; 32x64, found on Ultra Moon)
 constexpr uint64_t XMENU_US = 0xffef6bb2c033876bull;
 constexpr int WATCHED = 5 + 1; // (X_MENU, the four icons, XMENU_US: in that order) // (X_MENU, the four icons, XMENU_US at each size: in that order)
 
 // the six buttons on the bottom screen (x, y, w, h), in the game's order: two columns of three
 constexpr float X_BUTTONS[6][4] = { { 5, 42, 148, 36 }, { 165, 42, 150, 36 }, { 5, 102, 148, 36 }, { 165, 102, 150, 36 }, { 5, 162, 148, 36 }, { 165, 162, 150, 36 } };
-// Sun and Moon's: the six, then back and save
+// Ultra Sun and Moon's: the six, then back and save
 constexpr float X_US[8][4] = { { 27, 28, 121, 60 }, { 176, 28, 116, 60 }, { 27, 90, 121, 58 }, { 176, 90, 116, 58 }, { 27, 150, 121, 58 }, { 176, 150, 116, 58 }, { 0, 208, 36, 32 }, { 183, 208, 137, 32 } };
 constexpr float US_MARK[4] = { 136, 7, 62, 19 }; // (the page marker, its lit pill the page)
 
