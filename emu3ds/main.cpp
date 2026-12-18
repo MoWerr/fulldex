@@ -498,6 +498,20 @@ static void Present()
                 if (wl != choiceLeft || wr != choiceRows)
                     Log("[emu3ds] menu: the party's choices from x %.1f, %d of them\n", choiceLeft, choiceRows);
             }
+            // (the party: where the cursor's corners are, read a few times a second, the chosen slot cut there)
+            static Uint32 cursorAt = 0;
+            if (g_mScreen == Menus3ds::PARTY && SDL_GetTicks() - cursorAt >= 120 && BattleGL::Init(Log))
+            {
+                cursorAt = SDL_GetTicks();
+                Menus3ds::Cursor& cu = Menus3ds::PartyCursor();
+                float b[4] = {};
+                const bool ok = Menus3ds::MeasureCursor(BattleGL::ReadBack(live), Menus3ds::PARTY_SLOTS, 6, b);
+                if (ok != cu.ok || (ok && (b[0] != cu.b[0] || b[1] != cu.b[1])))
+                    Log("[emu3ds] menu: the party's cursor %s %.0f,%.0f to %.0f,%.0f\n", ok ? "at" : "not read", b[0], b[1], b[2], b[3]);
+                cu.ok = ok;
+                if (ok) std::copy(b, b + 4, cu.b);
+            }
+            else if (g_mScreen != Menus3ds::PARTY) Menus3ds::PartyCursor().ok = false;
             Menus3ds::Layout(g_mScreen, area, g_bt.game == Battle::G_XY, g_marks.Recent(Menus3ds::CHOICES_XY0), choiceLeft, choiceRows, g_mPieces, g_mButtons);
         }
         const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));

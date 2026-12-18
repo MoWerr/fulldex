@@ -250,7 +250,45 @@ inline void World(Canvas& c, float rows)
 // ---- the party: the six slots three across and two down, the chosen one with the game's red corners, the Switch and
 // Item buttons and the back arrow in the lower right corner, no X (James chose C, rounded). Every slot keeps its size
 // here (the built games raise the chosen one where they can measure the cursor's draws).
-constexpr float PARTY_SLOTS[6][4] = { { 0, 5, 160, 66 }, { 163, 20, 155, 55 }, { 2, 74, 156, 57 }, { 163, 83, 155, 56 }, { 2, 138, 156, 57 }, { 163, 147, 155, 56 } };
+// where the game's red cursor corners are on the bottom screen (min x, min y, max x, max y), read from its pixels a few
+// times a second while the party is up: the chosen slot is raised (bigger and moved) and is cut there (ok: read)
+struct Cursor { bool ok = false; float b[4] = {}; };
+inline Cursor& PartyCursor() { static Cursor c; return c; }
+// the cursor's corners in the bottom screen's pixels (320 x 240 RGB, top row first): the game's red (X and Y's a dark
+// red, Omega Ruby and Alpha Sapphire's pure), found near all four corners of one slot (so a red symbol, a Pokemon's
+// colours or the background's stripes do not count), the box round the red near those corners; false when no slot has
+// them all
+inline bool MeasureCursor(const uint8_t* px, const float (*slots)[4], int count, float out[4])
+{
+    if (!px) return false;
+    auto red = [&](int x, int y)
+    {
+        const uint8_t* p = px + (y * 320 + x) * 3;
+        return p[0] > 170 && ((p[1] < 45 && p[2] < 45) || (p[1] < 80 && std::abs(p[1] - p[2]) < 14 && p[0] - p[1] > 110));
+    };
+    for (int i = 0; i < count; i++)
+    {
+        const float* sl = slots[i];
+        const int cx[2] = { (int)sl[0], (int)(sl[0] + sl[2]) }, cy[2] = { (int)sl[1], (int)(sl[1] + sl[3]) };
+        int x0 = 320, y0 = 240, x1 = -1, y1 = -1, corners = 0;
+        for (int k = 0; k < 4; k++)
+        {
+            int n = 0;
+            for (int y = std::max(0, cy[k / 2] - 14); y <= std::min(204, cy[k / 2] + 14); y++)
+                for (int x = std::max(0, cx[k % 2] - 14); x <= std::min(319, cx[k % 2] + 14); x++)
+                    if (red(x, y)) { n++; x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+            if (n >= 6) corners++;
+        }
+        if (corners == 4 && x1 - x0 > 100 && y1 - y0 > 30)
+        {
+            out[0] = (float)x0; out[1] = (float)y0; out[2] = (float)x1; out[3] = (float)y1;
+            return true;
+        }
+    }
+    return false;
+}
+
+constexpr float PARTY_SLOTS[6][4] = { { 0, 5, 160, 66 }, { 163, 17, 155, 58 }, { 2, 74, 156, 57 }, { 163, 83, 155, 56 }, { 2, 138, 156, 57 }, { 163, 147, 155, 56 } };
 inline void Party(Canvas& c)
 {
     c.Put(BOTTOM, { 300, 120, 1, 1 }, { 0, 0, 1280, 720 });
@@ -258,6 +296,20 @@ inline void Party(Canvas& c)
     for (int i = 0; i < 6; i++)
     {
         const float* slot = PARTY_SLOTS[i];
+        // (the chosen slot, raised: cut where the cursor's corners are, the pill just inside them)
+        float raised[4];
+        static const float slot0[4] = { 2, 7, 156, 57 }; // (the first slot not chosen: PARTY_SLOTS has it raised, as it starts)
+        const Cursor& cu = PartyCursor();
+        bool chosen = !cu.ok;
+        if (cu.ok && i == 0) slot = slot0;
+        const float mx = (cu.b[0] + cu.b[2]) / 2, my = (cu.b[1] + cu.b[3]) / 2;
+        if (cu.ok && mx >= slot[0] - 4 && mx <= slot[0] + slot[2] + 4 && my >= slot[1] - 6 && my <= slot[1] + slot[3] + 6)
+        {
+            raised[0] = std::max(0.0f, cu.b[0] + 1); raised[1] = std::max(0.0f, cu.b[1] - 4);
+            raised[2] = std::min(320.0f, cu.b[2] - 1) - raised[0]; raised[3] = cu.b[3] - cu.b[1] + 7;
+            slot = raised;
+            chosen = true;
+        }
         const float column = (float)(i % 3), row = (float)(i / 3);
         const float w = slot[2] * s, h = slot[3] * s;
         const float x = x0 + column * (cw + 16) + (cw - w) / 2, y = 120 + row * (ch + 20) + (ch - h) / 2;
@@ -266,7 +318,20 @@ inline void Party(Canvas& c)
         const float inx = 6, iny = 5;
         const float bf[4] = { slot[0] - inx, slot[1] - iny, slot[2] + 2 * inx, slot[3] + 2 * iny };
         const float bt[4] = { x - inx * s, y - iny * s, w + 2 * inx * s, h + 2 * iny * s };
-        c.Brackets(bf, bt);
+        if (chosen && cu.ok)
+        {
+            // (the cursor read: its four corners alone, each a small square where the red is, at the slot's scale, so
+            // nothing of the background round the slot comes with them)
+            const float q = 15;
+            const float cs[4][2] = { { cu.b[0] - 1, cu.b[1] - 1 }, { cu.b[2] + 1 - q, cu.b[1] - 1 }, { cu.b[0] - 1, cu.b[3] + 1 - q }, { cu.b[2] + 1 - q, cu.b[3] + 1 - q } };
+            for (const auto& k : cs)
+            {
+                const float f[4] = { k[0], k[1], q, q };
+                const float t[4] = { x + (k[0] - slot[0]) * s, y + (k[1] - slot[1]) * s, q * s, q * s };
+                c.Brackets(f, t);
+            }
+        }
+        else if (chosen) c.Brackets(bf, bt);
     }
     const float back[4] = { 282.5f, 211, 25.5f, 27 };
     const float pills[2][4] = { { 12.5f, 212.5f, 56, 25.5f }, { 82.5f, 212.5f, 55, 25.5f } };
