@@ -395,7 +395,8 @@ inline bool& PopupNativeDs() { static bool b = false; return b; }
 inline bool NativeDsDecompCode(const std::string& c) { return c.size() == 4 && (!c.compare(0, 3, "IPK") || !c.compare(0, 3, "IPG") || !c.compare(0, 3, "CPU")) && strchr("EFDIS", c[3]); }
 // (and English Emerald: its native PC program, from pokeemerald-multiplatform with Emerald 3DS 0.4.0's 3D world,
 // built on this PC from the player's ROM: Put On This PC only, n3ds_setup.h kind 6; Windows)
-inline bool NativeGbaBuildable(const Game& g) { return g.platform == GBA && g.code == "BPEE" && !g.comingSoon && !g.hack; }
+// (English Emerald native: not in 1.9.4, its kit is not published yet; true here brings back its Put On rows)
+inline bool NativeGbaBuildable(const Game& g) { (void)g; return false; }
 inline bool& PopupNativePc() { static bool b = false; return b; }
 inline bool NativeDsBuildable(const Game& g) { return g.platform == DS && ((g.code.size() == 4 && (!g.code.compare(0, 3, "IRB") || !g.code.compare(0, 3, "IRA")) && strchr("OFDIS", g.code[3])) || NativeDsDecompCode(g.code)) && !g.comingSoon && !g.hack; }
 // (and Put On This PC after it, item 9 for these games: the native Windows program, built on this PC; PC_NATIVE)
