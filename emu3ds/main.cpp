@@ -1421,6 +1421,8 @@ int main(int argc, char** argv)
     // (the battle buttons: the textures that tell a battle's menus apart, watched for in the games battle.h knows)
     g_battleOn = Battle::Knows(g_id) && core.fulldex_watch && core.fulldex_seen && core.fulldex_tick;
     g_bt.game = Battle::GameOf(g_id);
+    g_bt.sm = g_id == "0004000000164800" || g_id == "0004000000175E00";
+    UsScene::Sm() = g_bt.sm;
     // (and the X menu's, in the games xmenu3ds.h knows: X and Y, Omega Ruby and Alpha Sapphire, Ultra Sun and Ultra Moon; Sun and
     // Moon's own X menu is laid out otherwise and drawn with other textures, so it stays the touch screen in the corner)
     {
@@ -2137,6 +2139,7 @@ int main(int argc, char** argv)
                     const bool choose = Joypad(RETRO_DEVICE_ID_JOYPAD_A) || Fd::T().down, back = Joypad(RETRO_DEVICE_ID_JOYPAD_B);
                     const Battle::Frame fr { now, last, times, core.fulldex_bottom_count ? core.fulldex_bottom_count() : 99, choose && !chooseWas, back && !backWas };
                     chooseWas = choose; backWas = back;
+                    g_bt.inBattle = Fd::M().inBattle;
                     g_bt.Update(fr);
                     if (g_bt.game != Battle::G_USUM && (g_bt.menu != was || g_bt.show != shown))
                         Log("[emu3ds] battle: %s, %s (%u textures, frame %llu)\n", Battle::Name(g_bt.menu), g_bt.show == Battle::BUTTONS ? "its buttons" : g_bt.show == Battle::HIDE ? "nothing shown" : "the whole bottom screen", g_bt.count, (unsigned long long)now);

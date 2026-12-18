@@ -68,6 +68,8 @@ inline Game GameOf(const std::string& id)
     if (id == "000400000011C400" || id == "000400000011C500") return G_ORAS;
     if (id == "0004000000055D00" || id == "0004000000055E00") return G_XY;
     if (id == "00040000001B5000" || id == "00040000001B5100") return G_USUM;
+    // (Sun and Moon: their battles laid out as Ultra Sun and Moon's, as the built games: the same screens, read the same way)
+    if (id == "0004000000164800" || id == "0004000000175E00") return G_USUM;
     return G_NONE;
 }
 inline bool Knows(const std::string& id) { return GameOf(id) != G_NONE; }
@@ -98,6 +100,8 @@ constexpr Mask M_FIGHT { 246, 111, 73, 21, { 267, 114, 277, 116 }, { 286, 113, 3
 constexpr Mask M_MON_T { 0, 111, 76, 19, { 29, 116, 40, 119 }, { 57, 116, 34, 118 }, { 32, 118, 71, 120 }, { 0, 0 } };
 constexpr Mask M_MON_W { 0, 93, 71, 17, { 57, 97, 66, 99 }, { 39, 98, 62, 99 }, { 33, 95, 6, 101 }, { 0, 0 } };
 constexpr Mask M_BAG { 0, 178, 36, 16, { 11, 181, 29, 183 }, { 16, 182, 15, 183 }, { 4, 183, 25, 184 }, { 0, 0 } };
+// (Sun and Moon's BAG label sits elsewhere on its plate)
+constexpr Mask M_BAG_SM { 17, 177, 34, 17, { 22, 182, 25, 183 }, { 27, 181, 33, 181 }, { 22, 186, 29, 188 }, { 0, 0 } };
 constexpr Mask M_RUN { 139, 218, 40, 17, { 149, 223, 158, 224 }, { 152, 222, 163, 223 }, { 143, 220, 171, 221 }, { 0, 0 } };
 constexpr Mask M_ZPOW { 0, 158, 86, 20, { 48, 164, 27, 166 }, { 65, 163, 51, 165 }, { 5, 160, 78, 162 }, { 0, 0 } };
 constexpr Mask M_ZEMB { 0, 82, 111, 68, { 52, 108, 33, 114 }, { 53, 83, 36, 95 }, { 88, 117, 39, 125 }, { 3, 106 } };
@@ -139,6 +143,8 @@ struct Tracker
     UsScene::Reader reader;
     UsScene::Scene scene;
     bool sceneOn = false;  // a battle of theirs is on: the bottom screen read back
+    bool sm = false;       // Sun and Moon (laid out as Ultra Sun and Moon)
+    bool inBattle = false; // the battle's module is loaded (Sun and Moon: their own textures are not watched, so this says a battle is on)
     uint64_t usSeen = 0;
     int lastSel = -1; uint64_t lastSelAt = 0;
 
@@ -236,7 +242,7 @@ struct Tracker
         {
             // their battles: read back while one of the battle's own textures has been drawn in the last minute
             for (int m : { M_COMMANDS_US, M_MOVES_US, M_COMMANDS, M_MOVES, M_MOVES_PANELS }) usSeen = std::max(usSeen, Seen(m));
-            sceneOn = usSeen != 0 && now - usSeen <= 3600;
+            sceneOn = sm ? inBattle : usSeen != 0 && now - usSeen <= 3600;
             return; // (the scene is read in SceneFrom, with the read-back)
         }
         const Menu m = game == G_XY ? MenuXY() : MenuORAS();
@@ -673,7 +679,7 @@ inline void SceneCommands(Tracker& t, const UsScene::Scene& sc, float u, float l
         {
         case KBAG:
             d.PanDraw(p, Body::MakeFit(F_BAG), true, nullptr);
-            d.LabelUs(M_BAG, cx, cy, 1.45f * u, true, 3, 1.5f, ALWAYS);
+            d.LabelUs(t.sm ? M_BAG_SM : M_BAG, cx, cy, 1.45f * u, true, 3, 1.5f, ALWAYS);
             d.Btn(p.x, p.y, p.w, p.h, 30, 150);
             break;
         case KRUN:

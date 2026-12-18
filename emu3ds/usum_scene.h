@@ -30,6 +30,11 @@ struct Scene
 struct Pt { int x, y, r, g, b; };
 static const Pt PT_ARENA[8] = { { 37, 1, 8, 109, 149 }, { 33, 9, 49, 193, 221 }, { 25, 2, 34, 190, 222 }, { 38, 13, 16, 157, 197 }, { 286, 9, 49, 193, 221 }, { 280, 0, 8, 106, 149 }, { 293, 3, 65, 205, 230 }, { 281, 23, 126, 219, 255 } };
 static const Pt PT_ARENA_DIM[8] = { { 38, 0, 2, 31, 44 }, { 4, 10, 29, 46, 75 }, { 12, 2, 32, 45, 72 }, { 12, 10, 30, 47, 71 }, { 289, 3, 2, 33, 44 }, { 280, 3, 2, 32, 46 }, { 296, 3, 63, 75, 75 }, { 317, 20, 75, 74, 75 } };
+// Sun and Moon: the same points of their commands' backdrop, lit and darkened (sampled from Sun's commands and move list)
+static const Pt PT_ARENA_SM[8] = { { 37, 1, 171, 224, 252 }, { 33, 9, 168, 223, 252 }, { 25, 2, 170, 223, 252 }, { 38, 13, 169, 223, 252 }, { 286, 9, 148, 189, 251 }, { 280, 0, 180, 226, 252 }, { 293, 3, 150, 189, 252 }, { 281, 23, 170, 223, 252 } };
+static const Pt PT_ARENA_DIM_SM[8] = { { 38, 0, 50, 66, 74 }, { 4, 10, 49, 65, 74 }, { 12, 2, 50, 66, 74 }, { 12, 10, 49, 65, 74 }, { 289, 3, 44, 56, 74 }, { 280, 3, 44, 56, 74 }, { 296, 3, 44, 56, 74 }, { 317, 20, 50, 66, 74 } };
+// Sun and Moon are read too (their battles laid out as Ultra Sun and Moon's): set by main.cpp
+inline bool& Sm() { static bool sm = false; return sm; }
 static const Pt PT_WAIT[10] = { { 59, 0, 160, 168, 250 }, { 53, 1, 163, 154, 253 }, { 275, 1, 158, 158, 255 }, { 260, 2, 173, 189, 255 }, { 56, 238, 134, 150, 241 }, { 50, 238, 124, 132, 239 }, { 277, 239, 123, 164, 247 }, { 268, 239, 140, 165, 255 }, { 131, 135, 222, 246, 197 }, { 186, 101, 231, 239, 222 } };
 static const Pt PT_RUN[8] = { { 128, 221, 79, 236, 236 }, { 194, 212, 72, 236, 236 }, { 133, 221, 71, 233, 236 }, { 125, 224, 71, 232, 230 }, { 137, 223, 71, 232, 230 }, { 121, 222, 79, 236, 229 }, { 198, 213, 79, 242, 229 }, { 130, 225, 71, 229, 230 } };
 static const Pt PT_BACK[8] = { { 11, 222, 255, 255, 255 }, { 4, 221, 107, 190, 255 }, { 17, 222, 189, 227, 255 }, { 23, 222, 107, 190, 255 }, { 32, 221, 254, 247, 240 }, { 35, 230, 255, 255, 255 }, { 15, 231, 231, 247, 255 }, { 0, 231, 74, 182, 255 } };
@@ -92,7 +97,7 @@ struct Bottom
     }
 };
 
-enum Kind { K_FIGHT, K_FIGHT2, K_GOLD, K_BAG, K_BRIGHT, K_RED, K_TABBLUE, K_PURPLE, K_ORANGE, K_ORANGE2 };
+enum Kind { K_FIGHT, K_FIGHT2, K_GOLD, K_BAG, K_BAGSM, K_BRIGHT, K_RED, K_TABBLUE, K_PURPLE, K_ORANGE, K_ORANGE2 };
 inline bool PxIs(int kind, const int c[3])
 {
     const int r = c[0], g = c[1], b = c[2];
@@ -102,6 +107,7 @@ inline bool PxIs(int kind, const int c[3])
     case K_FIGHT2: return r > 150 && g < r - 40;
     case K_GOLD: return r > 200 && g > 160 && b < 120;
     case K_BAG: return r > 220 && g > 120 && g < 235 && b < 100;
+    case K_BAGSM: return r > 130 && g > 100 && b < 60 && std::abs(r - g) < 70; // (Sun and Moon's BAG: olive yellow)
     case K_ORANGE: return r > 230 && g > 120 && g < 190 && b < 90;
     case K_ORANGE2: return r > 220 && g > 60 && g < 160 && b < 100;
     case K_BRIGHT: return r + g + b > 450;
@@ -140,6 +146,17 @@ inline bool InHex(int i, float x, float y)
 inline int CmdRead(const Bottom& b, bool bag, bool back)
 {
     auto avg = [&](int x0, int y0, int x1, int y1) { float t = 0, n = 0; for (int y = y0; y < y1; y += 2) for (int x = x0; x < x1; x += 2) { t += b.lum(x, y); n++; } return t / n * 255; };
+    // Sun and Moon: their lettering rests brighter and hardly pulses; the game's red arrow by FIGHT says it is chosen
+    if (Sm())
+    {
+        if (b.redIn(232, 104, 258, 132)) return 0;
+        std::vector<float> lift;
+        if (bag) lift = { -1e30f, avg(140, 212, 180, 234) - 110.5f, avg(4, 66, 48, 90) - 153.5f, avg(8, 138, 52, 172) - 158.5f };
+        else lift = { -1e30f, avg(140, 212, 180, 234) - 110.5f, avg(10, 95, 40, 125) - 135 };
+        int i = 0; float m = -1e30f;
+        for (int k = 0; k < (int)lift.size(); k++) if (lift[k] > m) { m = lift[k]; i = k; }
+        return m > 6 ? i : -1;
+    }
     const float fight = avg(270, 100, 310, 140) - 93, run = avg(140, 212, 180, 234) - 93;
     std::vector<float> lift;
     if (bag) lift = { fight, run, avg(4, 66, 48, 90) - 173.3f, avg(8, 138, 52, 172) - 195.4f };
@@ -281,7 +298,8 @@ inline Scene ReadScene(const Bottom& b)
     auto white = [&](const int p[][2], int n) { int c = 0; for (int i = 0; i < n; i++) { int v[3]; b.px(p[i][0], p[i][1], v); if (v[0] >= 200 && v[1] >= 200 && v[2] >= 200) c++; } return c; };
     if (white(MI_PT, 16) * 8 >= 16 * 7) { s.state = MOVEINFO; return s; }
     if (white(MZ_PT, 16) * 16 >= 16 * 15) { s.state = MOVEINFO; s.zinfo = true; return s; }
-    const float lit = b.ptsFrac(PT_ARENA, 8, 0, 0, 36), dim = b.ptsFrac(PT_ARENA_DIM, 8, 0, 0, 36), back = b.ptsFrac(PT_BACK, 8, 0, 0, 36);
+    const float lit = std::max(b.ptsFrac(PT_ARENA, 8, 0, 0, 36), b.ptsFrac(PT_ARENA_SM, 8, 0, 0, 36));
+    const float dim = std::max(b.ptsFrac(PT_ARENA_DIM, 8, 0, 0, 36), b.ptsFrac(PT_ARENA_DIM_SM, 8, 0, 0, 36)), back = b.ptsFrac(PT_BACK, 8, 0, 0, 36);
     if (dim >= 0.75f && back >= 0.75f)
     {
         int nb = 0;
@@ -328,13 +346,14 @@ inline Scene ReadScene(const Bottom& b)
     {
         if (b.ptsFrac(PT_YESNO, 10, 0, 0, 36) >= 0.8f) s.state = YESNO;
         else if (b.maskOk(MP_FIGHT, 0.12f)) s.state = COMMANDS;
+        else if (Sm()) s.state = IDLE; // (Sun and Moon: their darkened backdrop alone, the battle's start or a move playing, is a wait)
     }
     else if (b.ptsFrac(PT_WAIT, 10, 0, 0, 30) >= 0.8f) s.state = IDLE;
     else if (lit >= 0.75f)
         s.state = b.regionFrac(262, 36, 316, 76, K_FIGHT) >= 0.2f && b.regionFrac(262, 160, 316, 200, K_FIGHT2) >= 0.2f ? COMMANDS : IDLE;
     if (s.state == COMMANDS)
     {
-        s.bag = b.regionFrac(5, 135, 55, 175, K_BAG) >= 0.5f;
+        s.bag = b.regionFrac(5, 135, 55, 175, K_BAG) >= 0.5f || (Sm() && b.regionFrac(5, 135, 55, 175, K_BAGSM) >= 0.5f);
         s.ball = b.regionFrac(27, 19, 38, 30, K_ORANGE) >= 0.3f;
         s.weather = b.regionFrac(128, 8, 191, 18, K_TABBLUE) >= 0.5f;
         s.run = b.ptsFrac(PT_RUN, 8, 0, 0, 36) >= 0.5f;
