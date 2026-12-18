@@ -172,6 +172,7 @@ static PFN_DeleteSync pDeleteSync;
 #include "fdmenu.h"
 #include "battle.h"
 #include "xmenu3ds.h"
+#include "menus3ds.h"
 #include "battle_gl.h"
 #include "scene3ds.h"
 extern "C" {
@@ -374,6 +375,15 @@ static XMenu3ds::State g_xm;
 static int g_watchN = 0, g_xmAt = 0;
 static bool g_xmModule = false;
 static XMenu3ds::Key g_xmKey = XMenu3ds::K_NONE;
+// (the other in-game menus on the one screen, menus3ds.h: Omega Ruby, Alpha Sapphire, X and Y. Their textures are watched
+// after the X menu's, from g_mAt; the modules the game has loaded; the menu up and when each mark was last seen)
+static bool g_mOn = false;
+static int g_mAt = 0;
+static std::vector<std::string> g_modules;
+static Menus3ds::Screen g_mScreen = Menus3ds::NONE;
+static bool g_mRecent[Menus3ds::MARKS] = {};
+static std::vector<Menus3ds::Piece> g_mPieces;
+static std::vector<Menus3ds::Button> g_mButtons;
 static bool g_bTap = false;
 struct ButtonTap { double at; int index; bool done; };
 static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tapped at t)
@@ -458,6 +468,30 @@ static void Present()
             const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
             XMenu3ds::Layout(g_xm, area, g_bPieces, g_bButtons);
         }
+        // (the other in-game menus on the one screen: their pieces in place of both screens, menus3ds.h)
+        g_mPieces.clear(); g_mButtons.clear();
+        const bool mcut = g_mScreen != Menus3ds::NONE && !xcut && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && MenuGL::Init(Log);
+        if (mcut)
+        {
+            const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
+            // (the party's choices: where the game draws them this time, read from the bottom screen a few times a second)
+            static float choiceLeft = 220; static int choiceRows = 6; static Uint32 choiceAt = 0;
+            if (g_mScreen == Menus3ds::CHOICES_UP && SDL_GetTicks() - choiceAt >= 200 && BattleGL::Init(Log))
+            {
+                choiceAt = SDL_GetTicks();
+                // (a new reading taken once read twice alike, as the buttons come up)
+                static float seenLeft = -1; static int seenRows = -1;
+                const float wl = choiceLeft; const int wr = choiceRows;
+                const uint8_t* rb = BattleGL::ReadBack(live);
+                float nl = wl; int nr = wr;
+                const bool read = Menus3ds::MeasureChoices(rb, nl, nr);
+                if (read && nl == seenLeft && nr == seenRows) { choiceLeft = nl; choiceRows = nr; }
+                if (read) { seenLeft = nl; seenRows = nr; }
+                if (wl != choiceLeft || wr != choiceRows)
+                    Log("[emu3ds] menu: the party's choices from x %.1f, %d of them\n", choiceLeft, choiceRows);
+            }
+            Menus3ds::Layout(g_mScreen, area, g_bt.game == Battle::G_XY, g_mRecent[Menus3ds::CHOICES_XY0], choiceLeft, choiceRows, g_mPieces, g_mButtons);
+        }
         const bool hideBottom = merged && (g_bt.show == Battle::HIDE || (g_bt.show == Battle::BUTTONS && g_bPieces.empty()));
         // (one screen: the touch screen over the corner is left out while it is blank (black), as while an Egg hatches
         // or a battle opens, so it hides none of the top screen's own words, such as a YES / NO; read 7 times a second,
@@ -474,7 +508,12 @@ static void Present()
             blankRuns = blank ? blankRuns + 1 : 0;
             if (bottomBlank != (blankRuns >= 2)) { bottomBlank = blankRuns >= 2; Log("[emu3ds] the touch screen %s\n", bottomBlank ? "blank: left out" : "shown again"); }
         }
-        if (hideBottom) screen(g_screens.top, top, false);
+        if (mcut && !g_mPieces.empty())
+        {
+            const MenuGL::Screen mt { g_tex, 0, 480 * kk, 400 * kk, 240 * kk }, mb { g_tex, 40 * kk, 240 * kk, 320 * kk, 240 * kk };
+            MenuGL::Draw(ww, wh, g_mPieces, mt, mb, (float)kk, Fd::S().smooth);
+        }
+        else if (hideBottom) screen(g_screens.top, top, false);
         else if ((merged || xcut) && !g_bPieces.empty())
         {
             // (X and Y's and Omega Ruby and Alpha Sapphire's X menu: the world without the top screen's "look down" bar, its
@@ -1357,6 +1396,9 @@ int main(int argc, char** argv)
             for (uint64_t h : XMenu3ds::X_ICONS) { hashes.push_back(h); sizes.push_back(32); sizes.push_back(32); }
             hashes.push_back(XMenu3ds::XMENU_US); sizes.push_back(32); sizes.push_back(64);
         }
+        g_mAt = (int)hashes.size();
+        g_mOn = g_xm.kind == XMenu3ds::XY;
+        if (g_mOn) for (const Menus3ds::Watch& w : Menus3ds::Watched()) { hashes.push_back(w.hash); sizes.push_back(w.w); sizes.push_back(w.h); }
         g_watchN = (int)hashes.size();
         core.fulldex_watch(hashes.data(), sizes.data(), g_watchN);
         Log("[emu3ds] battle buttons and X menu: watching %d textures\n", g_watchN);
@@ -1771,6 +1813,11 @@ int main(int argc, char** argv)
                 if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && g_bTap) { t.down = false; g_bTap = false; continue; }
                 if (e.type == SDL_MOUSEMOTION && g_bTap) continue;
                 float bx = 0, by = 0;
+                if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && !g_mButtons.empty() && Menus3ds::Touched(g_mButtons, px, py, bx, by))
+                {
+                    t.down = true; t.u = bx / 320; t.v = by / 240; g_bTap = true;
+                    continue;
+                }
                 if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && Battle::Touched(g_bButtons, px, py, bx, by))
                 {
                     t.down = true; t.u = bx / 320; t.v = by / 240; g_bTap = true;
@@ -1876,6 +1923,7 @@ int main(int argc, char** argv)
                     {
                         const char* want = g_xm.kind == XMenu3ds::XY ? "DllField" : "FieldMenu";
                         g_xmModule = std::find(scene.names.begin(), scene.names.end(), want) != scene.names.end();
+                        g_modules = scene.names;
                     }
                     if (scene.known && !wasKnown)
                     {
@@ -1906,8 +1954,8 @@ int main(int argc, char** argv)
                 }
                 core.run();
                 framesRun++;
-                uint64_t last[64] = {};
-                uint32_t times[64] = {};
+                uint64_t last[128] = {};
+                uint32_t times[128] = {};
                 uint64_t now = 0;
                 if (g_watchN > 0)
                 {
@@ -1917,6 +1965,18 @@ int main(int argc, char** argv)
                     {
                         const bool was = g_xm.up;
                         g_xm.Update(now, last + g_xmAt, g_xmModule, Fd::M().inBattle);
+                        if (g_mOn)
+                        {
+                            // (the other menus: the marks seen in the last few frames, and the menu the modules and marks say is up)
+                            for (bool& r : g_mRecent) r = false;
+                            const auto& w = Menus3ds::Watched();
+                            for (size_t j = 0; j < w.size() && g_mAt + (int)j < g_watchN; j++)
+                                if (last[g_mAt + j] && now - last[g_mAt + j] <= 6) g_mRecent[w[j].mark] = true;
+                            const Menus3ds::Screen ws = g_mScreen;
+                            auto has = [](const char* n) { return std::find(g_modules.begin(), g_modules.end(), n) != g_modules.end(); };
+                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : Menus3ds::Pick(has, [](int m) { return g_mRecent[m]; }, g_bt.game == Battle::G_XY);
+                            if (g_mScreen != ws) Log("[emu3ds] menu: %s (frame %llu)\n", Menus3ds::Name(g_mScreen), (unsigned long long)now);
+                        }
                         if (g_xm.up != was) Log("[emu3ds] X menu: %s (%d buttons, frame %llu)\n", g_xm.up ? "up, its buttons cut out" : "gone", g_xm.kind == XMenu3ds::XY ? g_xm.Count() : 8, (unsigned long long)now);
                     }
                 }
