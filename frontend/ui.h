@@ -305,7 +305,7 @@ struct Menu
         std::vector<Pocket> pockets;
         // (BAG's items in the pocket shown, P_CITEM: what the game says of each, how many, and
         // which of the party hold one.)
-        struct BagItem { std::string name, desc, pocket; int quantity = 0; std::vector<int> heldBy; std::vector<uint32_t> icon; }; // (icon: 32 x 32 from the ROM, or none)
+        struct BagItem { std::string name, desc, pocket; int quantity = 0; std::vector<int> heldBy; std::vector<uint32_t> icon; bool usable = false; }; // (icon: 32 x 32 from the ROM, or none; usable: used from the menu, so not "view only")
         std::vector<BagItem> bag;
         // (POKEDEX's entries as listed, P_CDEXMON: number, types, seen or caught, the Pokedex's
         // words, base stats, abilities, how it evolves, its icon from the ROM.)

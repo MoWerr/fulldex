@@ -1349,7 +1349,7 @@ inline void ItemSummary(Canvas& c, const Menu::CompanionView& cv, const Menu::Co
         }
         y += K(56);
     }
-    if (bottom - y > K(28)) T(c, x0, bottom - K(6), "View only: use items through the game.", K(15), GlassHint, false, false);
+    if (!item.usable && bottom - y > K(28)) T(c, x0, bottom - K(6), "View only: use items through the game.", K(15), GlassHint, false, false);
 }
 
 // POKEDEX's summary of one entry (P_CDEXMON): its icon, number, types and whether seen or caught;

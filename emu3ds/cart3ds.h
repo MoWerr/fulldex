@@ -12,6 +12,7 @@
 #include <map>
 #include <filesystem>
 #include "icons3ds_tables.h"
+#include "item_icons3ds.h"
 
 namespace Cart3ds
 {
@@ -192,6 +193,7 @@ struct Data
     std::vector<int> machines;                    // (machine index -> move: TM01.. then the HMs, the personal bits' order)
     std::vector<uint8_t> moveTypes;               // (each move's type, the games' numbers: 0 Normal .. 17 Fairy; 0xFF unknown)
     std::vector<std::vector<uint8_t>> icons;      // (the box icons, packed as the cart keeps them: Icon() unpacks one)
+    std::vector<std::vector<uint8_t>> itemIcons;  // (the items' icons, packed as the cart keeps them: ItemIcon() unpacks one)
     bool ultra = false;                           // (Ultra Sun / Ultra Moon: their own icons' order)
 };
 
@@ -264,6 +266,7 @@ inline const Data& Load(const std::string& rom, uint64_t titleId)
     }
     d.ultra = titleId == 0x00040000001B5000ull || titleId == 0x00040000001B5100ull;
     d.icons = Garc(img.File(d.family == F_XY ? "a/0/9/3" : d.family == F_ORAS ? "a/0/9/1" : "a/0/6/2"));
+    d.itemIcons = Garc(img.File(d.family == F_XY ? "a/0/9/4" : d.family == F_ORAS ? "a/0/9/2" : "a/0/6/1"));
     d.ok = d.personal.size() > 700 && !d.levelUp.empty();
     return d;
 }
@@ -383,6 +386,58 @@ inline std::vector<uint32_t> Icon(const Data& d, int species, int form, bool fem
     }
     return {};
 }
+// ---- an item's icon from the cart, 32 x 32 ARGB (empty: none). X / Y and Omega Ruby / Alpha Sapphire keep them as
+// CLIM images of 16 or 256 colours, 32 x 32 in 8 x 8 tiles; Sun / Moon as FLIM images, 32 x 32 colours turned a quarter.
+// A machine (moveType >= 0) shows its move's type's disc, as the games' bags do (hm: an HM's).
+inline std::vector<uint32_t> ItemIcon(const Data& d, int item, int moveType = -1, bool hm = false)
+{
+    using namespace ItemIcons3ds;
+    if (d.family == F_NONE) return {};
+    const bool xy = d.family == F_XY, oras = d.family == F_ORAS, us = d.family == F_SM && d.ultra;
+    int f = -1;
+    if (moveType >= 0 && moveType < 18)
+        f = (hm ? (xy ? kXYHm : oras ? kORASHm : us ? kUSUMHm : kSMHm) : (xy ? kXYTm : oras ? kORASTm : us ? kUSUMTm : kSMTm))[moveType];
+    else
+    {
+        const uint16_t* t = xy ? kXY : oras ? kORAS : us ? kUSUM : kSM;
+        const int n = xy ? kXYCount : oras ? kORASCount : us ? kUSUMCount : kSMCount;
+        if (item > 0 && item < n && t[item] != 0xFFFF) f = t[item];
+    }
+    if (f < 0 || f >= (int)d.itemIcons.size()) return {};
+    const std::vector<uint8_t> b = Lz11(d.itemIcons[f]);
+    if (b.size() < 0x40) return {};
+    auto c5551 = [](uint16_t v) -> uint32_t
+    {
+        if (!(v & 1)) return 0;
+        const uint32_t r = ((v >> 11) & 31) * 255 / 31, g = ((v >> 6) & 31) * 255 / 31, bl = ((v >> 1) & 31) * 255 / 31;
+        return 0xFF000000u | r << 16 | g << 8 | bl;
+    };
+    auto tiled = [](int x, int y) { int m = 0; for (int k = 0; k < 3; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return ((y / 8) * 4 + x / 8) * 64 + m; };
+    std::vector<uint32_t> out(32 * 32, 0);
+    const char* tail = (const char*)&b[b.size() - 0x28];
+    if (!memcmp(tail, "CLIM", 4))
+    {
+        const int count = U16(&b[2]);
+        if (U16(&b[0]) != 2 || count < 1 || count > 256 || 4 + 2 * count + (count <= 16 ? 512 : 1024) > (int)b.size()) return {};
+        const int start = 4 + 2 * count;
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                const int i = tiled(x, y);
+                int v = count <= 16 ? (i & 1 ? b[start + i / 2] & 15 : b[start + i / 2] >> 4) : b[start + i];
+                if (v >= count) v = count - 1;
+                out[y * 32 + x] = c5551(U16(&b[4 + 2 * v]));
+            }
+        return out;
+    }
+    if (!memcmp(tail, "FLIM", 4) && b.size() >= 2048)
+    {
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++) out[y * 32 + x] = c5551(U16(&b[2 * tiled(31 - y, x)]));
+        return out;
+    }
+    return {};
+}
 // (a Gen 6 / 7 text file's lines, UTF-8; the game's variables left out)
 inline std::vector<std::string> TextLines(const std::vector<uint8_t>& f)
 {
@@ -416,6 +471,36 @@ inline std::vector<std::string> TextLines(const std::vector<uint8_t>& f)
         out.push_back(s);
     }
     return out;
+}
+// (the games' language number for FullDex's language code, and the text archive it reads: X / Y a/0/7/3..,
+// Omega Ruby / Alpha Sapphire a/0/7/2.., Sun / Moon a/0/3/1..)
+inline std::string TextArchive(Family f, const std::string& lang)
+{
+    const int l = lang.compare(0, 2, "ja") == 0 ? 1 : lang.compare(0, 2, "fr") == 0 ? 3 : lang.compare(0, 2, "it") == 0 ? 4
+        : lang.compare(0, 2, "de") == 0 ? 5 : lang.compare(0, 2, "es") == 0 ? 7 : lang.compare(0, 2, "ko") == 0 ? 8 : 2;
+    static const int xy[9] = { 0, 3, 4, 5, 6, 7, 0, 8, 9 }, oras[9] = { 0, 2, 3, 4, 5, 6, 0, 7, 8 }, sm[9] = { 0, 1, 2, 3, 4, 5, 0, 6, 7 };
+    const int* t = f == F_XY ? xy : f == F_ORAS ? oras : sm;
+    return std::string(f == F_SM ? "a/0/3/" : "a/0/7/") + std::to_string(t[l]);
+}
+// ---- what the game says of each item (its bag's words), read once: X / Y's text file 99, Omega Ruby / Alpha Sapphire's
+// 117, Sun / Moon's 35, Ultra Sun / Ultra Moon's 39
+inline const std::vector<std::string>& ItemDescs(const std::string& rom, uint64_t titleId, const std::string& lang)
+{
+    static std::vector<std::string> d;
+    static std::string key;
+    const std::string k = rom + "|" + lang;
+    if (k == key) return d;
+    key = k; d.clear();
+    const Family f = FamilyOf(titleId);
+    if (f == F_NONE) return d;
+    const bool ultra = titleId == 0x00040000001B5000ull || titleId == 0x00040000001B5100ull;
+    const int file = f == F_XY ? 99 : f == F_ORAS ? 117 : ultra ? 39 : 35;
+    Image img;
+    if (!img.Open(rom)) return d;
+    const auto texts = Garc(img.File(TextArchive(f, lang)));
+    if (file < (int)texts.size()) d = TextLines(texts[file]);
+    for (auto& s : d) for (char& c : s) if (c == '\n' || c == '\r') c = ' ';
+    return d;
 }
 struct Places { bool tried = false; std::vector<int> zonePlace; std::vector<std::string> names; };
 inline Places& GetPlaces() { static Places p; return p; }

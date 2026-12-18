@@ -416,6 +416,33 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         g.mons.push_back(card(p));
         for (auto& it : g.items) if (it.kind != GbaGlass::BACK && it.desc.empty()) it.monCard = (int)g.mons.size() - 1;
     };
+    // (a bag's item as BAG's card shows it: its icon from the cart, what the game says of it, how many; a machine its
+    // move's type's disc)
+    auto itemCard = [&](int id, int quantity, const std::string& pocket)
+    {
+        GbaGlass::ItemCard c;
+        const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+        c.name = Item(id); c.quantity = quantity; c.pocket = pocket; c.usable = true;
+        const std::vector<std::string>& descs = Cart3ds::ItemDescs(m.fieldRom, m.fieldTitle, m.lang);
+        if (id > 0 && id < (int)descs.size()) c.desc = descs[id];
+        int type = -1; bool hm = false;
+        const int mi = Cart3ds::MachineOfItem(id, cd.family);
+        if (mi >= 0 && mi < (int)cd.machines.size())
+        {
+            const int mv = cd.machines[mi];
+            type = mv > 0 && mv < (int)cd.moveTypes.size() && cd.moveTypes[mv] < 18 ? cd.moveTypes[mv] : 0;
+            hm = Cart3ds::IsHm(cd.family, mv);
+        }
+        static std::map<int, std::vector<uint32_t>> icons;
+        static const void* iconsOf = nullptr;
+        if (iconsOf != &cd) { icons.clear(); iconsOf = &cd; }
+        const int key = type >= 0 ? -1 - type - (hm ? 100 : 0) : id;
+        auto ic = icons.find(key);
+        if (ic == icons.end()) ic = icons.emplace(key, Cart3ds::ItemIcon(cd, id, type, hm)).first;
+        c.icon = ic->second;
+        return c;
+    };
+    auto pocketName = [&](int k) { return std::string(k == K_MEDICINE ? "MEDICINE" : k == K_BERRIES ? "BERRIES" : k == K_TM ? "TMS AND HMS" : "ITEMS"); };
     auto partyRows = [&]()
     {
         // (each a tall row with its icon: the name, then its level and HP under it)
@@ -450,7 +477,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         heal.disabled = off; g.items.push_back(heal);
         auto party = item("PARTY", GbaGlass::LINK, GbaGlass::IC_PEOPLE, m.fsOk ? std::to_string(st.order.size()) : std::string());
         party.disabled = off; g.items.push_back(party);
-        auto bag = item("BAG", GbaGlass::LINK, GbaGlass::IC_CHIP);
+        auto bag = item("BAG", GbaGlass::LINK, GbaGlass::IC_LOAD);
         bag.disabled = off; g.items.push_back(bag);
         const int egg = m.fsOk ? FirstEgg(st) : -1;
         auto hatch = item("QUICK HATCH", GbaGlass::LINK, GbaGlass::IC_REWIND);
@@ -643,10 +670,14 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     {
         g.title = "BAG";
         const Bag bag(st);
+        const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
         for (int k : { K_MEDICINE, K_BERRIES, K_TM, K_ITEMS })
         {
-            const char* name = k == K_MEDICINE ? "MEDICINE" : k == K_BERRIES ? "BERRIES" : k == K_TM ? "TMS AND HMS" : "ITEMS";
-            g.items.push_back(item(name, GbaGlass::LINK, -1, std::to_string(bag.list(k).size())));
+            // (each pocket with a picture of what it holds, from the cart: a Potion, an Oran Berry, a disc, a Poke Ball)
+            auto it = item(pocketName(k), GbaGlass::LINK, -1, std::to_string(bag.list(k).size()));
+            it.thumb = k == K_TM ? Cart3ds::ItemIcon(cd, 0, 0) : Cart3ds::ItemIcon(cd, k == K_MEDICINE ? 17 : k == K_BERRIES ? 155 : 4);
+            if (!it.thumb.empty()) { it.thumbW = it.thumbH = 32; }
+            g.items.push_back(it);
             g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
         }
         break;
@@ -665,6 +696,8 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
                 const int mv = mi >= 0 && mi < (int)cd.machines.size() ? cd.machines[mi] : 0;
                 auto it = item(Item(e.first), GbaGlass::LINK, -1, mv ? Move(mv) : std::string());
                 it.disabled = !mv;
+                g.bag.push_back(itemCard(e.first, e.second, pocketName(K_TM)));
+                it.itemCard = (int)g.bag.size() - 1;
                 g.items.push_back(it);
                 g.items.back().keyCol = 1000 + e.first; // (which one: an index, not shown)
             }
@@ -674,7 +707,10 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         {
             const bool use = EffectOf(e.first, st.c->gen7).ok, give = CanHold(e.first);
             if (!use && !give) continue;
-            g.items.push_back(item(Item(e.first), GbaGlass::LINK, -1, "x" + std::to_string(e.second)));
+            auto it = item(Item(e.first), GbaGlass::LINK, -1, "x" + std::to_string(e.second));
+            g.bag.push_back(itemCard(e.first, e.second, pocketName(m.fKind)));
+            it.itemCard = (int)g.bag.size() - 1;
+            g.items.push_back(it);
             g.items.back().keyCol = 1000 + (e.first); // (which one: an index, not shown)
         }
         break;
@@ -687,6 +723,9 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         const bool machine = m.fKind == K_TM;
         auto use = item("USE", GbaGlass::LINK, -1); use.disabled = !machine && !EffectOf(m.fItem, st.c->gen7).ok; g.items.push_back(use);
         if (!machine) { auto give = item("GIVE", GbaGlass::LINK, -1); give.disabled = !CanHold(m.fItem); g.items.push_back(give); }
+        // (the item's card beside its rows)
+        g.bag.push_back(itemCard(m.fItem, bag.has(m.fItem), pocketName(m.fKind)));
+        for (auto& r : g.items) if (r.kind != GbaGlass::BACK) { r.itemCard = 0; r.noArt = true; r.cardName = g.bag[0].name; }
         break;
     }
     default: break;
