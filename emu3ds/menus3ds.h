@@ -124,7 +124,7 @@ inline const std::vector<Watch>& WatchedSm()
                                               { 0x92936632393d7b0cull, BATTLE_DETAIL_SM0 }, { 0x50fcfafdc79a6e98ull, BATTLE_DETAIL_SM1 },
                                               { 0x383b0e01ed2bd7ebull, BATTLE_BAG_SM0 }, { 0x87a2d8c8b36b36e3ull, BATTLE_BAG_SM1 } };
     // (the X menu's, the party's and the save card's at the sizes they are drawn at, found by halving the sizes watched:
-    // probe-sm.sh; the battle's not seen yet, so at the small sizes and the tall ones)
+    // probe-sm.sh; the battle bag's the same way; a Pokemon picked in a battle at the small sizes and the tall ones)
     v.push_back({ sm[0].first, 32, 128, XMENU_SM0 });
     v.push_back({ sm[1].first, 32, 64, XMENU_SM1 });
     v.push_back({ sm[2].first, 64, 256, PARTY_SM0 });
@@ -132,7 +132,9 @@ inline const std::vector<Watch>& WatchedSm()
     v.push_back({ sm[4].first, 256, 256, SAVE_SM0 });
     v.push_back({ sm[5].first, 256, 512, SAVE_SM1 });
     static const uint32_t tall[4][2] = { { 32, 64 }, { 32, 128 }, { 64, 128 }, { 64, 256 } };
-    for (int i = 6; i < 10; i++)
+    v.push_back({ sm[8].first, 64, 32, BATTLE_BAG_SM0 });
+    v.push_back({ sm[9].first, 256, 128, BATTLE_BAG_SM1 });
+    for (int i = 6; i < 8; i++)
     {
         for (const auto& s : sizes) v.push_back({ sm[i].first, s[0], s[1], sm[i].second });
         for (const auto& s : tall) v.push_back({ sm[i].first, s[0], s[1], sm[i].second });
