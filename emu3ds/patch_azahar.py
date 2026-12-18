@@ -410,6 +410,7 @@ extern "C" RETRO_API void fulldex_set_wide(float widen, float zoom) {
     FullDexWide::Set(widen, zoom);
 }
 """
+    open(p, "w").write(s)
 s = open(p).read()
 if "fulldex_set_battle" not in s:
     s += """
