@@ -21,7 +21,11 @@ inline bool InHeap(uint32_t a) { return (a >= 0x08000000 && a < 0x10000000) || (
 inline uint32_t Word(ReadFn read, uint32_t a) { uint32_t v = 0; return read && read(a, &v, 4) ? v : 0; }
 
 struct Foe { bool ok = false; int species = 0; uint32_t pid = 0; bool shiny = false, wild = false; };
-inline bool ReadFoe(const Field3ds::Config* c, ReadFn read, Foe& f)
+typedef bool (*WriteFn)(uint32_t address, const void* data, uint32_t n);
+// ReadFoe's way to the foe's record; also tests only: with write, the record is made shiny first (its PID's upper half
+// chosen so the shiny value is 0), so SHINY HUNT can be tried without a shiny save
+inline bool ReadFoe(const Field3ds::Config* c, ReadFn read, Foe& f, WriteFn makeShiny = nullptr);
+inline bool ReadFoe(const Field3ds::Config* c, ReadFn read, Foe& f, WriteFn makeShiny)
 {
     f = Foe();
     if (!c || !read) return false;
@@ -46,6 +50,15 @@ inline bool ReadFoe(const Field3ds::Config* c, ReadFn read, Foe& f)
     if (!read(core, raw.data(), Field3ds::kStored)) return false;
     // (only the record's own part counts for its checksum; the party stats sit elsewhere in Sun / Moon)
     if (!Field3ds::Decrypt(raw, p)) return false;
+    if (makeShiny)
+    {
+        const uint32_t ot0 = Field3ds::U32(p.data(), 0x0C), pid0 = Field3ds::U32(p.data(), 0x18);
+        const uint32_t hi = ((ot0 & 0xFFFF) ^ (ot0 >> 16) ^ (pid0 & 0xFFFF)) & 0xFFFF;
+        const uint32_t pid1 = (hi << 16) | (pid0 & 0xFFFF);
+        for (int b = 0; b < 4; b++) p[0x18 + b] = (uint8_t)(pid1 >> (8 * b));
+        const Field3ds::Raw enc = Field3ds::Encrypt(p);
+        makeShiny(core, enc.data(), Field3ds::kStored);
+    }
     uint16_t battleSpecies = 0;
     if (!read(rec + 0xC, &battleSpecies, 2) || battleSpecies != Field3ds::U16(p.data(), Field3ds::O_SPECIES)) return false;
     uint8_t me[4] = {};

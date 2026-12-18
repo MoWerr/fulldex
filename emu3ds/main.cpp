@@ -405,6 +405,7 @@ static std::vector<TouchAt> g_touches; // (tests: the bottom screen touched at a
 // (tests: a party Pokemon's HP set at a time, on the field, as a fight would leave it: NUZLOCKE's fainted list tried)
 struct HpAt { double at; int slot, hp; bool done; };
 static std::vector<HpAt> g_testHp;
+static bool g_testShiny = false; // (tests: --test-shiny-foe, every wild foe made shiny as its battle starts)
 static Fd::Screens g_screens;            // (where the screens were last drawn, drawable pixels)
 static int g_drawW = 0, g_drawH = 0, g_winW = 1, g_winH = 1;
 static int g_fpsShown = 0;
@@ -1057,7 +1058,7 @@ static void WatchFoe()
     if (g_foeWait < 0 || !m.fieldCfg) return;
     if (++g_foeWait > 240) { g_foeWait = -1; return; }
     Challenge3ds::Foe f;
-    if (!Challenge3ds::ReadFoe(m.fieldCfg, m.fieldRead, f)) return;
+    if (!Challenge3ds::ReadFoe(m.fieldCfg, m.fieldRead, f, g_testShiny ? core.fulldex_write : nullptr)) return;
     g_foeWait = -1;
     Challenge3ds::Notes& n = Challenge3ds::N();
     Log("[emu3ds] foe: species %d, %s%s\n", f.species, f.wild ? "wild" : "a trainer's", f.shiny ? ", shiny" : "");
@@ -1243,6 +1244,7 @@ int main(int argc, char** argv)
                 if (sscanf(v.substr(p, c - p).c_str(), "%lf:%f:%f", &at, &x, &y) == 3) g_touches.push_back({ at, x, y, false });
             }
         }
+        else if (a == "--test-shiny-foe") g_testShiny = true;
         else if (a == "--test-hp")
         {
             // ("t:slot:hp,...": tests only)
