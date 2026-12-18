@@ -2072,6 +2072,9 @@ int main(int argc, char** argv)
     }
 
     SDL_GL_MakeCurrent(g_win, g_gl);
+    // (closing as asked is not closing on the state just loaded: its note goes, so a quit within two seconds of a load no
+    // longer sets that state aside as broken at the next start)
+    if (g_guardFrames > 0) { std::error_code ec; fs::remove(fs::u8path(GuardPath()), ec); g_guardFrames = 0; }
     core.unload_game();
     core.deinit();
     SyncSave(id, false);
