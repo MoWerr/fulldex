@@ -112,7 +112,7 @@ inline std::string NameOf(int which, int id)
 {
     const Gen6Data::Lang* l = &Gen6Data::kLangs[0];
     for (const auto& x : Gen6Data::kLangs) if (LangCode().compare(0, 2, x.code) == 0) l = &x;
-    const char* t = which == 0 ? l->species : which == 1 ? l->moves : l->items;
+    const char* t = which == 0 ? l->species : which == 1 ? l->moves : which == 2 ? l->items : which == 3 ? l->natures : l->abilities;
     for (int i = 0; i < id && t; i++) { t = strchr(t, '\n'); if (t) t++; }
     if (!t) return std::string();
     const char* e = strchr(t, '\n');
@@ -121,6 +121,8 @@ inline std::string NameOf(int which, int id)
 inline std::string Species(int id) { return NameOf(0, id); }
 inline std::string Move(int id) { return NameOf(1, id); }
 inline std::string Item(int id) { return NameOf(2, id); }
+inline std::string Nature(int id) { return NameOf(3, id); }
+inline std::string Ability(int id) { return NameOf(4, id); }
 // (the record's nickname, UTF-16 to UTF-8; the games' own male / female signs as the usual ones)
 inline std::string Nickname(const Raw& p)
 {

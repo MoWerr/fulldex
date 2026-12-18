@@ -6,11 +6,15 @@
 // Included once, by main.cpp, after its own globals.
 #pragma once
 #include <filesystem>
+#include <algorithm>
+#include <cmath>
+#include <map>
 #include "gba_glass.h"
 #include "overlay.h"
 #include "field3ds.h"
 #include "cart3ds.h"
 #include "challenge3ds.h"
+#include "companion_types.h"
 
 namespace Emu3dsLang { void Set(const std::string& code); } // (glass_impl.cpp: FullDex's words in its language)
 
@@ -329,15 +333,103 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     // (a nickname as its trainer wrote it: the menus' title case would make "SE" "Se", ui_settings.h AsWritten)
     auto asWritten = [](const std::string& n) { return n.empty() ? n : std::string("\x1F") + n; };
     auto monName = [&](const Raw& p) { return IsEgg(p) ? Species(0) : Nickname(p).empty() ? Species(U16(p.data(), O_SPECIES)) : asWritten(Nickname(p)); };
-    auto monValue = [&](const Raw& p) { return IsEgg(p) ? std::string() : "Lv. " + std::to_string(p[O_LEVEL]) + "   HP " + std::to_string(U16(p.data(), O_HP)) + " / " + std::to_string(U16(p.data(), O_MAXHP)); };
+    // (a Pokemon's card beside the rows, as the GBA and DS games' PARTY: its icon from the cart, its types, nature,
+    // ability, item, stats and moves. The 3DS games number the types with Fairy last; the cards, as Generation 5 with
+    // Fairy in the unused ninth place.)
+    CompanionTypes::fairy = true;
+    auto typeOf = [](int t) { return t < 0 || t > 17 ? -1 : t < 9 ? t : t < 17 ? t + 1 : 9; };
+    auto card = [&](const Raw& p)
+    {
+        GbaGlass::MonCard c;
+        const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+        const int species = U16(p.data(), O_SPECIES), form = p[O_FORM] >> 3;
+        const bool female = ((p[O_FORM] >> 1) & 3) == 1;
+        c.egg = IsEgg(p);
+        c.name = monName(p);
+        // (the icons unpacked once each)
+        static std::map<uint32_t, std::vector<uint32_t>> icons;
+        static const void* iconsOf = nullptr;
+        if (iconsOf != &cd) { icons.clear(); iconsOf = &cd; }
+        const uint32_t key = (uint32_t)species << 12 | (uint32_t)form << 2 | (female ? 2u : 0u) | (c.egg ? 1u : 0u);
+        auto ic = icons.find(key);
+        if (ic == icons.end())
+        {
+            // (the picture's own square, so it fills its circle: the 3DS icons keep it small in a wide space)
+            std::vector<uint32_t> full = Cart3ds::Icon(cd, species, form, female, c.egg), sq;
+            int x0 = 40, y0 = 40, x1 = -1, y1 = -1;
+            for (int y = 0; y < 40 && !full.empty(); y++)
+                for (int x = 0; x < 40; x++)
+                    if (full[y * 40 + x] >> 24) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+            if (x1 >= 0)
+            {
+                const int side = std::max(x1 - x0, y1 - y0) + 3, ox = (x0 + x1 + 1) / 2 - side / 2, oy = (y0 + y1 + 1) / 2 - side / 2;
+                sq.assign((size_t)side * side, 0);
+                for (int y = 0; y < side; y++)
+                    for (int x = 0; x < side; x++)
+                    {
+                        const int X = ox + x, Y = oy + y;
+                        if (X >= 0 && Y >= 0 && X < 40 && Y < 40) sq[(size_t)y * side + x] = full[Y * 40 + X];
+                    }
+            }
+            ic = icons.emplace(key, std::move(sq)).first;
+        }
+        if (!ic->second.empty())
+        {
+            c.icon = ic->second;
+            c.iconW = c.iconH = (int)std::lround(std::sqrt((double)ic->second.size()));
+        }
+        if (c.egg) return c;
+        const int held = U16(p.data(), O_HELD);
+        if (held) c.item = Item(held);
+        c.nature = Nature(p[0x1C]);
+        c.ability = Ability(p[0x14]);
+        c.level = p[O_LEVEL]; c.hp = U16(p.data(), O_HP); c.maxHp = U16(p.data(), O_MAXHP);
+        c.status = p[O_STATUS];
+        c.pokerus = (p[0x2B] & 0x0F) ? 1 : (p[0x2B] & 0xF0) ? 2 : 0;
+        const int pi = Cart3ds::PersonalIndex(cd, species, form);
+        if (pi >= 0 && pi < (int)cd.personal.size() && cd.personal[pi].size() > 7)
+        {
+            c.type1 = typeOf(cd.personal[pi][6]);
+            c.type2 = cd.personal[pi][7] == cd.personal[pi][6] ? -1 : typeOf(cd.personal[pi][7]);
+        }
+        // (HP, Attack, Defence, Speed, Sp. Atk, Sp. Def: the order the record keeps them in, and the cards')
+        const uint32_t iv = U32(p.data(), O_IV);
+        c.stats[0] = c.maxHp;
+        for (int k = 0; k < 6; k++)
+        {
+            if (k) c.stats[k] = U16(p.data(), O_MAXHP + 2 * k);
+            c.iv[k] = (iv >> (5 * k)) & 31;
+            c.ev[k] = p[0x1E + k];
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            const int id = U16(p.data(), O_MOVES + 2 * k);
+            if (!id) continue;
+            const int t = id < (int)cd.moveTypes.size() ? typeOf(cd.moveTypes[id]) : -1;
+            c.moves.push_back({ Move(id), t, p[O_PP + k], MaxPp(st.c->gen7, id, p[O_PPUPS + k]) });
+        }
+        return c;
+    };
+    // (a page of one Pokemon: its card beside each row that has no words of its own)
+    auto withCard = [&](const Raw& p)
+    {
+        g.mons.push_back(card(p));
+        for (auto& it : g.items) if (it.kind != GbaGlass::BACK && it.desc.empty()) it.monCard = (int)g.mons.size() - 1;
+    };
     auto partyRows = [&]()
     {
+        // (each a tall row with its icon: the name, then its level and HP under it)
+        g.tall = true;
         for (int i = 0; i < (int)st.order.size(); i++)
         {
             Raw p;
             if (!st.mon(i, p)) continue;
-            auto it = item(monName(p), GbaGlass::LINK, -1, monValue(p));
+            g.mons.push_back(card(p));
+            const GbaGlass::MonCard& c = g.mons.back();
+            auto it = item(monName(p), GbaGlass::LINK, -1, c.egg ? std::string("EGG") : "LV " + std::to_string(c.level));
+            if (!c.egg) it.sub = std::to_string(c.hp) + " / " + std::to_string(c.maxHp) + " HP";
             it.info = false;
+            it.monCard = (int)g.mons.size() - 1;
             g.items.push_back(it);
             g.items.back().keyCol = 1000 + (i); // (which one: an index, not shown)
         }
@@ -502,7 +594,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         const int n = (int)st.order.size();
         auto up = item("MOVE UP", GbaGlass::LINK, -1); up.disabled = m.fSlot <= 0; g.items.push_back(up);
         auto down = item("MOVE DOWN", GbaGlass::LINK, -1); down.disabled = m.fSlot >= n - 1; g.items.push_back(down);
-        if (IsEgg(mon)) { g.items.push_back(item("QUICK HATCH", GbaGlass::LINK, -1)); break; }
+        if (IsEgg(mon)) { g.items.push_back(item("QUICK HATCH", GbaGlass::LINK, -1)); withCard(mon); break; }
         g.items.push_back(item("MOVES", GbaGlass::LINK, -1));
         {
             const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
@@ -516,6 +608,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         const int held = U16(mon.data(), O_HELD);
         auto take = item("TAKE", GbaGlass::LINK, -1, held ? Item(held) : std::string());
         take.disabled = !held || !CanHold(held); g.items.push_back(take);
+        withCard(mon);
         break;
     }
     case P_MOVES:
@@ -531,6 +624,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             g.items.push_back(item(Move(id), GbaGlass::LINK, -1, "PP " + std::to_string(mon[O_PP + k]) + " / " + std::to_string(MaxPp(st.c->gen7, id, mon[O_PPUPS + k]))));
             g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
         }
+        withCard(mon);
         break;
     }
     case P_MOVE:

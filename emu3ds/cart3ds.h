@@ -11,6 +11,7 @@
 #include <vector>
 #include <map>
 #include <filesystem>
+#include "icons3ds_tables.h"
 
 namespace Cart3ds
 {
@@ -189,6 +190,9 @@ struct Data
     std::vector<std::vector<uint8_t>> personal;   // (a record each: species, then forms)
     std::vector<std::vector<LevelMove>> levelUp; // (by the personal records' numbering)
     std::vector<int> machines;                    // (machine index -> move: TM01.. then the HMs, the personal bits' order)
+    std::vector<uint8_t> moveTypes;               // (each move's type, the games' numbers: 0 Normal .. 17 Fairy; 0xFF unknown)
+    std::vector<std::vector<uint8_t>> icons;      // (the box icons, packed as the cart keeps them: Icon() unpacks one)
+    bool ultra = false;                           // (Ultra Sun / Ultra Moon: their own icons' order)
 };
 
 inline Data& Get() { static Data d; return d; }
@@ -245,6 +249,21 @@ inline const Data& Load(const std::string& rom, uint64_t titleId)
             else m = raw;
             d.machines = m;
         }
+    // (each move's type, its record's first byte: X / Y a file a move; Omega Ruby / Alpha Sapphire and Sun / Moon one
+    // packed file, "WD", its count and then where each record starts)
+    if (d.family == F_XY) for (const auto& f : Garc(img.File("a/2/1/2"))) d.moveTypes.push_back(f.empty() ? 0xFF : f[0]);
+    else
+    {
+        const auto g = Garc(img.File(d.family == F_ORAS ? "a/1/8/9" : "a/0/1/1"));
+        if (!g.empty() && g[0].size() > 8 && g[0][0] == 'W' && g[0][1] == 'D')
+        {
+            const std::vector<uint8_t>& w = g[0];
+            const int n = U16(&w[2]);
+            for (int i = 0; i < n && 8 + 4 * i <= (int)w.size(); i++) { const uint32_t o = U32(&w[4 + 4 * i]); d.moveTypes.push_back(o < w.size() ? w[o] : 0xFF); }
+        }
+    }
+    d.ultra = titleId == 0x00040000001B5000ull || titleId == 0x00040000001B5100ull;
+    d.icons = Garc(img.File(d.family == F_XY ? "a/0/9/3" : d.family == F_ORAS ? "a/0/9/1" : "a/0/6/2"));
     d.ok = d.personal.size() > 700 && !d.levelUp.empty();
     return d;
 }
@@ -299,6 +318,70 @@ inline std::vector<uint8_t> Lz11(const std::vector<uint8_t>& in)
         }
     }
     return out;
+}
+// ---- a Pokemon's box icon from the cart, 40 x 40 ARGB (the 40 x 30 picture in the middle, so a square draws it
+// unstretched; empty: none). X / Y and Omega Ruby / Alpha Sapphire keep them
+// as CLIM images of 16 or 256 colours (a count, then the colours, then the pixels in 8 x 8 tiles, Z-ordered); Sun / Moon
+// as FLIM images, 64 x 32 colours turned a quarter, the icon at (12, 1). Which file is which: icons3ds_tables.h.
+inline int IconFile(const Data& d, int species, int form, bool female, bool egg)
+{
+    using namespace Icons3dsTables;
+    const Entry* t = d.family == F_XY ? kXY : d.family == F_ORAS ? kORAS : d.ultra ? kUSUM : kSM;
+    const int n = d.family == F_XY ? kXYCount : d.family == F_ORAS ? kORASCount : d.ultra ? kUSUMCount : kSMCount;
+    if (d.family == F_NONE) return -1;
+    if (egg) return d.family == F_XY ? kXYEgg : d.family == F_ORAS ? kORASEgg : d.ultra ? kUSUMEgg : kSMEgg;
+    int base = -1, same = -1;
+    for (int i = 0; i < n; i++)
+    {
+        if (t[i].species != species) continue;
+        if (t[i].form == form && t[i].female == (female ? 1 : 0)) return t[i].file;
+        if (t[i].form == form && !t[i].female) same = t[i].file;
+        if (t[i].form == 0 && !t[i].female) base = t[i].file;
+    }
+    return same >= 0 ? same : base;
+}
+inline std::vector<uint32_t> Icon(const Data& d, int species, int form, bool female, bool egg)
+{
+    const int f = IconFile(d, species, form, female, egg);
+    if (f < 0 || f >= (int)d.icons.size()) return {};
+    const std::vector<uint8_t> b = Lz11(d.icons[f]);
+    if (b.size() < 0x40) return {};
+    auto c5551 = [](uint16_t v) -> uint32_t
+    {
+        if (!(v & 1)) return 0;
+        const uint32_t r = ((v >> 11) & 31) * 255 / 31, g = ((v >> 6) & 31) * 255 / 31, bl = ((v >> 1) & 31) * 255 / 31;
+        return 0xFF000000u | r << 16 | g << 8 | bl;
+    };
+    auto tiled = [](int x, int y, int w) { int m = 0; for (int k = 0; k < 3; k++) m |= ((x >> k) & 1) << (2 * k) | ((y >> k) & 1) << (2 * k + 1); return ((y / 8) * (w / 8) + x / 8) * 64 + m; };
+    std::vector<uint32_t> out(40 * 40, 0);
+    const char* tail = (const char*)&b[b.size() - 0x28];
+    if (!memcmp(tail, "CLIM", 4))
+    {
+        const int count = U16(&b[2]);
+        if (U16(&b[0]) != 2 || count < 1 || count > 256 || 4 + 2 * count + 2048 > (int)b.size()) return {};
+        const int start = 4 + 2 * count;
+        for (int y = 0; y < 30; y++)
+            for (int x = 0; x < 40; x++)
+            {
+                const int i = tiled(x, y, 64);
+                int v = count <= 16 ? (i & 1 ? b[start + i / 2] & 15 : b[start + i / 2] >> 4) : b[start + i];
+                if (v >= count) v = count - 1;
+                out[(y + 5) * 40 + x] = c5551(U16(&b[4 + 2 * v]));
+            }
+        return out;
+    }
+    if (!memcmp(tail, "FLIM", 4) && b.size() >= 4096)
+    {
+        // (stored 32 wide and 64 high, a quarter turned: the picture's (x, y) is the stored column 31 - y, row x)
+        for (int y = 0; y < 30; y++)
+            for (int x = 0; x < 40; x++)
+            {
+                const int sx = 31 - (y + 1), sy = x + 12;
+                out[(y + 5) * 40 + x] = c5551(U16(&b[2 * tiled(sx, sy, 32)]));
+            }
+        return out;
+    }
+    return {};
 }
 // (a Gen 6 / 7 text file's lines, UTF-8; the game's variables left out)
 inline std::vector<std::string> TextLines(const std::vector<uint8_t>& f)
