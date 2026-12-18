@@ -2704,7 +2704,7 @@ int main(int argc, char** argv)
 #endif
     if (!opt.lockstep && rom.size() >= 0x200)
     {
-        cheats.Load(Cheats::FolderFor(opt.save), gameCode, rom.data(), opt.rom, opt.romHack);
+        cheats.Load(Cheats::FolderFor(opt.save), gameCode, rom.data(), opt.rom, opt.romHack, Cheats::SharedFolderFor(opt.save));
         cheats.Apply(nds->AREngine);
         fprintf(stderr, "[cheats] %zu for %s in %s, %d on, %zu folders\n", cheats.items.size(), gameCode.c_str(), cheats.folder.c_str(), cheats.On(), cheats.folders.size());
         for (const std::string& src : cheats.sources) fprintf(stderr, "[cheats]   from %s\n", src.c_str());

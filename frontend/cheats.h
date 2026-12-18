@@ -139,6 +139,7 @@ struct List
     std::vector<Cheat> items;
     std::vector<Folder> folders;
     std::string folder, code, profile;
+    std::string shared; // (the cheats folder all the games share: read for what folder lacks)
     std::vector<std::string> messages; // Player-readable failures and missing game entries.
     std::vector<std::string> sources; // what was read, for game.log
 
@@ -211,14 +212,17 @@ struct List
         return std::to_string(n) + " ON";
     }
 
+    // sharedFolder: the cheats folder of all the games (or the player's own, FOLDERS), read for any file the
+    // game's own folder doesn't have: a usrcheat.dat, or a code file put there after ONE FOLDER PER GAME.
     void Load(const std::string& cheatFolder, const std::string& gameCode, const unsigned char* romHeader,
-              const std::string& romPath = "", bool romHack = false)
+              const std::string& romPath = "", bool romHack = false, const std::string& sharedFolder = "")
     {
         items.clear();
         messages.clear();
         folders.clear();
         sources.clear();
         folder = cheatFolder;
+        shared = sharedFolder == cheatFolder ? std::string() : sharedFolder;
         code = gameCode;
         const size_t slash = romPath.find_last_of("/\\");
         std::string stem = romPath.substr(slash == std::string::npos ? 0 : slash + 1);
@@ -226,7 +230,7 @@ struct List
         if (dot != std::string::npos) stem.resize(dot);
         if (stem == "." || stem == "..") stem.clear();
         const bool ownFiles = !stem.empty() &&
-            (Exists(folder + "/" + stem + ".txt") || Exists(folder + "/" + stem + ".mch"));
+            (Exists(Pick(stem + ".txt")) || Exists(Pick(stem + ".mch")));
         const std::string fileCode = ownFiles ? stem : code;
         profile = !stem.empty() && (romHack || ownFiles) ? stem : code;
         // Built in (builtin_cheats.h): 15 popular codes for this release, all off until turned on.
@@ -249,7 +253,7 @@ struct List
             sources.push_back("built in (" + std::to_string(g->count) + " codes)");
         }
         // Codes of one's own: a name line, then code lines.
-        const std::string txt = folder + "/" + fileCode + ".txt";
+        const std::string txt = Pick(fileCode + ".txt");
         if (FILE* f = fopen(txt.c_str(), "r"))
         {
             char buf[512];
@@ -277,7 +281,7 @@ struct List
             sources.push_back(txt);
         }
         // melonDS's own cheat files.
-        const std::string mch = folder + "/" + fileCode + ".mch";
+        const std::string mch = Pick(fileCode + ".mch");
         if (Exists(mch))
         {
             melonDS::ARCodeFile file(mch);
@@ -294,7 +298,7 @@ struct List
         }
         // The R4 / DeSmuME database: this game's entry (the one made for this very ROM if there
         // is one, by the checksum of its header, as melonDS picks it).
-        const std::string dat = folder + "/usrcheat.dat";
+        const std::string dat = Pick("usrcheat.dat");
         if (Exists(dat) && romHeader)
         {
             melonDS::ARDatabaseDAT db(dat);
@@ -336,7 +340,9 @@ struct List
             }
         }
         // Which are on.
-        if (FILE* f = fopen(OnFile().c_str(), "r"))
+        // (which were on: the game's own list, else the one an older FullDex kept in the shared folder)
+        const std::string onFile = Exists(OnFile()) || shared.empty() ? OnFile() : shared + "/" + profile + "-on.txt";
+        if (FILE* f = fopen(onFile.c_str(), "r"))
         {
             char buf[512];
             while (fgets(buf, sizeof buf, f))
@@ -351,6 +357,14 @@ struct List
     }
 
     std::string OnFile() const { return folder + "/" + profile + "-on.txt"; }
+    // A file of this game's cheats: in its own folder, else the shared one.
+    std::string Pick(const std::string& name) const
+    {
+        const std::string own = folder + "/" + name;
+        if (shared.empty() || Exists(own)) return own;
+        const std::string other = shared + "/" + name;
+        return Exists(other) ? other : own;
+    }
 
     // Turns cheat i on or off (another of its folder off, if only one may be on), and keeps it.
     void Toggle(size_t i)
@@ -399,6 +413,19 @@ struct List
 };
 
 // The cheats folder for a save: beside a folder called saves, otherwise in the save's own folder.
+// The cheats folder all the games share (FOLDERS: the player's own; else beside the saves folder), for a
+// game in a folder of its own too: Load reads there what its own folder lacks.
+inline std::string SharedFolderFor(const std::string& save)
+{
+    if (!FolderSet::CheatsDir().empty()) return FolderSet::CheatsDir();
+    std::string dir = save.substr(0, save.find_last_of("/\\") == std::string::npos ? 0 : save.find_last_of("/\\"));
+    if (dir.empty()) dir = ".";
+    if (GameFolders::InFolder(save)) { const size_t up = dir.find_last_of("/\\"); dir = up == std::string::npos ? "." : dir.substr(0, up); }
+    const size_t s2 = dir.find_last_of("/\\");
+    const std::string last = s2 == std::string::npos ? dir : dir.substr(s2 + 1);
+    if (last == "saves") return (s2 == std::string::npos ? std::string(".") : dir.substr(0, s2)) + "/cheats";
+    return dir + "/cheats";
+}
 inline std::string FolderFor(const std::string& save)
 {
     if (GameFolders::InFolder(save)) return GameFolders::CheatsOf(save); // (ONE FOLDER PER GAME: its own cheats)

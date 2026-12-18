@@ -287,20 +287,9 @@ inline std::string Adopt(const std::string& savesDir, const std::string& oldName
             if (!f.is_regular_file(e) || n.compare(0, oldName.size() + 1, oldName + ".") != 0) continue;
             MoveFile(f.path(), to / "states" / fs::u8path(renamed(n)), log);
         }
-    // (Its cheats: copied, as another game may use the same code.)
-    if (!cheatsDir.empty() && code.size() >= 4)
-        for (const fs::directory_entry& f : fs::directory_iterator(fs::u8path(cheatsDir), e))
-        {
-            const std::string n = f.path().filename().u8string();
-            if (!f.is_regular_file(e) || n.compare(0, 4, code.substr(0, 4)) != 0) continue;
-            const fs::path t = to / "cheats" / f.path().filename();
-            // (One there already is kept, unless it is the empty file a failed copy left: 1.9.4's test builds on the Switch.)
-            if (fs::exists(t, e) && !(fs::file_size(t, e) == 0 && fs::file_size(f.path(), e) > 0)) continue;
-            fs::create_directories(t.parent_path(), e);
-            const bool ok = CopyBytes(f.path(), t) && SameBytes(f.path(), t);
-            if (!ok) fs::remove(t, e);
-            log += (ok ? "copied " : "NOT COPIED: ") + f.path().u8string() + "\n";
-        }
+    // (Its cheats stay in the shared cheats folder: the game reads there what its own folder lacks
+    // (cheats.h Load), so a file edited or added there later is seen, and a usrcheat.dat too.)
+    (void)cheatsDir; (void)code;
     // (The old name kept for the cloud, so a save already in the cloud is still found.)
     if (IsFile((to / kSave).u8string()) && oldName.size() > 4 && oldName.compare(oldName.size() - 4, 4, ".sav") == 0 &&
         oldName != KeyOfFolder(folder) && !IsFile(CloudNameFile(to.u8string())))
