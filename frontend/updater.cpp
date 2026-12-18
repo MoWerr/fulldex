@@ -424,6 +424,9 @@ void RunCheck(bool quiet)
         // higher version than this one: not an update. Its upload time always comes after this build's,
         // so 1.9 kept offering itself to Android, Mac and fresh installs.
         if(newer && remoteBuild<=0 && sha.empty() && !IsNewerVersion(r.tag,FULLDEX_VERSION))newer=false;
+        // A release of a lower version than this one is never offered (a 1.9.4 put on by hand, where FullDex
+        // had installed 1.9.3 itself, was offered 1.9.3 as a new version).
+        if(newer && IsNewerVersion(FULLDEX_VERSION,r.tag))newer=false;
     bool canInstall = false;
     const Kind kind = KindOf();
     if (newer && !digest.empty())
