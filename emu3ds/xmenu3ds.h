@@ -29,7 +29,7 @@ constexpr float X_BUTTONS[6][4] = { { 5, 42, 148, 36 }, { 165, 42, 150, 36 }, { 
 constexpr float X_US[8][4] = { { 27, 28, 121, 60 }, { 176, 28, 116, 60 }, { 27, 90, 121, 58 }, { 176, 90, 116, 58 }, { 27, 150, 121, 58 }, { 176, 150, 116, 58 }, { 0, 208, 36, 32 }, { 183, 208, 137, 32 } };
 constexpr float US_MARK[4] = { 136, 7, 62, 19 }; // (the page marker, its lit pill the page)
 
-enum Kind { NONE, XY, US };
+enum Kind { NONE, XY, US, SM }; // (SM: Sun and Moon, whose X menu is one of menus3ds.h's screens; nothing here for it)
 enum Key { K_NONE, K_UP, K_DOWN, K_LEFT, K_RIGHT };
 
 struct State

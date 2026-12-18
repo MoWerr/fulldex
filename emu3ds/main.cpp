@@ -1422,6 +1422,8 @@ int main(int argc, char** argv)
     // Moon's own X menu is laid out otherwise and drawn with other textures, so it stays the touch screen in the corner)
     {
         g_xm.kind = g_bt.game == Battle::G_XY || g_bt.game == Battle::G_ORAS ? XMenu3ds::XY : g_bt.game == Battle::G_USUM ? XMenu3ds::US : XMenu3ds::NONE;
+        // (Sun and Moon: their menus as the built games lay them out, X menu included, menus3ds.h's; no battle buttons yet)
+        if (g_id == "0004000000164800" || g_id == "0004000000175E00") g_xm.kind = XMenu3ds::SM;
         if (!(core.fulldex_watch && core.fulldex_seen && core.fulldex_tick)) g_xm.kind = XMenu3ds::NONE;
     }
     if (g_battleOn || g_xm.kind != XMenu3ds::NONE)
@@ -1438,7 +1440,7 @@ int main(int argc, char** argv)
         }
         g_mAt = (int)hashes.size();
         g_mOn = g_xm.kind != XMenu3ds::NONE;
-        if (g_mOn) for (const Menus3ds::Watch& w : Menus3ds::Watched()) { hashes.push_back(w.hash); sizes.push_back(w.w); sizes.push_back(w.h); }
+        if (g_mOn) for (const Menus3ds::Watch& w : g_xm.kind == XMenu3ds::SM ? Menus3ds::WatchedSm() : Menus3ds::Watched()) { hashes.push_back(w.hash); sizes.push_back(w.w); sizes.push_back(w.h); }
         g_watchN = std::min((int)hashes.size(), 256); // (the frame loop reads up to 256)
         core.fulldex_watch(hashes.data(), sizes.data(), g_watchN);
         Log("[emu3ds] battle buttons and X menu: watching %d textures\n", g_watchN);
@@ -2075,7 +2077,7 @@ int main(int argc, char** argv)
                             // (the other menus: the marks seen in the last few frames, and the menu the modules and marks say is up)
                             g_marks = Menus3ds::Marks();
                             g_marks.now = now;
-                            const auto& w = Menus3ds::Watched();
+                            const auto& w = g_xm.kind == XMenu3ds::SM ? Menus3ds::WatchedSm() : Menus3ds::Watched();
                             for (size_t j = 0; j < w.size() && g_mAt + (int)j < g_watchN; j++)
                                 if (last[g_mAt + j] > g_marks.last[w[j].mark]) { g_marks.last[w[j].mark] = last[g_mAt + j]; g_marks.times[w[j].mark] = times[g_mAt + j]; }
                             const Menus3ds::Screen ws = g_mScreen;
@@ -2085,10 +2087,10 @@ int main(int argc, char** argv)
                             if (has("DllBattlePartySelect")) picking = true;
                             else if (has("DllField") || has("DllBattle")) picking = false;
                             const bool pick = picking || g_marks.Recent(Menus3ds::TEAM_PICK0) || g_marks.Recent(Menus3ds::TEAM_PICK1) || g_marks.Recent(Menus3ds::TEAM_PICK2);
-                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, g_marks) : Menus3ds::Pick(has, g_marks, g_bt.game == Battle::G_XY, pick);
+                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind != XMenu3ds::XY ? Menus3ds::PickUs(has, g_marks, g_xm.kind == XMenu3ds::SM) : Menus3ds::Pick(has, g_marks, g_bt.game == Battle::G_XY, pick);
                             // (Ultra Sun and Moon in a battle: the party, a Pokemon picked from it, the bag)
-                            if (Fd::M().inBattle && g_xm.kind == XMenu3ds::US)
-                                g_mScreen = Menus3ds::PickUsBattle(g_marks, g_bt.scene.state == UsScene::MOVES || g_bt.scene.state == UsScene::ZMOVE || g_bt.scene.state == UsScene::TARGETS);
+                            if (Fd::M().inBattle && (g_xm.kind == XMenu3ds::US || g_xm.kind == XMenu3ds::SM))
+                                g_mScreen = Menus3ds::PickUsBattle(g_marks, g_bt.scene.state == UsScene::MOVES || g_bt.scene.state == UsScene::ZMOVE || g_bt.scene.state == UsScene::TARGETS, g_xm.kind == XMenu3ds::SM);
                             // (walking around: the world alone, or the PlayNav brought up; X and Y's is the PSS's page)
                             g_field = g_mScreen == Menus3ds::NONE && !Fd::M().inBattle && !g_xm.up && g_xm.kind == XMenu3ds::XY && has("DllField");
                             const Menus3ds::Nav& nv = Menus3ds::N();
@@ -2098,7 +2100,7 @@ int main(int argc, char** argv)
                                 g_mScreen = g_marks.Recent(Menus3ds::DEX_SEARCH, 45) ? Menus3ds::NAV_SEARCH : page ? Menus3ds::NAV_PAGE : Menus3ds::NAV_AREA;
                             }
                             {
-                                const bool blank = g_xm.kind == XMenu3ds::US && Fd::S().menuLayouts && g_screens.overlap && !Fd::S().swap && !has("MovieLib") && g_quietFrames >= 2;
+                                const bool blank = (g_xm.kind == XMenu3ds::US || g_xm.kind == XMenu3ds::SM) && Fd::S().menuLayouts && g_screens.overlap && !Fd::S().swap && !has("MovieLib") && g_quietFrames >= 2;
                                 if (blank != g_blank) Log("[emu3ds] menu: %s (frame %llu)\n", blank ? "a fade to black: the panel black" : "the fade over", (unsigned long long)now);
                                 g_blank = blank;
                             }

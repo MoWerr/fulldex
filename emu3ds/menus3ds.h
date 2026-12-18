@@ -22,7 +22,8 @@ using MenuGL::Piece;
 // picture of the game could be
 enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1,
             DEX_HOME, DEX_ENTRY, DEX_HABITAT, DEX_SEEN, DEX_BOX, XY_DEX_HOME, XY_DEX_HABITAT, PHOTO_XY, HOLO_LIST0, HOLO_LIST1, MAISON_LIST, MAISON_CARD,
-            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, DEX_SEARCH, NAV_BACK, BATTLE_BAG_US0, BATTLE_BAG_US1, BATTLE_BAG_US2, ROTO_PAGE_US0, ROTO_PAGE_US1, BATTLE_DETAIL_US, MARKS };
+            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, DEX_SEARCH, NAV_BACK, BATTLE_BAG_US0, BATTLE_BAG_US1, BATTLE_BAG_US2, ROTO_PAGE_US0, ROTO_PAGE_US1, BATTLE_DETAIL_US,
+            XMENU_SM0, XMENU_SM1, PARTY_SM0, PARTY_SM1, SAVE_SM0, SAVE_SM1, BATTLE_DETAIL_SM0, BATTLE_DETAIL_SM1, BATTLE_BAG_SM0, BATTLE_BAG_SM1, MARKS };
 // each mark's last frame and its draws then, the frame now
 struct Marks
 {
@@ -91,12 +92,45 @@ inline const std::vector<Watch>& Watched()
     return v;
 }
 
+// Sun and Moon's own list (sm: their X menu, party, save card and battle screens are drawn with pictures of their own, not
+// Ultra Sun and Moon's; the keyboard, the Ride Pager and Rotom as Ultra Sun and Moon's). Sizes not noted: each at the
+// small sizes, and the party's also at the big ones
+inline const std::vector<Watch>& WatchedSm()
+{
+    static std::vector<Watch> v;
+    if (!v.empty()) return v;
+    static const uint32_t sizes[8][2] = { { 16, 16 }, { 32, 16 }, { 32, 32 }, { 64, 32 }, { 64, 64 }, { 128, 32 }, { 128, 64 }, { 256, 64 } };
+    v.push_back({ 0x73d331bf3fd735f1ull, 256, 512, KEYBOARD0 });
+    v.push_back({ 0xc42ee4af953ca2ebull, 256, 512, KEYBOARD1 });
+    const std::pair<uint64_t, int> us[4] = { { 0x5194f7157964675aull, RIDE_US0 }, { 0x60abe6d311b6ba0full, RIDE_US1 }, { 0x4580d7dbfbe50119ull, ROTOM_US0 }, { 0x541b1c8c1286a31eull, ROTOM_US1 } };
+    for (const auto& u : us) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    const std::pair<uint64_t, int> sm[10] = { { 0x64110a8f43d9e231ull, XMENU_SM0 }, { 0x934928cf82e4e802ull, XMENU_SM1 }, { 0x762444c86087b744ull, PARTY_SM0 },
+                                              { 0xea519f96a6669394ull, PARTY_SM1 }, { 0x8308f45698c77109ull, SAVE_SM0 }, { 0x1fad1f498d43be1aull, SAVE_SM1 },
+                                              { 0x92936632393d7b0cull, BATTLE_DETAIL_SM0 }, { 0x50fcfafdc79a6e98ull, BATTLE_DETAIL_SM1 },
+                                              { 0x383b0e01ed2bd7ebull, BATTLE_BAG_SM0 }, { 0x87a2d8c8b36b36e3ull, BATTLE_BAG_SM1 } };
+    // (the X menu's, the party's and the save card's at the sizes they are drawn at, found by halving the sizes watched:
+    // probe-sm.sh; the battle's not seen yet, so at the small sizes and the tall ones)
+    v.push_back({ sm[0].first, 32, 128, XMENU_SM0 });
+    v.push_back({ sm[1].first, 32, 64, XMENU_SM1 });
+    v.push_back({ sm[2].first, 64, 256, PARTY_SM0 });
+    v.push_back({ sm[3].first, 32, 32, PARTY_SM1 });
+    v.push_back({ sm[4].first, 256, 256, SAVE_SM0 });
+    v.push_back({ sm[5].first, 256, 512, SAVE_SM1 });
+    static const uint32_t tall[4][2] = { { 32, 64 }, { 32, 128 }, { 64, 128 }, { 64, 256 } };
+    for (int i = 6; i < 10; i++)
+    {
+        for (const auto& s : sizes) v.push_back({ sm[i].first, s[0], s[1], sm[i].second });
+        for (const auto& s : tall) v.push_back({ sm[i].first, s[0], s[1], sm[i].second });
+    }
+    return v;
+}
+
 enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, SUMMARY_MOVES, OPTIONS, SAVE, BOXES, PC_MENU, PC_TEXT_UP, BAG,
               US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO,
               CARD, CARD_BADGES, SOAR, DEX_HOME_ONE, DEX_HOME_TWO, DEX_LIST, DEX_ENTRY_UP, DEX_HABITAT_UP, DEX_SEEN_UP, MAISON_TALK, MAISON_CARD_UP, TEAM_PICK,
               XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO,
               US_KEYBOARD, US_TOP_ONLY, US_RIDE, US_ROTOM, US_PLAZA, US_BESIDE, US_RANK_PICK, US_TEAM_LIST, US_TEAM_PICK,
-              NAV_AREA, NAV_SEARCH, NAV_PAGE, US_BATTLE_PARTY, US_BATTLE_DETAIL, US_BATTLE_BAG, US_BATTLE_ROTO };
+              NAV_AREA, NAV_SEARCH, NAV_PAGE, US_BATTLE_PARTY, US_BATTLE_DETAIL, US_BATTLE_BAG, US_BATTLE_ROTO, SM_XMENU, SM_BATTLE_BAG };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
@@ -105,7 +139,7 @@ inline const char* Name(Screen s)
                                "Pokedex entry", "Pokedex habitat", "Pokedex entry (seen)", "Battle Maison desk", "Battle Maison formats", "team choice", "Town Map",
                                "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster",
                                "name keyboard", "the top screen alone", "Ride Pager", "Rotom", "Festival Plaza", "side by side", "rank list", "team list", "team choice",
-                               "PlayNav", "DexNav search", "PlayNav page", "battle party", "battle party's Pokemon", "battle bag", "battle bag (Roto Boost)" };
+                               "PlayNav", "DexNav search", "PlayNav page", "battle party", "battle party's Pokemon", "battle bag", "battle bag (Roto Boost)", "X menu (Sun and Moon)", "battle bag (Sun and Moon)" };
     return n[s];
 }
 
@@ -144,7 +178,7 @@ template <class Has> inline Screen Pick(Has has, const Marks& m, bool xy, bool p
 }
 
 // Ultra Sun and Moon's, from their modules (and the party from its pictures), as menus.rs tells them
-template <class Has> inline Screen PickUs(Has has, const Marks& m)
+template <class Has> inline Screen PickUs(Has has, const Marks& m, bool sm = false)
 {
     // the battle facilities (Battle Royal, Battle Tree): the team choice, the rank list and the team list before it
     if (has("FieldBattleInstEvent") && !has("FieldRo") && !has("TeamSelect") && !has("RegulationSelect")) return US_TEAM_PICK;
@@ -164,7 +198,11 @@ template <class Has> inline Screen PickUs(Has has, const Marks& m)
     if (has("TrainerPass")) return US_PASSPORT;
     if (has("Resort")) return US_PELAGO;
     if (has("BattleVideoPlayer")) return US_VIDEO;
-    if (has("Shop")) return US_TOP_ONLY;
+    if (has("Shop") && !sm) return US_TOP_ONLY;
+    // Sun and Moon: the X menu, cut out as Ultra Sun and Moon's; the save card in a panel as the Ride Pager; the party
+    if (sm && has("FieldMenu") && m.Recent(XMENU_SM0) && m.Recent(XMENU_SM1)) return SM_XMENU;
+    if (sm && has("FieldMenu") && (m.Recent(SAVE_SM0) || m.Recent(SAVE_SM1))) return US_RIDE;
+    if (sm && m.Recent(PARTY_SM0) && m.Recent(PARTY_SM1) && !has("Battle")) return US_PARTY;
     // the Ride Pager and Rotom talking on the bottom screen: the bottom screen in a panel over the world (James chose A)
     if (has("FieldMenu") && m.Recent(RIDE_US0) && m.Recent(RIDE_US1)) return US_RIDE;
     if (has("FieldMenu") && m.Recent(ROTOM_US0) && m.Recent(ROTOM_US1)) return US_ROTOM;
@@ -176,8 +214,16 @@ template <class Has> inline Screen PickUs(Has has, const Marks& m)
 
 // Ultra Sun and Moon in a battle (menus.rs): the party, a Pokemon picked from it (not while its moves are up: the battle
 // buttons have those), the bag
-inline Screen PickUsBattle(const Marks& m, bool movesUp)
+inline Screen PickUsBattle(const Marks& m, bool movesUp, bool sm = false)
 {
+    if (sm)
+    {
+        // (Sun and Moon: their party laid out as Ultra Sun and Moon's; their bag with its pockets' tabs over the items)
+        if (m.Recent(BATTLE_DETAIL_SM0) && m.Recent(BATTLE_DETAIL_SM1)) return US_BATTLE_DETAIL;
+        if (m.Recent(PARTY_SM0) && m.Recent(PARTY_SM1)) return US_BATTLE_PARTY;
+        if (m.Recent(BATTLE_BAG_SM0) && m.Recent(BATTLE_BAG_SM1)) return SM_BATTLE_BAG;
+        return NONE;
+    }
     if (m.Recent(PARTY_US0) && m.Recent(PARTY_US1)) return US_BATTLE_PARTY;
     if (m.Recent(BATTLE_DETAIL_US) && !movesUp) return US_BATTLE_DETAIL;
     if (m.Recent(BATTLE_BAG_US0) && (m.Recent(BATTLE_BAG_US1) || m.Recent(BATTLE_BAG_US2)))
@@ -1201,6 +1247,65 @@ inline void BattleBagUs(Canvas& c, bool roto)
     Part(c, { 0, 209, 42, 29 }, { 824, 658, 70, 48 }, 10);
 }
 
+inline void BattleBagSm(Canvas& c)
+{
+    World(c, 240);
+    Part(c, { 0, 3, 146, 207 }, { 1020, 302, 246, 350 }, 14);
+    Part(c, { 148.5f, 3, 168.5f, 207 }, { 727, 302, 285, 350 }, 14);
+    Part(c, { 0, 209, 42, 29 }, { 1196, 658, 70, 48 }, 10);
+}
+// ---- Sun and Moon's X menu cut out as Ultra Sun and Moon's (James chose that look): the six buttons two by two in the
+// lower right corner, back under them, the game's page marker above between L and R plates
+constexpr float X_SM[7][4] = { { 26, 40, 124, 54 }, { 175, 40, 118, 54 }, { 26, 96, 124, 54 }, { 175, 96, 118, 54 }, { 26, 152, 124, 54 }, { 175, 152, 118, 54 }, { 0, 208, 38, 32 } };
+inline void LrLetter(Canvas& c, char ch, float x, float y, float w, float h)
+{
+    static const char* L[7] = { "#....", "#....", "#....", "#....", "#....", "#....", "#####" };
+    static const char* R[7] = { "####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#" };
+    const char** g = ch == 'L' ? L : R;
+    for (int r = 0; r < 7; r++)
+        for (int k = 0; k < 5; )
+        {
+            if (g[r][k] != '#') { k++; continue; }
+            int e = k; while (e < 5 && g[r][e] == '#') e++;
+            const float b[4] = { x + k * w / 5, y + r * h / 7, (e - k) * w / 5, h / 7 };
+            c.Fill(b, 41, 43, 51, 0);
+            k = e;
+        }
+}
+inline void XMenuSm(Canvas& c)
+{
+    World(c, 240);
+    const float s = 1.3f, gap = 6, rowGap = 3, edge = 12;
+    const float* back = X_SM[6];
+    const float bw = back[2] * s, bh = back[3] * s, backY = 720 - edge - bh;
+    const float bto[4] = { 1280 - edge - bw, backY, bw, bh };
+    c.Btn(back, bto, Round(14));
+    const float w1 = X_SM[1][2] * s, w0 = X_SM[0][2] * s, x1 = 1280 - edge - w1, x0 = x1 - gap - w0;
+    float y = backY - gap - 3 * X_SM[0][3] * s - 2 * rowGap;
+    const float mark[4] = { 133, 13, 55, 16 };
+    const float pw = 40, ph = 34, lh = mark[3] * s, top = y - gap - ph;
+    const float mto[4] = { x0 + pw + 6, top + (ph - lh) / 2, mark[2] * s, lh };
+    c.Put(BOTTOM, mark, mto, Round(10));
+    const float px[2] = { x0, x0 + pw + 12 + mark[2] * s };
+    for (int i = 0; i < 2; i++)
+    {
+        const float plate[4] = { px[i], top, pw, ph };
+        c.Fill(plate, 232, 236, 240, 9);
+        const float lw = ph * 0.38f, lhh = ph * 0.54f;
+        LrLetter(c, i ? 'R' : 'L', px[i] + (pw - lw) / 2, top + (ph - lhh) / 2, lw, lhh);
+    }
+    for (int r = 0; r < 3; r++)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            const float* b = X_SM[r * 2 + k];
+            const float to[4] = { k == 0 ? x0 : x1, y, b[2] * s, b[3] * s };
+            c.Btn(b, to, Round(14));
+        }
+        y += X_SM[r * 2][3] * s + rowGap;
+    }
+}
+
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
     Canvas c(area);
@@ -1262,6 +1367,8 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case US_BATTLE_DETAIL: BattleDetailUs(c); break;
     case US_BATTLE_BAG: BattleBagUs(c, false); break;
     case US_BATTLE_ROTO: BattleBagUs(c, true); break;
+    case SM_XMENU: XMenuSm(c); break;
+    case SM_BATTLE_BAG: BattleBagSm(c); break;
     default: break;
     }
     pieces = std::move(c.pieces);
