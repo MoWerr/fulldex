@@ -230,6 +230,22 @@ inline bool SameBytes(const fs::path& a, const fs::path& b)
     if (y) fclose(y);
     return same;
 }
+// One file copied byte for byte (std::filesystem::copy_file fails on the Switch, leaving an empty file).
+inline bool CopyBytes(const fs::path& from, const fs::path& to)
+{
+    FILE* x = fopen(from.u8string().c_str(), "rb");
+    if (!x) return false;
+    FILE* y = fopen(to.u8string().c_str(), "wb");
+    if (!y) { fclose(x); return false; }
+    static char buf[1 << 16];
+    bool ok = true;
+    for (size_t n; (n = fread(buf, 1, sizeof buf, x)) > 0;)
+        if (fwrite(buf, 1, n, y) != n) { ok = false; break; }
+    if (ferror(x)) ok = false;
+    fclose(x);
+    if (fclose(y) != 0) ok = false;
+    return ok;
+}
 // One file moved: copied, checked, then the old one removed (a rename where it can be). Never over a file.
 inline bool MoveFile(const fs::path& from, const fs::path& to, std::string& log)
 {
@@ -239,8 +255,7 @@ inline bool MoveFile(const fs::path& from, const fs::path& to, std::string& log)
     fs::rename(from, to, e);
     if (!e) { log += from.u8string() + "\t" + to.u8string() + "\n"; return true; }
     e.clear();
-    fs::copy_file(from, to, e);
-    if (e || !SameBytes(from, to)) { fs::remove(to, e); log += "NOT MOVED: " + from.u8string() + "\n"; return false; }
+    if (!CopyBytes(from, to) || !SameBytes(from, to)) { fs::remove(to, e); log += "NOT MOVED: " + from.u8string() + "\n"; return false; }
     fs::remove(from, e);
     log += from.u8string() + "\t" + to.u8string() + "\n";
     return true;
@@ -279,10 +294,12 @@ inline std::string Adopt(const std::string& savesDir, const std::string& oldName
             const std::string n = f.path().filename().u8string();
             if (!f.is_regular_file(e) || n.compare(0, 4, code.substr(0, 4)) != 0) continue;
             const fs::path t = to / "cheats" / f.path().filename();
-            if (fs::exists(t, e)) continue;
+            // (One there already is kept, unless it is the empty file a failed copy left: 1.9.4's test builds on the Switch.)
+            if (fs::exists(t, e) && !(fs::file_size(t, e) == 0 && fs::file_size(f.path(), e) > 0)) continue;
             fs::create_directories(t.parent_path(), e);
-            fs::copy_file(f.path(), t, e);
-            log += (e ? "NOT COPIED: " : "copied ") + f.path().u8string() + "\n";
+            const bool ok = CopyBytes(f.path(), t) && SameBytes(f.path(), t);
+            if (!ok) fs::remove(t, e);
+            log += (ok ? "copied " : "NOT COPIED: ") + f.path().u8string() + "\n";
         }
     // (The old name kept for the cloud, so a save already in the cloud is still found.)
     if (IsFile((to / kSave).u8string()) && oldName.size() > 4 && oldName.compare(oldName.size() - 4, 4, ".sav") == 0 &&

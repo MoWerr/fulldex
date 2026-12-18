@@ -1330,6 +1330,7 @@ inline bool SavesEnter(int row)
         strftime(when, sizeof when, "%Y-%m-%d %H%M", &lt);
         const std::string out = dir + "/" + fs::u8path(s.save).stem().u8string() + " " + when + ".sav";
         fs::copy_file(fs::u8path(s.save), fs::u8path(out), fs::copy_options::overwrite_existing, ec);
+        if (ec && GameFolders::CopyBytes(fs::u8path(s.save), fs::u8path(out))) ec.clear(); // (the Switch: the system's copy fails there)
         if (ec) SavesSay("Could not export it: " + ec.message() + ".");
         else { SavesSay("Exported as " + SvFile(out) + ", in the exports folder beside your saves."); s.request = "#folder:" + dir; }
     }
