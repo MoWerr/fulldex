@@ -5,7 +5,13 @@
 #include <array>
 int main(int argc, char** argv)
 {
-    setenv("SSR_NO_GAME_FOLDERS", "1", 1); // (the hack's own save name, without one folder per game)
+    
+#ifdef _WIN32
+    _putenv_s("SSR_NO_GAME_FOLDERS", "1");
+#else
+    setenv("SSR_NO_GAME_FOLDERS", "1", 1);
+#endif
+    // (the hack's own save name, without one folder per game)
     assert(argc >= 2);
     std::array<uint8_t, 512> h{};
     std::memcpy(h.data(), "POKEMON B2", 10);

@@ -62,4 +62,6 @@ jobs:
             mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libpng
             mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-pkgconf
       - run: python -m unittest discover -s tests -v
+        env:
+          PYTHONUTF8: '1' # (the tests read and write the sources as UTF-8, as on Linux and the Mac)
       - run: python tests/native_smoke.py --build-dir "$RUNNER_TEMP/ssrecomp smoke"
