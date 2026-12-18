@@ -1421,6 +1421,7 @@ int main(int argc, char** argv)
     // (the battle buttons: the textures that tell a battle's menus apart, watched for in the games battle.h knows)
     g_battleOn = Battle::Knows(g_id) && core.fulldex_watch && core.fulldex_seen && core.fulldex_tick;
     g_bt.game = Battle::GameOf(g_id);
+    Fd::M().hasDexNav = g_bt.game == Battle::G_ORAS;
     g_bt.sm = g_id == "0004000000164800" || g_id == "0004000000175E00";
     UsScene::Sm() = g_bt.sm;
     // (and the X menu's, in the games xmenu3ds.h knows: X and Y, Omega Ruby and Alpha Sapphire, Ultra Sun and Ultra Moon; Sun and
@@ -1729,6 +1730,7 @@ int main(int argc, char** argv)
             else if (it.label == "TOUCH SCREEN") Fd::T().cursor = !Fd::T().cursor;
             else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
             else if (it.label == "MENU LAYOUTS") st.menuLayouts = !st.menuLayouts;
+            else if (it.label == "SHOW DexNav SEARCH") st.navInSearch = !st.navInSearch;
             else if (it.label == "WIDESCREEN WORLD") st.wide = !st.wide;
             else if (it.label == "BATTLE ZOOM") st.battleZoom = step(st.battleZoom, 0, 2);
             else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
@@ -1969,7 +1971,7 @@ int main(int argc, char** argv)
             if (!navHere && nv.up) { nv.up = false; Log("[emu3ds] PlayNav: put away (no longer walking around)\n"); }
             // (a DexNav search brings it up by itself, and puts it away after if it brought it up)
             const bool searching = navHere && g_marks.Recent(Menus3ds::DEX_SEARCH, 45);
-            if (searching && nv.search == 0) { const bool raise = !nv.up; if (raise) { nv.up = true; nv.at = 0; nv.since = g_marks.now; } nv.search = raise ? 2 : 1; }
+            if (searching && nv.search == 0) { const bool raise = !nv.up && Fd::S().navInSearch; if (raise) { nv.up = true; nv.at = 0; nv.since = g_marks.now; } nv.search = raise ? 2 : 1; }
             else if (!searching && nv.search != 0) { if (nv.search == 2) nv.up = false; nv.search = 0; }
             const bool page = nv.up && (g_mScreen == Menus3ds::NAV_PAGE);
             const bool keys = nv.up && !searching;

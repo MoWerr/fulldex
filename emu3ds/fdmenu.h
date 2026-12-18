@@ -36,6 +36,8 @@ struct Settings
     bool autoState = true;   // AUTO SAVE STATE (FullDex's): saved on quitting, played on from at the next start
     bool freeCam = true;     // FREE CAMERA: the right stick turns the camera (else it is the C-stick)
     bool battleButtons = true; // BATTLE BUTTONS (FullDex's battle_buttons; its CORNER is off): the menus' own buttons in a battle
+    bool navInSearch = true; // SHOW DEXNAV SEARCH (the built games' nav_in_search): Omega Ruby and Alpha Sapphire, a DexNav search
+                             // brings the touch screen's panel up by itself on the one screen (off: only on a click of the left stick)
     bool menuLayouts = true; // MENU LAYOUTS (the built games' menu_layouts): one screen, the game's menus cut out and laid out, the touch
                              // screen left out while walking and the PlayNav brought up by a click of the left stick; off: the touch screen in the corner
     std::string battleStyle = "strip"; // (FullDex's value for the DS games, kept when turned on again)
@@ -88,6 +90,7 @@ inline void LoadSettings()
     s.res = std::clamp(num(own, "res", 3), 1, 6);
     s.freeCam = num(own, "free_camera", 1) != 0;
     s.menuLayouts = num(own, "menu_layouts", 1) != 0;
+    s.navInSearch = num(own, "nav_in_search", 1) != 0;
     s.fullscreen = num(own, "fullscreen", 0) != 0;
     // (FullDex's own, as the DS, GBA and 3DS games share them)
     s.fps = num(fd, "show_fps", 0) == 1;
@@ -118,6 +121,7 @@ inline void SaveSettings()
     SetCfg(OwnCfg(), "res", std::to_string(s.res));
     SetCfg(OwnCfg(), "free_camera", s.freeCam ? "1" : "0");
     SetCfg(OwnCfg(), "menu_layouts", s.menuLayouts ? "1" : "0");
+    SetCfg(OwnCfg(), "nav_in_search", s.navInSearch ? "1" : "0");
     SetCfg(OwnCfg(), "fullscreen", s.fullscreen ? "1" : "0");
     SetCfg(FullDexCfg(), "show_fps", s.fps ? "1" : "0");
     SetCfg(FullDexCfg(), "smooth", s.smooth ? "1" : "0");
@@ -240,6 +244,7 @@ struct MenuState
     std::vector<Cheat> cheats;
     std::string cheatsOn; // (where the names of the ones on are kept)
     bool hasFreeCam = false;
+    bool hasDexNav = false; // (Omega Ruby and Alpha Sapphire: SHOW DEXNAV SEARCH is offered)
     std::string note;     // (a few words at the foot of the first page: SAVED TO SLOT 2)
     Uint32 noteAt = 0;
     // (POKEMON: the game's party and bag as read when the page was built, and what was picked on the way)
@@ -860,6 +865,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
         g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
         g.items.push_back(item("MENU LAYOUTS", GbaGlass::TOGGLE, GbaGlass::IC_GRID, OnOff(s.menuLayouts)));
+        if (m.hasDexNav) g.items.push_back(item("SHOW DexNav SEARCH", GbaGlass::TOGGLE, GbaGlass::IC_POKEBALL, OnOff(s.navInSearch)));
         g.items.push_back(item("WIDESCREEN WORLD", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.wide)));
         I bz = item("BATTLE ZOOM", GbaGlass::PICKER, GbaGlass::IC_SPARKLE);
         bz.choices = { "OFF", "1.25X", "1.5X" };
