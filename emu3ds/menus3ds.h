@@ -20,7 +20,7 @@ using MenuGL::Piece;
 
 // ---- the textures watched for (menus.rs): each by its hash, at its size where noted there, else at the sizes a small
 // picture of the game could be
-enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, MARKS };
+enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1, MARKS };
 struct Watch { uint64_t hash; uint32_t w, h; int mark; };
 inline const std::vector<Watch>& Watched()
 {
@@ -35,14 +35,19 @@ inline const std::vector<Watch>& Watched()
     const std::pair<uint64_t, int> unsized[5] = { { 0x1b4e72a9e79b5acbull, CONTEST }, { 0xf65090b44a98c6b4ull, MEMO }, { 0x46b4cc30bc8a3d50ull, MOVE_CHECK0 },
                                                    { 0x5771d2ab181ec502ull, MOVE_CHECK1 }, { 0xceca8ad672151900ull, PC_TEXT } };
     for (const auto& u : unsized) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    // Ultra Sun and Moon's party, which loads no module the scene knows: its big list pictures say it is up
+    static const uint32_t big[10][2] = { { 64, 64 }, { 128, 64 }, { 128, 128 }, { 256, 64 }, { 256, 128 }, { 256, 256 }, { 512, 256 }, { 256, 512 }, { 512, 512 }, { 128, 256 } };
+    for (const auto& s : big) { v.push_back({ 0x3cd12611ed2d4db5ull, s[0], s[1], PARTY_US0 }); v.push_back({ 0xec2913f6463273bcull, s[0], s[1], PARTY_US1 }); }
     return v;
 }
 
-enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, SUMMARY_MOVES, OPTIONS, SAVE, BOXES, PC_MENU, PC_TEXT_UP, BAG };
+enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, SUMMARY_MOVES, OPTIONS, SAVE, BOXES, PC_MENU, PC_TEXT_UP, BAG,
+              US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
-                               "PC's choices", "PC talking", "bag" };
+                               "PC's choices", "PC talking", "bag", "Trainer Passport", "Town Map", "Battle Video", "summary", "Pokedex", "PC boxes", "options", "bag",
+                               "party", "Poke Pelago" };
     return n[s];
 }
 
@@ -58,6 +63,22 @@ template <class Has, class Recent> inline Screen Pick(Has has, Recent recent, bo
     if (has("DllPCMenu")) return recent(PC_TEXT) ? PC_TEXT_UP : PC_MENU;
     if (has("DllBag")) return BAG;
     if (has("DllReport")) return SAVE;
+    return NONE;
+}
+
+// Ultra Sun and Moon's, from their modules (and the party from its pictures), as menus.rs tells them
+template <class Has, class Recent> inline Screen PickUs(Has has, Recent recent)
+{
+    if (has("Zukan")) return US_DEX;
+    if (has("TownMap")) return US_TOWNMAP;
+    if (has("Status") || has("StatusUpper")) return US_SUMMARY;
+    if (has("Box")) return US_BOX;
+    if (has("Config")) return US_OPTIONS;
+    if (has("Bag")) return US_BAG;
+    if (has("TrainerPass")) return US_PASSPORT;
+    if (has("Resort")) return US_PELAGO;
+    if (has("BattleVideoPlayer")) return US_VIDEO;
+    if (recent(PARTY_US0) && recent(PARTY_US1)) return US_PARTY;
     return NONE;
 }
 
@@ -422,6 +443,99 @@ inline bool MeasureChoices(const uint8_t* px, float& left, int& rows)
     return true;
 }
 
+// ---- Ultra Sun and Moon
+// a part of the bottom screen into a rectangle, touched where it falls in that part
+inline void Part(Canvas& c, const float from[4], const float to[4], float radius)
+{
+    c.Put(BOTTOM, from, to, Round(radius));
+    c.Region(to, from);
+}
+inline void Part(Canvas& c, std::initializer_list<float> from, std::initializer_list<float> to, float radius)
+{
+    float a[4], b[4]; std::copy(from.begin(), from.end(), a); std::copy(to.begin(), to.end(), b); Part(c, a, b, radius);
+}
+// a framed panel's rim and the shadow under it, drawn before the panel itself
+inline void Rim(Canvas& c, const float r[4], float radius)
+{
+    const float sh[4] = { r[0] + 4, r[1] + 6, r[2] + 2, r[3] + 2 }, rim[4] = { r[0] - 4, r[1] - 4, r[2] + 8, r[3] + 8 };
+    c.Fill(sh, 8, 24, 64, radius + 2);
+    c.Fill(rim, 232, 244, 250, radius + 4);
+}
+// both screens whole at one scale (1.7), framed and lined up over a backdrop from the game's own screen: the Trainer
+// Passport (0), the Town Map and Fly (1), the Battle Video (2), the Summary (3), the Pokedex (4) (James approved them)
+inline void PairUs(Canvas& c, int which)
+{
+    switch (which)
+    {
+    case 0: c.Put(TOP, { 0, 214, 400, 26 }, { 0, 0, 1280, 720 }); break;
+    case 1: c.Put(BOTTOM, { 250, 60, 60, 120 }, { 0, 0, 1280, 720 }); break;
+    case 3: c.Put(TOP, { 330, 0, 70, 12 }, { 0, 0, 1280, 720 }); break;
+    case 4: c.Put(TOP, { 0, 120, 8, 120 }, { 0, 0, 1280, 720 }); break;
+    default: c.Put(BOTTOM, { 0, 140, 320, 60 }, { 0, 0, 1280, 720 }); break;
+    }
+    const float s = 1.7f, tw = 400 * s, th = 240 * s, bw = 320 * s, g = (1280 - tw - bw) / 3, y = (720 - th) / 2;
+    const float top[4] = { g, y, tw, th };
+    Rim(c, top, 14);
+    const float allTop[4] = { 0, 0, 400, 240 };
+    c.Put(TOP, allTop, top, Round(14));
+    const float bottom[4] = { 2 * g + tw, y, bw, th };
+    Rim(c, bottom, 14);
+    const float all[4] = { 0, 0, 320, 240 };
+    Part(c, all, bottom, 14);
+}
+// the PC boxes: the bottom screen (box and party) the panel's height on the right, the top screen's table and its model
+// with the moves in a column on the left, over the top screen's pale backdrop
+inline void BoxUs(Canvas& c)
+{
+    c.Put(TOP, { 392, 0, 8, 2 }, { 0, 0, 320, 720 });
+    Look r8 = Round(8), r10 = Round(10);
+    c.Put(TOP, { 0, 0, 247, 240 }, { 3, 8, 314, 305 }, r8);
+    c.Put(TOP, { 247, 0, 153, 240 }, { 34, 318, 252, 396 }, r10);
+    const float to[4] = { 320, 0, 960, 720 }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to);
+    c.Region(to, all);
+}
+// the options: the water backdrop over the panel, the list big in the middle, the description under it, back and
+// Confirm in the corners (James approved it)
+inline void OptionsUs(Canvas& c)
+{
+    c.Put(TOP, { 0, 2, 400, 185 }, { 0, 0, 1280, 720 });
+    Part(c, { 0, 3, 320, 162 }, { 213, 24, 853, 432 }, 16);
+    c.Put(TOP, { 0, 198, 400, 41 }, { 142, 472, 995, 102 }, Round(12));
+    Part(c, { 0, 212, 40, 28 }, { 24, 640, 92, 65 }, 10);
+    Part(c, { 229, 212, 91, 28 }, { 1045, 640, 211, 65 }, 10);
+}
+// the bag (way 1, as the built games have it): the top screen at 1.5 in the corner, the whole touch screen at twice its
+// size in the lower right, over the bag's dark green
+inline void BagUs(Canvas& c)
+{
+    const float all[4] = { 0, 0, 1280, 720 };
+    c.Fill(all, 28, 44, 40, 0);
+    c.Put(TOP, { 0, 0, 400, 240 }, { 12, 12, 400 * 1.5f, 240 * 1.5f }, Round(12));
+    Part(c, { 0, 0, 320, 240 }, { 1280 - 640 - 12, 720 - 480 - 12, 640, 480 }, 12);
+}
+// the party: the top screen's green over the whole panel, the bottom screen flush to the right and bottom at the
+// panel's height, a dark band and a white line along its left edge (James: style B)
+inline void PartyUs(Canvas& c)
+{
+    c.Put(TOP, { 0, 0, 400, 240 }, { 0, 0, 1280, 720 });
+    const int band[5][3] = { { 160, 215, 85 }, { 135, 190, 75 }, { 105, 160, 62 }, { 75, 130, 50 }, { 50, 100, 42 } };
+    for (int i = 0; i < 5; i++) { const float r[4] = { 320 - 7.0f * (5 - i), 0, 7, 720 }; c.Fill(r, band[i][0], band[i][1], band[i][2], 0); }
+    const float to[4] = { 320, 0, 960, 720 }, all[4] = { 0, 0, 320, 240 };
+    c.Put(BOTTOM, all, to);
+    c.Region(to, all);
+    const float line[4] = { 318, 0, 3, 720 };
+    c.Fill(line, 255, 255, 255, 0);
+}
+// Poke Pelago: the map filling the panel's height on the right, the band left of it its own left edge stretched, the
+// island scene cut out top left (James chose it)
+inline void PelagoUs(Canvas& c)
+{
+    c.Put(BOTTOM, { 0, 0, 3, 240 }, { 0, 0, 320, 720 });
+    Part(c, { 0, 0, 320, 240 }, { 320, 0, 960, 720 }, 0);
+    c.Put(TOP, { 0, 0, 400, 240 }, { 16, 16, 512, 288 }, Round(16));
+}
+
 // the pieces and buttons of a screen over the area (x, y, w, h in window pixels)
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
@@ -437,6 +551,16 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case PC_MENU: PcMenu(c, true); break;
     case PC_TEXT_UP: PcMenu(c, false); break;
     case BAG: Bag(c, xyChoices); break;
+    case US_PASSPORT: PairUs(c, 0); break;
+    case US_TOWNMAP: PairUs(c, 1); break;
+    case US_VIDEO: PairUs(c, 2); break;
+    case US_SUMMARY: PairUs(c, 3); break;
+    case US_DEX: PairUs(c, 4); break;
+    case US_BOX: BoxUs(c); break;
+    case US_OPTIONS: OptionsUs(c); break;
+    case US_BAG: BagUs(c); break;
+    case US_PARTY: PartyUs(c); break;
+    case US_PELAGO: PelagoUs(c); break;
     default: break;
     }
     pieces = std::move(c.pieces);

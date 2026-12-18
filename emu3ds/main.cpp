@@ -1397,7 +1397,7 @@ int main(int argc, char** argv)
             hashes.push_back(XMenu3ds::XMENU_US); sizes.push_back(32); sizes.push_back(64);
         }
         g_mAt = (int)hashes.size();
-        g_mOn = g_xm.kind == XMenu3ds::XY;
+        g_mOn = g_xm.kind != XMenu3ds::NONE;
         if (g_mOn) for (const Menus3ds::Watch& w : Menus3ds::Watched()) { hashes.push_back(w.hash); sizes.push_back(w.w); sizes.push_back(w.h); }
         g_watchN = (int)hashes.size();
         core.fulldex_watch(hashes.data(), sizes.data(), g_watchN);
@@ -1974,7 +1974,8 @@ int main(int argc, char** argv)
                                 if (last[g_mAt + j] && now - last[g_mAt + j] <= 6) g_mRecent[w[j].mark] = true;
                             const Menus3ds::Screen ws = g_mScreen;
                             auto has = [](const char* n) { return std::find(g_modules.begin(), g_modules.end(), n) != g_modules.end(); };
-                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : Menus3ds::Pick(has, [](int m) { return g_mRecent[m]; }, g_bt.game == Battle::G_XY);
+                            auto rec = [](int m) { return g_mRecent[m]; };
+                            g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, rec) : Menus3ds::Pick(has, rec, g_bt.game == Battle::G_XY);
                             if (g_mScreen != ws) Log("[emu3ds] menu: %s (frame %llu)\n", Menus3ds::Name(g_mScreen), (unsigned long long)now);
                         }
                         if (g_xm.up != was) Log("[emu3ds] X menu: %s (%d buttons, frame %llu)\n", g_xm.up ? "up, its buttons cut out" : "gone", g_xm.kind == XMenu3ds::XY ? g_xm.Count() : 8, (unsigned long long)now);
