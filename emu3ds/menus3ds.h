@@ -199,9 +199,10 @@ template <class Has> inline Screen PickUs(Has has, const Marks& m, bool sm = fal
     if (has("Resort")) return US_PELAGO;
     if (has("BattleVideoPlayer")) return US_VIDEO;
     if (has("Shop") && !sm) return US_TOP_ONLY;
-    // Sun and Moon: the X menu, cut out as Ultra Sun and Moon's; the save card in a panel as the Ride Pager; the party
+    // Sun and Moon: the X menu, cut out as Ultra Sun and Moon's; the party. Their save card stays the touch screen in the
+    // corner (James liked it better than in a panel)
     if (sm && has("FieldMenu") && m.Recent(XMENU_SM0) && m.Recent(XMENU_SM1)) return SM_XMENU;
-    if (sm && has("FieldMenu") && (m.Recent(SAVE_SM0) || m.Recent(SAVE_SM1))) return US_RIDE;
+    if (sm && has("FieldMenu") && (m.Recent(SAVE_SM0) || m.Recent(SAVE_SM1))) return NONE;
     if (sm && m.Recent(PARTY_SM0) && m.Recent(PARTY_SM1) && !has("Battle")) return US_PARTY;
     // the Ride Pager and Rotom talking on the bottom screen: the bottom screen in a panel over the world (James chose A)
     if (has("FieldMenu") && m.Recent(RIDE_US0) && m.Recent(RIDE_US1)) return US_RIDE;
