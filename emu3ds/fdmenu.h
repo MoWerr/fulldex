@@ -36,6 +36,8 @@ struct Settings
     bool autoState = true;   // AUTO SAVE STATE (FullDex's): saved on quitting, played on from at the next start
     bool freeCam = true;     // FREE CAMERA: the right stick turns the camera (else it is the C-stick)
     bool battleButtons = true; // BATTLE BUTTONS (FullDex's battle_buttons; its CORNER is off): the menus' own buttons in a battle
+    bool menuLayouts = true; // MENU LAYOUTS (the built games' menu_layouts): one screen, the game's menus cut out and laid out, the touch
+                             // screen left out while walking and the PlayNav brought up by a click of the left stick; off: the touch screen in the corner
     std::string battleStyle = "strip"; // (FullDex's value for the DS games, kept when turned on again)
     bool wide = true;        // WIDESCREEN WORLD (FullDex's wide): one screen, the 3D world drawn out to the window's sides
     int aspect = 0;          // ASPECT RATIO (FullDex's aspect): 0 the window's own, else 16:9, 16:10, 3:2, 4:3
@@ -85,6 +87,7 @@ inline void LoadSettings()
     s.small = std::clamp(num(own, "small", 1), 0, 2);
     s.res = std::clamp(num(own, "res", 3), 1, 6);
     s.freeCam = num(own, "free_camera", 1) != 0;
+    s.menuLayouts = num(own, "menu_layouts", 1) != 0;
     s.fullscreen = num(own, "fullscreen", 0) != 0;
     // (FullDex's own, as the DS, GBA and 3DS games share them)
     s.fps = num(fd, "show_fps", 0) == 1;
@@ -114,6 +117,7 @@ inline void SaveSettings()
     SetCfg(OwnCfg(), "small", std::to_string(s.small));
     SetCfg(OwnCfg(), "res", std::to_string(s.res));
     SetCfg(OwnCfg(), "free_camera", s.freeCam ? "1" : "0");
+    SetCfg(OwnCfg(), "menu_layouts", s.menuLayouts ? "1" : "0");
     SetCfg(OwnCfg(), "fullscreen", s.fullscreen ? "1" : "0");
     SetCfg(FullDexCfg(), "show_fps", s.fps ? "1" : "0");
     SetCfg(FullDexCfg(), "smooth", s.smooth ? "1" : "0");
@@ -855,6 +859,7 @@ inline void Build(const std::function<std::string(int)>& slotPath)
         g.items.push_back(item("BORDERLESS FULLSCREEN", GbaGlass::TOGGLE, GbaGlass::IC_FULLSCREEN, OnOff(s.fullscreen)));
         g.items.push_back(item("TOUCH SCREEN", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(T().cursor)));
         g.items.push_back(item("BATTLE BUTTONS", GbaGlass::TOGGLE, GbaGlass::IC_PAD, OnOff(s.battleButtons)));
+        g.items.push_back(item("MENU LAYOUTS", GbaGlass::TOGGLE, GbaGlass::IC_GRID, OnOff(s.menuLayouts)));
         g.items.push_back(item("WIDESCREEN WORLD", GbaGlass::TOGGLE, GbaGlass::IC_RATIO, OnOff(s.wide)));
         I bz = item("BATTLE ZOOM", GbaGlass::PICKER, GbaGlass::IC_SPARKLE);
         bz.choices = { "OFF", "1.25X", "1.5X" };

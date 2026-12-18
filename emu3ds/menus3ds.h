@@ -22,7 +22,7 @@ using MenuGL::Piece;
 // picture of the game could be
 enum Mark { CHOICES, CHOICES_XY0, CHOICES_XY1, CHOICES_XY2, BRACKETS, CONTEST, MEMO, MOVE_CHECK0, MOVE_CHECK1, PC_TEXT, PARTY_US0, PARTY_US1,
             DEX_HOME, DEX_ENTRY, DEX_HABITAT, DEX_SEEN, DEX_BOX, XY_DEX_HOME, XY_DEX_HABITAT, PHOTO_XY, HOLO_LIST0, HOLO_LIST1, MAISON_LIST, MAISON_CARD,
-            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, MARKS };
+            TEAM_PICK0, TEAM_PICK1, TEAM_PICK2, KEYBOARD0, KEYBOARD1, RIDE_US0, RIDE_US1, ROTOM_US0, ROTOM_US1, DEX_SEARCH, NAV_BACK, MARKS };
 // each mark's last frame and its draws then, the frame now
 struct Marks
 {
@@ -72,6 +72,10 @@ inline const std::vector<Watch>& Watched()
     v.push_back({ 0xc42ee4af953ca2ebull, 256, 512, KEYBOARD1 });
     const std::pair<uint64_t, int> us[4] = { { 0x5194f7157964675aull, RIDE_US0 }, { 0x60abe6d311b6ba0full, RIDE_US1 }, { 0x4580d7dbfbe50119ull, ROTOM_US0 }, { 0x541b1c8c1286a31eull, ROTOM_US1 } };
     for (const auto& u : us) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
+    // Omega Ruby and Alpha Sapphire's PlayNav: the DexNav's search dial, and the round back button of the pages that fill
+    // the bottom screen while walking (Pokemon-Amie, Super Training, the PSS) (sizes not noted)
+    const std::pair<uint64_t, int> nav[2] = { { 0xc5ebbe6ee4455e8full, DEX_SEARCH }, { 0x2af4da61f4ef6029ull, NAV_BACK } };
+    for (const auto& u : nav) for (const auto& s : sizes) v.push_back({ u.first, s[0], s[1], u.second });
     // Ultra Sun and Moon's party, which loads no module the scene knows: its big list pictures say it is up
     static const uint32_t big[10][2] = { { 64, 64 }, { 128, 64 }, { 128, 128 }, { 256, 64 }, { 256, 128 }, { 256, 256 }, { 512, 256 }, { 256, 512 }, { 512, 512 }, { 128, 256 } };
     for (const auto& s : big) { v.push_back({ 0x3cd12611ed2d4db5ull, s[0], s[1], PARTY_US0 }); v.push_back({ 0xec2913f6463273bcull, s[0], s[1], PARTY_US1 }); }
@@ -82,7 +86,8 @@ enum Screen { NONE, PARTY, CHOICES_UP, SUMMARY, SUMMARY_CONTEST, SUMMARY_MEMO, S
               US_PASSPORT, US_TOWNMAP, US_VIDEO, US_SUMMARY, US_DEX, US_BOX, US_OPTIONS, US_BAG, US_PARTY, US_PELAGO,
               CARD, CARD_BADGES, SOAR, DEX_HOME_ONE, DEX_HOME_TWO, DEX_LIST, DEX_ENTRY_UP, DEX_HABITAT_UP, DEX_SEEN_UP, MAISON_TALK, MAISON_CARD_UP, TEAM_PICK,
               XY_TOWNMAP, XY_DEX_HOME_UP, XY_DEX_HABITAT_UP, XY_PAIR_DEX, XY_PAIR_CAMERA, XY_PAIR_FITTING, XY_PAIR_TUTORIAL, XY_PAIR_PHOTOS, XY_HOLO,
-              US_KEYBOARD, US_TOP_ONLY, US_RIDE, US_ROTOM, US_PLAZA, US_BESIDE, US_RANK_PICK, US_TEAM_LIST, US_TEAM_PICK };
+              US_KEYBOARD, US_TOP_ONLY, US_RIDE, US_ROTOM, US_PLAZA, US_BESIDE, US_RANK_PICK, US_TEAM_LIST, US_TEAM_PICK,
+              NAV_AREA, NAV_SEARCH, NAV_PAGE };
 inline const char* Name(Screen s)
 {
     static const char* n[] = { "none", "party", "party's choices", "summary", "summary (contest)", "summary (memo)", "summary (a move)", "options", "save", "boxes",
@@ -90,7 +95,8 @@ inline const char* Name(Screen s)
                                "party", "Poke Pelago", "trainer card", "badges", "soaring", "Pokedex opening", "Pokedex opening (National)", "Pokedex list",
                                "Pokedex entry", "Pokedex habitat", "Pokedex entry (seen)", "Battle Maison desk", "Battle Maison formats", "team choice", "Town Map",
                                "Pokedex opening", "Pokedex habitat", "Pokedex", "camera", "fitting room", "tutorial", "photos", "Holo Caster",
-                               "name keyboard", "the top screen alone", "Ride Pager", "Rotom", "Festival Plaza", "side by side", "rank list", "team list", "team choice" };
+                               "name keyboard", "the top screen alone", "Ride Pager", "Rotom", "Festival Plaza", "side by side", "rank list", "team list", "team choice",
+                               "PlayNav", "DexNav search", "PlayNav page" };
     return n[s];
 }
 
@@ -957,6 +963,136 @@ inline void TeamListUs(Canvas& c)
 }
 
 // the pieces and buttons of a screen over the area (x, y, w, h in window pixels)
+// ---- walking around on the one screen (menus.rs): the touch screen is left out, and a click of the left stick brings the
+// PlayNav up compact in the top right corner over the world (Omega Ruby and Alpha Sapphire), or the page that fills the
+// bottom screen (X and Y's PSS, Pokemon-Amie, Super Training) with a pointer on it. James approved the built games' look.
+struct Nav
+{
+    bool up = false;          // brought up over the world
+    int at = 0;               // the cursor: the three apps (0 to 2), the six shortcuts (3 to 8)
+    int press = 0;            // frames left of A's touch on the chosen one
+    int back = 0;             // frames left of B's touch on a page's back button
+    uint64_t since = 0;       // the frame it was last brought up
+    float px = 160, py = 120; // a page's pointer, bottom screen pixels
+    int search = 0;           // a DexNav search: 1 seen, 2 seen and the PlayNav brought up for it
+};
+inline Nav& N() { static Nav n; return n; }
+inline void Corners(Canvas& c, const float to[4])
+{
+    const float l = 16, t = 5, x = to[0] - 6, y = to[1] - 6, w = to[2] + 12, h = to[3] + 12;
+    const float cs[4][4] = { { x, y, 1, 1 }, { x + w, y, -1, 1 }, { x, y + h, 1, -1 }, { x + w, y + h, -1, -1 } };
+    for (const auto& k : cs)
+    {
+        const float across[4] = { std::min(k[0], k[0] + k[2] * l), std::min(k[1], k[1] + k[3] * t), l, t };
+        const float down[4] = { std::min(k[0], k[0] + k[2] * t), std::min(k[1], k[1] + k[3] * l), t, l };
+        c.Fill(across, 228, 20, 20, 0);
+        c.Fill(down, 228, 20, 20, 0);
+    }
+}
+// the PlayNav's AreaNav page: the map, the three apps in a column beside it, the six shortcuts under it
+struct NavItem { float from[4], to[4], radius; };
+inline std::vector<NavItem> NavItems()
+{
+    static const float tiles[3][4] = { { 254, 24, 66, 56 }, { 254, 86, 66, 59 }, { 254, 146, 66, 50 } };
+    const float s = 1.3f, mw = 246 * s, mh = 193 * s, tw = 66 * s, x0 = 1280 - 14 - tw - 10 - mw, y0 = 14;
+    std::vector<NavItem> items;
+    float ty = y0 + 17 * s;
+    for (const auto& f : tiles)
+    {
+        const float h = f[3] * s;
+        items.push_back({ { f[0], f[1], f[2], f[3] }, { x0 + mw + 10, ty, tw, h }, 5 * s });
+        ty += h + 8;
+    }
+    const float iw = 24 * s, gap = 10;
+    float ix = x0 + (mw + 10 + tw - (6 * iw + 5 * gap)) / 2;
+    for (int k = 0; k < 6; k++)
+    {
+        items.push_back({ { std::round(47.5f + 40.0f * k), 210, 24, 25 }, { ix, y0 + mh + 10, iw, 25 * s }, 4 * s });
+        ix += iw + gap;
+    }
+    return items;
+}
+inline void AreaNav(Canvas& c, int chosen)
+{
+    World(c, 240);
+    const float s = 1.3f, mw = 246 * s, tw = 66 * s, x0 = 1280 - 14 - tw - 10 - mw;
+    const float map[4] = { 0, 5, 246, 193 }, to[4] = { x0, 14, mw, 193 * s };
+    Look l = Keyed(1.0f, 0.63f, 0.27f, 0.12f); l.radius = 10;
+    c.Put(BOTTOM, map, to, l);
+    c.Region(to, map);
+    const auto items = NavItems();
+    for (size_t i = 0; i < items.size(); i++)
+    {
+        c.Btn(items[i].from, items[i].to, Round(items[i].radius));
+        if ((int)i == chosen) Corners(c, items[i].to);
+    }
+}
+// the DexNav's search: the whole panel (dial, what it has found, its back button) where the map and apps are, the six
+// shortcuts under it; no cursor (the controller still walks: the player creeps up on the Pokemon)
+inline void NavSearch(Canvas& c)
+{
+    World(c, 240);
+    const float s = 1.3f, from[4] = { 0, 0, 320, 207 }, to[4] = { 1280 - 14 - 320 * s, 14, 320 * s, 207 * s };
+    c.Put(BOTTOM, from, to, Round(10));
+    c.Region(to, from);
+    const float iw = 24 * s, gap = 10;
+    float ix = to[0] + (to[2] - (6 * iw + 5 * gap)) / 2;
+    for (int k = 0; k < 6; k++)
+    {
+        const float f[4] = { std::round(47.5f + 40.0f * k), 210, 24, 25 }, t[4] = { ix, to[1] + to[3] + 10, iw, 25 * s };
+        c.Btn(f, t, Round(4 * s));
+        ix += iw + gap;
+    }
+}
+// a page that fills the bottom screen, whole and half as big again, with the controller's pointer: a white dot ringed dark
+inline void NavPage(Canvas& c, float px, float py)
+{
+    World(c, 240);
+    const float s = 1.5f, from[4] = { 0, 0, 320, 240 }, to[4] = { 1280 - 14 - 320 * s, 14, 320 * s, 240 * s };
+    c.Put(BOTTOM, from, to, Round(10));
+    c.Region(to, from);
+    const float x = to[0] + px * s, y = to[1] + py * s;
+    const float ring[4] = { x - 9, y - 9, 18, 18 }, dot[4] = { x - 6, y - 6, 12, 12 };
+    c.Fill(ring, 30, 30, 30, 9);
+    c.Fill(dot, 255, 255, 255, 6);
+}
+// the controller with the PlayNav up: the D-pad moves the cursor over the three apps (a column) and the six shortcuts (a
+// row under the map), A presses the one chosen (the bottom screen touched there a few frames), B puts it away
+enum NavKey { NK_UP, NK_DOWN, NK_LEFT, NK_RIGHT, NK_A, NK_B };
+inline void NavPress(NavKey key)
+{
+    Nav& n = N();
+    if (!n.up) return;
+    const int at = n.at;
+    int next = at;
+    switch (key)
+    {
+    case NK_UP: next = at > 0 && at < 3 ? at - 1 : at >= 3 ? 2 : at; break;
+    case NK_DOWN: next = at < 2 ? at + 1 : at == 2 ? 8 : at; break;
+    case NK_LEFT: next = at > 3 ? at - 1 : at; break;
+    case NK_RIGHT: next = at >= 3 && at < 8 ? at + 1 : at == 8 ? 2 : at; break;
+    case NK_A: n.press = 8; break;
+    case NK_B: n.up = false; break;
+    }
+    n.at = next;
+}
+// while A presses the chosen one (or B a page's back button), where to touch the bottom screen this frame
+inline bool NavTouch(bool page, float& x, float& y)
+{
+    Nav& n = N();
+    if (!n.up) { n.press = n.back = 0; return false; }
+    if (n.back > 0) { n.back--; x = 308; y = 230; return true; }
+    if (n.press > 0 && !page)
+    {
+        n.press--;
+        const NavItem it = NavItems()[std::clamp(n.at, 0, 8)];
+        x = it.from[0] + it.from[2] / 2; y = it.from[1] + it.from[3] / 2;
+        return true;
+    }
+    n.press = 0;
+    return false;
+}
+
 inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, float choiceLeft, int choiceRows, std::vector<Piece>& pieces, std::vector<Button>& buttons)
 {
     Canvas c(area);
@@ -1011,6 +1147,9 @@ inline void Layout(Screen sc, const float area[4], bool xy, bool xyChoices, floa
     case US_RANK_PICK: RankPickUs(c); break;
     case US_TEAM_LIST: TeamListUs(c); break;
     case US_TEAM_PICK: TeamPick(c); break;
+    case NAV_AREA: AreaNav(c, N().at); break;
+    case NAV_SEARCH: NavSearch(c); break;
+    case NAV_PAGE: NavPage(c, N().px, N().py); break;
     default: break;
     }
     pieces = std::move(c.pieces);

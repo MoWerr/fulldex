@@ -384,6 +384,13 @@ static Menus3ds::Screen g_mScreen = Menus3ds::NONE;
 static Menus3ds::Marks g_marks;
 static std::vector<Menus3ds::Piece> g_mPieces;
 static std::vector<Menus3ds::Button> g_mButtons;
+// (walking around on the one screen with MENU LAYOUTS on, X and Y's and Omega Ruby and Alpha Sapphire's field: g_field;
+// the touch screen left out after a second and a half with no button but the D-pad (g_bottomHidden); the X menu's column
+// worked by the D-pad (g_xmPad, the X menu cut out); the game's keys the PlayNav takes, by their ids' bits (g_navTake); the
+// bottom screen touched for it (g_navTouching))
+static bool g_field = false, g_bottomHidden = false, g_xmPad = false, g_navTouching = false;
+static uint32_t g_navTake = 0;
+static int g_quiet = 0;
 static bool g_bTap = false;
 struct ButtonTap { double at; int index; bool done; };
 static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tapped at t)
@@ -462,7 +469,8 @@ static void Present()
             }
         }
         // (the game's X menu on the one screen: its buttons cut out over the world, xmenu3ds.h)
-        const bool xcut = g_xm.up && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && g_bPieces.empty() && BattleGL::Init(Log);
+        const bool xcut = g_xm.up && Fd::S().menuLayouts && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && g_bPieces.empty() && BattleGL::Init(Log);
+        g_xmPad = xcut && g_xm.TakesPad();
         if (xcut)
         {
             const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
@@ -470,7 +478,7 @@ static void Present()
         }
         // (the other in-game menus on the one screen: their pieces in place of both screens, menus3ds.h)
         g_mPieces.clear(); g_mButtons.clear();
-        const bool mcut = g_mScreen != Menus3ds::NONE && !xcut && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && MenuGL::Init(Log);
+        const bool mcut = g_mScreen != Menus3ds::NONE && Fd::S().menuLayouts && !xcut && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !Fd::M().open && MenuGL::Init(Log);
         if (mcut)
         {
             const float area[4] = { g_screens.top.x, g_screens.top.y, g_screens.top.w, g_screens.top.h };
@@ -527,7 +535,7 @@ static void Present()
             else screen(g_screens.top, top, false);
             BattleGL::Draw(ww, wh, g_bPieces, live);
         }
-        else if (!Fd::S().swap) { screen(g_screens.top, top, false); if (!(g_screens.overlap && bottomBlank)) screen(g_screens.bottom, bot, g_screens.overlap); }
+        else if (!Fd::S().swap) { screen(g_screens.top, top, false); if (!(g_screens.overlap && (bottomBlank || g_bottomHidden))) screen(g_screens.bottom, bot, g_screens.overlap); }
         else { screen(g_screens.bottom, bot, false); screen(g_screens.top, top, g_screens.overlap); }
         // (the touch cursor on the stick: a dot, gold while it touches)
         const Fd::Touch& t = Fd::T();
@@ -650,7 +658,9 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
         // (with the X menu's column up, the game's D-pad is the presses a move along the column sends: xmenu3ds.h)
         auto pad = [](unsigned i) -> int16_t
         {
-            if (g_xm.TakesPad() && !Fd::M().open && (i == RETRO_DEVICE_ID_JOYPAD_UP || i == RETRO_DEVICE_ID_JOYPAD_DOWN || i == RETRO_DEVICE_ID_JOYPAD_LEFT || i == RETRO_DEVICE_ID_JOYPAD_RIGHT))
+            if (i == RETRO_DEVICE_ID_JOYPAD_L3 || i == RETRO_DEVICE_ID_JOYPAD_R3) return 0;
+            if ((g_navTake >> i) & 1) return 0;
+            if (g_xmPad && !Fd::M().open && (i == RETRO_DEVICE_ID_JOYPAD_UP || i == RETRO_DEVICE_ID_JOYPAD_DOWN || i == RETRO_DEVICE_ID_JOYPAD_LEFT || i == RETRO_DEVICE_ID_JOYPAD_RIGHT))
                 return (i == RETRO_DEVICE_ID_JOYPAD_UP && g_xmKey == XMenu3ds::K_UP) || (i == RETRO_DEVICE_ID_JOYPAD_DOWN && g_xmKey == XMenu3ds::K_DOWN) ||
                        (i == RETRO_DEVICE_ID_JOYPAD_LEFT && g_xmKey == XMenu3ds::K_LEFT) || (i == RETRO_DEVICE_ID_JOYPAD_RIGHT && g_xmKey == XMenu3ds::K_RIGHT);
             return Joypad(i);
@@ -684,7 +694,7 @@ static int16_t RETRO_CALLCONV InputState(unsigned port, unsigned device, unsigne
             return (int16_t)std::max(-32767, std::min(32767, v));
         }
         // (the C-stick, when neither the free camera nor the touch cursor has the right stick)
-        if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && !Fd::T().cursor && !(Fd::S().freeCam && Fd::M().hasFreeCam))
+        if (index == RETRO_DEVICE_INDEX_ANALOG_RIGHT && !Fd::T().cursor && !Menus3ds::N().up && !(Fd::S().freeCam && Fd::M().hasFreeCam))
             return (int16_t)std::max(-32767, Axis(id == RETRO_DEVICE_ID_ANALOG_X ? SDL_CONTROLLER_AXIS_RIGHTX : SDL_CONTROLLER_AXIS_RIGHTY));
         return 0;
     case RETRO_DEVICE_POINTER:
@@ -1225,7 +1235,7 @@ int main(int argc, char** argv)
                 {"X", RETRO_DEVICE_ID_JOYPAD_X}, {"Y", RETRO_DEVICE_ID_JOYPAD_Y}, {"START", RETRO_DEVICE_ID_JOYPAD_START},
                 {"SELECT", RETRO_DEVICE_ID_JOYPAD_SELECT}, {"UP", RETRO_DEVICE_ID_JOYPAD_UP}, {"DOWN", RETRO_DEVICE_ID_JOYPAD_DOWN},
                 {"LEFT", RETRO_DEVICE_ID_JOYPAD_LEFT}, {"RIGHT", RETRO_DEVICE_ID_JOYPAD_RIGHT}, {"L", RETRO_DEVICE_ID_JOYPAD_L}, {"R", RETRO_DEVICE_ID_JOYPAD_R},
-                {"PADUP", 100}, {"PADDOWN", 101}, {"PADLEFT", 102}, {"PADRIGHT", 103} }; // (the circle pad: Sun and Moon walk only with it)
+                {"L3", RETRO_DEVICE_ID_JOYPAD_L3}, {"PADUP", 100}, {"PADDOWN", 101}, {"PADLEFT", 102}, {"PADRIGHT", 103} }; // (the circle pad: Sun and Moon walk only with it)
             for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
             {
                 const std::string one = v.substr(p, c - p);
@@ -1681,6 +1691,7 @@ int main(int argc, char** argv)
             else if (it.label == "BORDERLESS FULLSCREEN") { st.fullscreen = !st.fullscreen; full = true; }
             else if (it.label == "TOUCH SCREEN") Fd::T().cursor = !Fd::T().cursor;
             else if (it.label == "BATTLE BUTTONS") st.battleButtons = !st.battleButtons;
+            else if (it.label == "MENU LAYOUTS") st.menuLayouts = !st.menuLayouts;
             else if (it.label == "WIDESCREEN WORLD") st.wide = !st.wide;
             else if (it.label == "BATTLE ZOOM") st.battleZoom = step(st.battleZoom, 0, 2);
             else if (it.label == "VOLUME") st.volume = step(st.volume / 10, 0, 10) * 10;
@@ -1824,6 +1835,8 @@ int main(int argc, char** argv)
                     if (g_xm.up) g_xm.Touched(bx, by);
                     continue;
                 }
+                if (e.type == SDL_MOUSEBUTTONDOWN) g_quiet = 0;
+                if (g_bottomHidden && e.type != SDL_MOUSEBUTTONUP) continue;
                 const Fd::Rect& r = g_screens.bottom;
                 const bool held = e.type == SDL_MOUSEMOTION ? (e.motion.state & SDL_BUTTON_LMASK) != 0 : (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT);
                 if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) t.down = false;
@@ -1859,8 +1872,6 @@ int main(int argc, char** argv)
         {
             const float rx = Axis(SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f, ry = Axis(SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
             const bool l3 = Pad(SDL_CONTROLLER_BUTTON_LEFTSTICK), r3 = Pad(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
-            if (l3 && !l3Was) touch.cursor = !touch.cursor; // (L3: the touch cursor up or away)
-            l3Was = l3;
             if (touch.cursor)
             {
                 // (the right stick moves it over the touch screen; ZL, or a click of the right stick, touches where it is)
@@ -1871,7 +1882,7 @@ int main(int argc, char** argv)
                 else if (zlWas) touch.down = false;
                 zlWas = zl;
             }
-            else if (core.fulldex_freecam && Fd::S().freeCam)
+            else if (core.fulldex_freecam && Fd::S().freeCam && !Menus3ds::N().up)
             {
                 // (the free camera: FullDex's spec, low behind the player, the right stick turns and tilts, R3 puts it back)
                 bool moved = false;
@@ -1886,6 +1897,69 @@ int main(int argc, char** argv)
                 if (moved) { SDL_GL_MakeCurrent(g_win, g_gl); SendCamera(); SDL_GL_MakeCurrent(g_win, g_present); }
             }
             r3Was = r3;
+        }
+        // (L3: the touch cursor up or away; walking around on the one screen with MENU LAYOUTS on, the PlayNav instead, as
+        // the built games: menus3ds.h's Nav)
+        {
+            Menus3ds::Nav& nv = Menus3ds::N();
+            const bool navHere = g_field && Fd::S().menuLayouts && g_screens.overlap && !Fd::S().swap && g_screens.top.shown && !menu.open;
+            const bool l3 = !menu.open && (Pad(SDL_CONTROLLER_BUTTON_LEFTSTICK) || Joypad(RETRO_DEVICE_ID_JOYPAD_L3));
+            if (l3 && !l3Was)
+            {
+                if (navHere && !touch.cursor)
+                {
+                    nv.up = !nv.up; nv.at = 0; nv.since = g_marks.now;
+                    Log("[emu3ds] PlayNav: %s\n", nv.up ? "brought up" : "put away");
+                }
+                else touch.cursor = !touch.cursor;
+            }
+            l3Was = l3;
+            if (!navHere && nv.up) { nv.up = false; Log("[emu3ds] PlayNav: put away (no longer walking around)\n"); }
+            // (a DexNav search brings it up by itself, and puts it away after if it brought it up)
+            const bool searching = navHere && g_marks.Recent(Menus3ds::DEX_SEARCH, 45);
+            if (searching && nv.search == 0) { const bool raise = !nv.up; if (raise) { nv.up = true; nv.at = 0; nv.since = g_marks.now; } nv.search = raise ? 2 : 1; }
+            else if (!searching && nv.search != 0) { if (nv.search == 2) nv.up = false; nv.search = 0; }
+            const bool page = nv.up && (g_mScreen == Menus3ds::NAV_PAGE);
+            const bool keys = nv.up && !searching;
+            static const unsigned ids[6] = { RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B };
+            static bool was[6] = {};
+            static uint32_t sticky = 0;
+            bool down[6], pressed[6];
+            for (int i = 0; i < 6; i++) { down[i] = !menu.open && Joypad(ids[i]); pressed[i] = down[i] && !was[i]; was[i] = down[i]; }
+            if (keys && !page) for (int i = 0; i < 6; i++) if (pressed[i]) Menus3ds::NavPress((Menus3ds::NavKey)i);
+            if (keys && page)
+            {
+                // (a page: the D-pad and the right stick move the pointer, A touches where it is, B its back button)
+                if (pressed[5]) nv.back = 8;
+                const float rx = Axis(SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f, ry = Axis(SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
+                const float ax = std::clamp((down[3] - down[2]) + (fabsf(rx) > 0.15f ? rx : 0), -1.0f, 1.0f), ay = std::clamp((down[1] - down[0]) + (fabsf(ry) > 0.15f ? ry : 0), -1.0f, 1.0f);
+                nv.px = std::clamp(nv.px + ax * 4.0f, 0.0f, 319.0f); nv.py = std::clamp(nv.py + ay * 4.0f, 0.0f, 239.0f);
+            }
+            uint32_t take = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                const uint32_t bit = 1u << ids[i];
+                if (keys && down[i]) sticky |= bit; // (a key taken stays taken until let go: the B that put it away too)
+                if (!down[i]) sticky &= ~bit;
+                if (keys) take |= bit;
+            }
+            g_navTake = take | sticky;
+            // (the bottom screen touched for it: A on the chosen app or shortcut, B on a page's back button, A held on a page)
+            float tx = 0, ty = 0;
+            const bool navTouch = Menus3ds::NavTouch(page, tx, ty);
+            if (!navTouch && keys && page && down[4]) { tx = nv.px; ty = nv.py; }
+            if (navTouch || (keys && page && down[4])) { touch.down = true; touch.u = tx / 320; touch.v = ty / 240; g_navTouching = true; }
+            else if (g_navTouching) { touch.down = false; g_navTouching = false; }
+            // (the touch screen left out while walking with nothing of it up, after a second and a half with no button but
+            // the D-pad; any other button, or a touch, brings it back)
+            bool other = touch.down;
+            for (unsigned id : { RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_R,
+                                 RETRO_DEVICE_ID_JOYPAD_L2, RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT })
+                other = other || Joypad(id);
+            g_quiet = other || menu.open ? 0 : std::min(g_quiet + 1, 100000);
+            const bool hidden = navHere && !nv.up && !touch.cursor && g_quiet > 90;
+            if (hidden != g_bottomHidden) Log("[emu3ds] the touch screen %s while walking\n", hidden ? "left out" : "shown again");
+            g_bottomHidden = hidden;
         }
         g_fast = !menu.open && (g_fastLock || Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 16000 || Key(SDL_SCANCODE_SPACE));
 
@@ -1948,9 +2022,9 @@ int main(int argc, char** argv)
                 {
                     static bool upWas = false, downWas = false;
                     const bool u = Joypad(RETRO_DEVICE_ID_JOYPAD_UP), dn = Joypad(RETRO_DEVICE_ID_JOYPAD_DOWN);
-                    if (g_xm.TakesPad() && !Fd::M().open) { if (u && !upWas) g_xm.Press(XMenu3ds::K_UP); if (dn && !downWas) g_xm.Press(XMenu3ds::K_DOWN); }
+                    if (g_xmPad && !Fd::M().open) { if (u && !upWas) g_xm.Press(XMenu3ds::K_UP); if (dn && !downWas) g_xm.Press(XMenu3ds::K_DOWN); }
                     upWas = u; downWas = dn;
-                    g_xmKey = g_xm.TakesPad() ? g_xm.Send() : XMenu3ds::K_NONE;
+                    g_xmKey = g_xmPad ? g_xm.Send() : XMenu3ds::K_NONE;
                 }
                 core.run();
                 framesRun++;
@@ -1981,6 +2055,14 @@ int main(int argc, char** argv)
                             else if (has("DllField") || has("DllBattle")) picking = false;
                             const bool pick = picking || g_marks.Recent(Menus3ds::TEAM_PICK0) || g_marks.Recent(Menus3ds::TEAM_PICK1) || g_marks.Recent(Menus3ds::TEAM_PICK2);
                             g_mScreen = Fd::M().inBattle || g_xm.up ? Menus3ds::NONE : g_xm.kind == XMenu3ds::US ? Menus3ds::PickUs(has, g_marks) : Menus3ds::Pick(has, g_marks, g_bt.game == Battle::G_XY, pick);
+                            // (walking around: the world alone, or the PlayNav brought up; X and Y's is the PSS's page)
+                            g_field = g_mScreen == Menus3ds::NONE && !Fd::M().inBattle && !g_xm.up && g_xm.kind == XMenu3ds::XY && has("DllField");
+                            const Menus3ds::Nav& nv = Menus3ds::N();
+                            if (g_field && nv.up)
+                            {
+                                const bool page = g_bt.game == Battle::G_XY || g_marks.Recent(Menus3ds::NAV_BACK, now - nv.since < 45 ? 45 : 6);
+                                g_mScreen = g_marks.Recent(Menus3ds::DEX_SEARCH, 45) ? Menus3ds::NAV_SEARCH : page ? Menus3ds::NAV_PAGE : Menus3ds::NAV_AREA;
+                            }
                             if (g_mScreen != ws) Log("[emu3ds] menu: %s (frame %llu)\n", Menus3ds::Name(g_mScreen), (unsigned long long)now);
                         }
                         if (g_xm.up != was) Log("[emu3ds] X menu: %s (%d buttons, frame %llu)\n", g_xm.up ? "up, its buttons cut out" : "gone", g_xm.kind == XMenu3ds::XY ? g_xm.Count() : 8, (unsigned long long)now);
