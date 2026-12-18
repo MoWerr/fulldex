@@ -1272,6 +1272,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
     };
 #ifdef SSR_N3DS_PC
     N3ds::EmuAppDir() = fo.dir; // (Play (Emulator) for the 3DS games: n3ds.h EmuHere)
+    Launcher::Emu3dsInstalled() = N3ds::EmuHere();
 #endif
 #if defined(SSR_N3DS_PC) && (defined(_WIN32) || defined(FULLDEX_NATIVE_PC_LINUX))
     // (Game Options: Play (Native), Play (Emulator) and Delete Native Build for a DS game built for this PC)

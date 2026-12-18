@@ -443,11 +443,14 @@ inline std::function<bool(const Game&)>& NativeBuiltHere() { static std::functio
 inline bool& PopupNativeBuilt() { static bool b = false; return b; }
 inline bool& PopupNativeDeletable() { static bool b = false; return b; } // (Android, Switch: no Put On This PC row to replace, so Delete Native Build gets item 14)
 inline bool& PlayWithEmulatorOnce() { static bool b = false; return b; } // (Play (Emulator): the next start of a DS game in the emulator)
+inline bool& PopupEmu3ds() { static bool b = false; return b; }
+inline bool& Emu3dsInstalled() { static bool b = false; return b; } // (FullDex's 3DS emulator is beside the app: n3ds.h EmuHere, set as the list opens)
 inline void SetPopupFlags(const Game& g)
 {
 #ifdef _WIN32 // (SSR_N3DS_PC is set by n3ds.h, after this)
     // (Not for a ROM hack: the Switch and phone programs play only the games' own title ids.)
     Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
+    PopupEmu3ds() = Popup3ds() && Emu3dsInstalled();
     PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g);
     PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g);
     PopupNativeDeletable() = false;
@@ -455,6 +458,7 @@ inline void SetPopupFlags(const Game& g)
 #elif defined(FULLDEX_NATIVE_PC_LINUX)
     // (Linux since 1.9.1: the same rows as Windows)
     Popup3ds() = g.platform == N3DS && !g.comingSoon && !g.hack;
+    PopupEmu3ds() = Popup3ds() && Emu3dsInstalled();
     PopupNativeDs() = NativeDsBuildable(g); PopupNativeIos() = NativeDsIosBuildable(g); PopupNativePhone() = NativeDsPhoneBuildable(g);
     PopupNativeBuilt() = PopupNativeDs() && NativeBuiltHere() && NativeBuiltHere()(g);
     PopupNativeDeletable() = false;
@@ -482,7 +486,6 @@ inline bool PopUtf8(std::string& s)
 // (Windows and Linux: a 3DS game has Play (Emulator), item 15, under Play when FullDex's 3DS emulator is with the
 // 3DS program (n3ds.h EmuHere): the game played by Azahar's core instead of its own program, built or not; set as
 // the menu is drawn, as Popup3ds is. Not on the Switch, whose 3DS games are always built.)
-inline bool& PopupEmu3ds() { static bool b = false; return b; }
 inline int PopupCount() { return PopupBase() + PopupExtra() + (PopupGl() ? 1 : 0) + (PopupNativeBuilt() ? 1 : 0) + (PopupNativeDeletable() ? 1 : 0) + (PopupEmu3ds() ? 1 : 0); }
 // The game's menu in the order shown: Play, Manage Saves, Add To Home, Rename, Change Picture, Add To
 // Tab, Remove Game (row -> what it is, PopupLabel's numbers).
