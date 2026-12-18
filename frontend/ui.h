@@ -296,6 +296,7 @@ struct Menu
             std::string nature, ability;
             int pokerus = 0; // (0 never; 1 has it now; 2 had it: cured, and still doubles its EVs)
             int stats[6] = {}, iv[6] = {}, ev[6] = {};
+            int eggSteps = -1; // (an Egg: about how many steps it has left; -1 not known)
             struct Move { std::string name; int type = -1, pp = 0, maxPp = 0; };
             std::vector<Move> moves;
             std::vector<std::string> upcoming; // (moves it learns next: "Lv 40 Flamethrower")

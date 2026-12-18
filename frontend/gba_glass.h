@@ -64,6 +64,7 @@ struct MonCard
     std::vector<uint32_t> icon;
     int iconW = 0, iconH = 0;
     int stats[6] = {}, iv[6] = {}, ev[6] = {};
+    int eggSteps = -1; // (an Egg: about how many steps it has left)
     struct Move { std::string name; int type = -1, pp = 0, maxPp = 0; };
     std::vector<Move> moves;
 };

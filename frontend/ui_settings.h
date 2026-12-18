@@ -1244,6 +1244,7 @@ inline void MonSummary(Canvas& c, const Menu::CompanionView::Mon& m, int x0, int
         T(c, tx, y + K(24), m.name, K(22), GlassText, true, false);
         T(c, x0 + w0 - W(lv, K(15), true, false), y + K(24), lv, K(15), GlassHint, true, false);
     }
+    else if (m.egg && m.eggSteps >= 0) T(c, tx, y + K(24), UiLang::F("About {0} steps to hatch", { std::to_string(m.eggSteps) }), K(16), GlassText, true, false);
     else T(c, tx, y + K(24), lv + (m.egg ? "" : "  \xC2\xB7  " + std::to_string(m.hp) + " / " + std::to_string(m.maxHp) + " HP"), K(16), GlassText, true, false);
     int cx = tx;
     if (CompanionTypes::Valid(m.type1)) cx += TypeChip(c, m.type1, cx, y + K(34), k) + K(6);
@@ -1253,8 +1254,10 @@ inline void MonSummary(Canvas& c, const Menu::CompanionView::Mon& m, int x0, int
     if (!m.nature.empty()) line = UiLang::F("{0} nature", { m.nature });
     if (!m.ability.empty()) line += (line.empty() ? "" : "  \xC2\xB7  ") + m.ability;
     if (!line.empty()) { T(c, x0, y + K(12), line, K(13), Desc, false, false); y += K(20); }
-    T(c, x0, y + K(12), UiLang::F("Holding {0}", { m.item.empty() ? UiLang::Tr("nothing") : m.item }), K(13), Desc, false, false);
-    y += K(26);
+    // (an Egg holds nothing: how far it is from hatching instead, when the game's count is known)
+    if (!m.egg) T(c, x0, y + K(12), UiLang::F("Holding {0}", { m.item.empty() ? UiLang::Tr("nothing") : m.item }), K(13), Desc, false, false);
+    else if (m.eggSteps >= 0 && showName) T(c, x0, y + K(12), UiLang::F("About {0} steps to hatch", { std::to_string(m.eggSteps) }), K(13), Desc, false, false);
+    if (!m.egg || (m.eggSteps >= 0 && showName)) y += K(26);
     // (POKERUS, from PokeDaisy 1.7.1's party: it has it now (catching, it spreads to the party) or had it (cured: its
     // EVs still double).)
     if (!m.egg && m.pokerus)

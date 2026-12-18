@@ -107,6 +107,7 @@ void Sync(const Page& p)
         e.name = d.name; e.item = d.item; e.level = d.level; e.hp = d.hp; e.maxHp = d.maxHp; e.status = d.status; e.egg = d.egg;
         e.icon = d.icon; e.iconW = d.iconW; e.iconH = d.iconH; e.type1 = d.type1; e.type2 = d.type2; e.nature = d.nature; e.ability = d.ability; e.pokerus = d.pokerus;
         for (int i = 0; i < 6; i++) { e.stats[i] = d.stats[i]; e.iv[i] = d.iv[i]; e.ev[i] = d.ev[i]; }
+        e.eggSteps = d.eggSteps;
         for (const auto& mv : d.moves) e.moves.push_back({ mv.name, mv.type, mv.pp, mv.maxPp });
         m.companion.party.push_back(std::move(e));
     }

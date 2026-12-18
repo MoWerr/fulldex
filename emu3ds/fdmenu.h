@@ -338,24 +338,19 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
     // Fairy in the unused ninth place.)
     CompanionTypes::fairy = true;
     auto typeOf = [](int t) { return t < 0 || t > 17 ? -1 : t < 9 ? t : t < 17 ? t + 1 : 9; };
-    auto card = [&](const Raw& p)
+    // (a Pokemon's icon from the cart, its picture's own square so it fills its circle (the 3DS icons keep it small in
+    // a wide space); unpacked once each)
+    auto iconOf = [&](int species, int form, bool female, bool egg) -> const std::vector<uint32_t>&
     {
-        GbaGlass::MonCard c;
         const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
-        const int species = U16(p.data(), O_SPECIES), form = p[O_FORM] >> 3;
-        const bool female = ((p[O_FORM] >> 1) & 3) == 1;
-        c.egg = IsEgg(p);
-        c.name = monName(p);
-        // (the icons unpacked once each)
         static std::map<uint32_t, std::vector<uint32_t>> icons;
         static const void* iconsOf = nullptr;
         if (iconsOf != &cd) { icons.clear(); iconsOf = &cd; }
-        const uint32_t key = (uint32_t)species << 12 | (uint32_t)form << 2 | (female ? 2u : 0u) | (c.egg ? 1u : 0u);
+        const uint32_t key = (uint32_t)species << 12 | (uint32_t)form << 2 | (female ? 2u : 0u) | (egg ? 1u : 0u);
         auto ic = icons.find(key);
         if (ic == icons.end())
         {
-            // (the picture's own square, so it fills its circle: the 3DS icons keep it small in a wide space)
-            std::vector<uint32_t> full = Cart3ds::Icon(cd, species, form, female, c.egg), sq;
+            std::vector<uint32_t> full = Cart3ds::Icon(cd, species, form, female, egg), sq;
             int x0 = 40, y0 = 40, x1 = -1, y1 = -1;
             for (int y = 0; y < 40 && !full.empty(); y++)
                 for (int x = 0; x < 40; x++)
@@ -373,12 +368,28 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             }
             ic = icons.emplace(key, std::move(sq)).first;
         }
-        if (!ic->second.empty())
-        {
-            c.icon = ic->second;
-            c.iconW = c.iconH = (int)std::lround(std::sqrt((double)ic->second.size()));
-        }
-        if (c.egg) return c;
+        return ic->second;
+    };
+    // (a row with a Pokemon's icon, as its picture: NUZLOCKE's and SHINY HUNT's)
+    auto withIcon = [&](GbaGlass::Item& it, int species)
+    {
+        if (species <= 0) return;
+        const std::vector<uint32_t>& ic = iconOf(species, 0, false, false);
+        if (ic.empty()) return;
+        it.thumb = ic; it.thumbW = it.thumbH = (int)std::lround(std::sqrt((double)ic.size()));
+    };
+    auto card = [&](const Raw& p)
+    {
+        GbaGlass::MonCard c;
+        const Cart3ds::Data& cd = Cart3ds::Load(m.fieldRom, m.fieldTitle);
+        const int species = U16(p.data(), O_SPECIES), form = p[O_FORM] >> 3;
+        const bool female = ((p[O_FORM] >> 1) & 3) == 1;
+        c.egg = IsEgg(p);
+        c.name = monName(p);
+        const std::vector<uint32_t>& ic = iconOf(species, form, female, c.egg);
+        if (!ic.empty()) { c.icon = ic; c.iconW = c.iconH = (int)std::lround(std::sqrt((double)ic.size())); }
+        // (an Egg: its cycles left, each 257 steps in these games (256 for the Flame Body halving aside))
+        if (c.egg) { c.eggSteps = p[O_CYCLES] * 257; return c; }
         const int held = U16(p.data(), O_HELD);
         if (held) c.item = Item(held);
         c.nature = Nature(p[0x1C]);
@@ -501,7 +512,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         g.title = "SHINY HUNT";
         auto enc = item("ENCOUNTERS", GbaGlass::PLAIN, -1, std::to_string(n.encounters)); enc.info = true; g.items.push_back(enc);
         auto sh = item("SHINY POKEMON", GbaGlass::PLAIN, -1, std::to_string(n.shinies) + (n.lastShiny ? "   " + Species(n.lastShiny) : std::string()));
-        sh.info = true; g.items.push_back(sh);
+        sh.info = true; withIcon(sh, n.lastShiny); g.items.push_back(sh);
         g.items.push_back(item("RESET COUNT", GbaGlass::LINK, -1));
         break;
     }
@@ -515,12 +526,18 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
         {
             std::string place = Cart3ds::PlaceOf(pl, a.first);
             if (place.empty()) place = "#" + std::to_string(a.first);
-            auto it = item(place, GbaGlass::PLAIN, -1, Species(a.second)); it.info = true; g.items.push_back(it);
+            auto it = item(place, GbaGlass::PLAIN, -1, Species(a.second)); it.info = true; withIcon(it, a.second); g.items.push_back(it);
         }
         if (!n.gone.empty())
         {
             g.items.push_back(item("FAINTED", GbaGlass::SECTION, -1));
-            for (const auto& x : n.gone) { auto it = item(asWritten(x.second), GbaGlass::PLAIN, -1); it.info = true; g.items.push_back(it); }
+            for (const auto& x : n.gone)
+            {
+                auto it = item(asWritten(x.second), GbaGlass::PLAIN, -1); it.info = true;
+                const auto sp = n.goneSpecies.find(x.first);
+                if (sp != n.goneSpecies.end()) withIcon(it, sp->second);
+                g.items.push_back(it);
+            }
         }
         g.items.push_back(item("RESET", GbaGlass::LINK, -1));
         break;
@@ -677,6 +694,7 @@ template <class MakeItem> inline void BuildField(GbaGlass::Page& g, MakeItem ite
             auto it = item(pocketName(k), GbaGlass::LINK, -1, std::to_string(bag.list(k).size()));
             it.thumb = k == K_TM ? Cart3ds::ItemIcon(cd, 0, 0) : Cart3ds::ItemIcon(cd, k == K_MEDICINE ? 17 : k == K_BERRIES ? 155 : 4);
             if (!it.thumb.empty()) { it.thumbW = it.thumbH = 32; }
+            it.disabled = bag.list(k).empty(); // (an empty pocket: nothing to open)
             g.items.push_back(it);
             g.items.back().keyCol = 1000 + (k); // (which one: an index, not shown)
         }

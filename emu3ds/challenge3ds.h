@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <map>
 #include <vector>
 #include <filesystem>
 #include "field3ds.h"
@@ -64,6 +65,7 @@ struct Notes
     int encounters = 0, shinies = 0, lastShiny = 0;
     std::vector<std::pair<int, int>> areas;            // (zone, the first wild species met there)
     std::vector<std::pair<uint32_t, std::string>> gone; // (fainted: the record's personality and name)
+    std::map<uint32_t, int> goneSpecies;                // (and its species, for its icon)
     std::string path;
     void Load(const std::string& p)
     {
@@ -81,6 +83,7 @@ struct Notes
             else if (sscanf(l.c_str(), "shinies=%d,%d", &a, &b) >= 1) { shinies = a; lastShiny = b; }
             else if (sscanf(l.c_str(), "area=%d,%d", &a, &b) == 2) areas.push_back({ a, b });
             else if (sscanf(l.c_str(), "gone=%lu,%127[^\n]", &u, name) == 2) gone.push_back({ (uint32_t)u, name });
+            else if (sscanf(l.c_str(), "gonesp=%lu,%d", &u, &a) == 2) goneSpecies[(uint32_t)u] = a;
         }
     }
     void Save() const
@@ -90,6 +93,7 @@ struct Notes
         f << "encounters=" << encounters << "\nshinies=" << shinies << "," << lastShiny << "\n";
         for (const auto& a : areas) f << "area=" << a.first << "," << a.second << "\n";
         for (const auto& g : gone) f << "gone=" << g.first << "," << g.second << "\n";
+        for (const auto& g : goneSpecies) f << "gonesp=" << g.first << "," << g.second << "\n";
     }
     bool HasArea(int zone) const { for (const auto& a : areas) if (a.first == zone) return true; return false; }
     bool IsGone(uint32_t pid) const { for (const auto& g : gone) if (g.first == pid) return true; return false; }

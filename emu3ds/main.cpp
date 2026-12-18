@@ -373,6 +373,9 @@ static std::vector<ButtonTap> g_buttonTaps; // (tests: "t:i,...", button i tappe
 static double g_tapUp = 0;
 struct TouchAt { double at; float x, y; bool done; };
 static std::vector<TouchAt> g_touches; // (tests: the bottom screen touched at a time)
+// (tests: a party Pokemon's HP set at a time, on the field, as a fight would leave it: NUZLOCKE's fainted list tried)
+struct HpAt { double at; int slot, hp; bool done; };
+static std::vector<HpAt> g_testHp;
 static Fd::Screens g_screens;            // (where the screens were last drawn, drawable pixels)
 static int g_drawW = 0, g_drawH = 0, g_winW = 1, g_winH = 1;
 static int g_fpsShown = 0;
@@ -933,6 +936,7 @@ static void OnBattle(bool battle)
         if (Challenge3ds::N().IsGone(pid)) continue;
         const std::string name = Field3ds::Nickname(p).empty() ? Field3ds::Species(Field3ds::U16(p.data(), Field3ds::O_SPECIES)) : Field3ds::Nickname(p);
         Challenge3ds::N().gone.push_back({ pid, name });
+        Challenge3ds::N().goneSpecies[pid] = Field3ds::U16(p.data(), Field3ds::O_SPECIES);
         changed = true;
     }
     if (changed) Challenge3ds::N().Save();
@@ -1128,6 +1132,16 @@ int main(int argc, char** argv)
             {
                 double at = 0; float x = 0, y = 0;
                 if (sscanf(v.substr(p, c - p).c_str(), "%lf:%f:%f", &at, &x, &y) == 3) g_touches.push_back({ at, x, y, false });
+            }
+        }
+        else if (a == "--test-hp")
+        {
+            // ("t:slot:hp,...": tests only)
+            std::string v = next() + ",";
+            for (size_t p = 0, c; (c = v.find(',', p)) != std::string::npos; p = c + 1)
+            {
+                double at = 0; int slot = 0, hp = 0;
+                if (sscanf(v.substr(p, c - p).c_str(), "%lf:%d:%d", &at, &slot, &hp) == 3) g_testHp.push_back({ at, slot, hp, false });
             }
         }
         else if (a == "--cam-dist") g_dist = (float)atof(next().c_str());
@@ -1483,7 +1497,7 @@ int main(int argc, char** argv)
             case Fd::P_HUNT:
             case Fd::P_NUZLOCKE:
                 if (it.label == "RESET COUNT") { Challenge3ds::N().encounters = 0; Challenge3ds::N().shinies = 0; Challenge3ds::N().lastShiny = 0; Challenge3ds::N().Save(); }
-                else if (it.label == "RESET") { Challenge3ds::N().areas.clear(); Challenge3ds::N().gone.clear(); Challenge3ds::N().Save(); }
+                else if (it.label == "RESET") { Challenge3ds::N().areas.clear(); Challenge3ds::N().gone.clear(); Challenge3ds::N().goneSpecies.clear(); Challenge3ds::N().Save(); }
                 Fd::Build(slotPath);
                 break;
             case Fd::P_NICK:
@@ -1890,6 +1904,22 @@ int main(int argc, char** argv)
                 Log("[emu3ds] the bottom screen touched at %.0f, %.0f\n", ta.x, ta.y);
             }
         if (g_tapUp > 0 && g_now >= g_tapUp) { Fd::T().down = false; g_tapUp = 0; }
+        for (HpAt& h : g_testHp)
+            if (!h.done && g_now >= h.at)
+            {
+                h.done = true;
+                Fd::MenuState& fm = Fd::M();
+                Field3ds::State fs; Field3ds::Raw p;
+                bool ok = fm.fieldCfg && !fm.inBattle && Field3ds::Read(fm.fieldCfg, fm.fieldRead, fs) && fs.mon(h.slot, p);
+                if (ok)
+                {
+                    Field3ds::Put16(p.data(), Field3ds::O_HP, (uint16_t)h.hp);
+                    std::vector<Field3ds::Write> w;
+                    Field3ds::MonWrites(fs, h.slot, p, w);
+                    ok = Field3ds::Commit(core.fulldex_write, core.fulldex_read, w);
+                }
+                Log("[emu3ds] test: party %d HP %d %s\n", h.slot, h.hp, ok ? "set" : "not set");
+            }
         Present();
         fpsCount++;
         if (SDL_GetTicks() - fpsAt >= 1000) { g_fpsShown = fpsCount; fpsCount = 0; fpsAt = SDL_GetTicks(); }
