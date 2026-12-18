@@ -763,7 +763,19 @@ inline void SceneMoves(const UsScene::Scene& sc, float u, float lx, float ly, fl
         d.PanShadow(c);
         const size_t start = d.pieces.size();
         const float cx = c.x + cw * 0.5f;
-        if (sc.bigKind == 1)
+        if (UsScene::Sm() && sc.bigKind != 2)
+        {
+            // Sun and Moon: their Z-Power button is a big pale gold hexagon, so Ultra Sun and Moon's column (sampled from
+            // their button) came out cream: the column is Ultra Sun and Moon's gold, and Sun and Moon's own emblem and
+            // Z-POWER a rounded badge in it, cut from their button
+            static const float GOLD[7][3] = { { 0.91f, 0.85f, 0.27f }, { 0.93f, 0.85f, 0.27f }, { 0.90f, 0.81f, 0.23f }, { 0.89f, 0.79f, 0.20f },
+                                              { 0.76f, 0.61f, 0.13f }, { 0.59f, 0.39f, 0.01f }, { 0.75f, 0.56f, 0.00f } };
+            d.PanDraw(c, Body::Stops(GOLD, 0.12f, 0.08f), true, nullptr);
+            const float a = cw - 10 * u, ah = a * (110.0f / 96.0f);
+            const float face[4] = { 8, 46, 104, 156 };
+            d.PanDraw(Pan { c.x + 5 * u, c.y + c.h * 0.42f - ah * 0.5f, a, ah, 10 * u, true }, Body::Face(face), false, nullptr);
+        }
+        else if (sc.bigKind == 1)
         {
             d.PanDraw(c, Body::Column(G_ZCOL, 0.12f, 0.08f), true, nullptr);
             d.LabelUs(M_ZEMB, cx, c.y + c.h * 0.36f, (cw - 14 * u) / M_ZEMB.w, false, 0, 0, ALWAYS);
