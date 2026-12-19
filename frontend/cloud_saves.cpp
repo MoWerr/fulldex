@@ -618,7 +618,7 @@ SignInState GoogleSignInPoll(const GoogleClient& client, const SignIn& signIn, s
                   "client_id=" + UrlEncode(client.id) + "&client_secret=" + UrlEncode(client.secret) + "&device_code=" +
                       UrlEncode(signIn.deviceCode) + "&grant_type=" + UrlEncode("urn:ietf:params:oauth:grant-type:device_code"),
                   status, body, error))
-        return SignInState::Failed;
+        return SignInState::Unreachable;
     if (status == 200 && JsonValue(body, "refresh_token", refreshToken)) return SignInState::Done;
     std::string e;
     JsonValue(body, "error", e);

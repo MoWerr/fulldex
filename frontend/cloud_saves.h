@@ -66,7 +66,9 @@ struct SignIn
     int interval = 5, expiresIn = 1800;
 };
 bool GoogleSignInStart(const GoogleClient& client, SignIn& out, std::string& error);
-enum class SignInState { Waiting, SlowDown, Done, Denied, Expired, Failed };
+// (Unreachable: Google could not be asked this time, as when a phone holds back the network of an app
+// in the background while its player types the code in the browser. Still waiting, not an answer.)
+enum class SignInState { Waiting, SlowDown, Done, Denied, Expired, Failed, Unreachable };
 SignInState GoogleSignInPoll(const GoogleClient& client, const SignIn& signIn, std::string& refreshToken, std::string& error);
 
 enum class Outcome

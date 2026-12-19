@@ -8854,6 +8854,10 @@ inline void HubSignInJob(std::vector<std::string> paths)
             return;
         }
         if (st == CloudSaves::SignInState::SlowDown) in.interval += 5;
+        // (Google not reached this time: asked again at the next interval until the code runs out. A
+        // phone going to Google's page puts FullDex in the background, where Android can hold back its
+        // network; one failed ask there ended the sign-in before the code was typed.)
+        else if (st == CloudSaves::SignInState::Unreachable) continue;
         else if (st == CloudSaves::SignInState::Denied) { done("Sign-in was turned down on the phone."); return; }
         else if (st != CloudSaves::SignInState::Waiting)
         {
