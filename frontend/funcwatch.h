@@ -234,9 +234,9 @@ public:
         return it == ByName.end() ? -1 : it->second;
     }
     // True if the function was entered within the last `frames` frames (0: this frame only).
-    bool Ran(int f, unsigned frames) const { return f >= 0 && Last[f] && Last[f] + frames >= Frame; }
+    bool Ran(int f, unsigned frames) const { return f >= 0 && f < (int)Last.size() && Last[f] && Last[f] + frames >= Frame; }
     bool Ran(const std::string& name, unsigned frames) const { return Ran(Find(name), frames); }
-    uint32_t LastFrame(int f) const { return f >= 0 ? Last[f] : 0; }
+    uint32_t LastFrame(int f) const { return f >= 0 && f < (int)Last.size() ? Last[f] : 0; }
     const Func& Get(int f) const { return Funcs[f]; }
     size_t Count() const { return Funcs.size(); }
 

@@ -2792,6 +2792,13 @@ int main(int argc, char** argv)
     // were still there: the function table added to (names found at the last game's addresses), and callbacks
     // and memory reads on the freed console.)
     funcWatch = FuncWatch();
+    // (The function numbers kept for the touch-only screens and the dressing up were the last game's, numbers in
+    // its table: kept for a recompiled game (SoulSilver after Platinum), which fills no table, they were read in
+    // an empty one, a crash as the game started.)
+    g_touchOnlyFuncs.clear();
+    g_touchLargeFuncs.clear();
+    g_contestDressFunc = -1;
+    g_musicalDressFunc = -1;
     const bool funcWatchOn = !opt.funcs.empty() && funcWatch.Load(opt.funcs);
     // (A Black 2 hack whose screens' functions moved, as Boundless Black 2's Definitive
     // Edition's Options: frontend/bw2_relocate.h.)
