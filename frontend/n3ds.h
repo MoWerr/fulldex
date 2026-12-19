@@ -396,6 +396,55 @@ inline bool UnpackZcci(std::string& path, std::string& why)
     path = to;
     return true;
 }
+// A dump of the game's program partition alone (.cxi, an NCCH, as randomisers and some dump tools write it) is
+// made into a cartridge dump once: a .3ds of the same name beside it, the .cxi after a cartridge header naming it
+// as the only partition (the .cxi can then be deleted). why is "" when it is passed over quietly, as when its
+// .3ds is there already (that one is listed).
+inline bool WrapCxi(std::string& path, std::string& why)
+{
+    why.clear();
+    if (!EndsWith(path, ".cxi")) return false;
+    const std::string to = path.substr(0, path.size() - 4) + ".3ds";
+    std::error_code ec;
+    if (std::filesystem::exists(std::filesystem::u8path(to), ec)) return false;
+    const uint64_t size = std::filesystem::file_size(std::filesystem::u8path(path), ec);
+    std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+    unsigned char n[0x200] = {};
+    if (ec || !in.read((char*)n, sizeof n) || memcmp(n + 0x100, "NCCH", 4) != 0) { why = "NOT A 3DS PROGRAM (.CXI) FILE"; return false; }
+    const uint64_t units = (size + 0x1FF) / 0x200;
+    if (units > 0xFFFFFFFFull - 0x20) { why = "NOT A 3DS PROGRAM (.CXI) FILE"; return false; }
+    unsigned char h[0x4000] = {};
+    const auto put32 = [&h](int at, uint32_t v) { for (int i = 0; i < 4; i++) h[at + i] = (unsigned char)(v >> (8 * i)); };
+    memcpy(h + 0x100, "NCSD", 4);
+    put32(0x104, (uint32_t)(0x20 + units));          // the image's size, in 0x200-byte units
+    memcpy(h + 0x108, n + 0x108, 8);                 // its title id, the NCCH's
+    put32(0x120, 0x20);                              // partition 0 (the program) at 0x4000
+    put32(0x124, (uint32_t)units);
+    h[0x188 + 5] = 1;                                // media type: CARD1 (the media unit, flag 6, 0: 0x200 bytes)
+    memcpy(h + 0x190, n + 0x108, 8);                 // partition 0's id
+    fprintf(stderr, "[3ds] making %s a .3ds\n", path.c_str());
+    const std::string part = to + ".part";
+    {
+        std::ofstream out(std::filesystem::u8path(part), std::ios::binary | std::ios::trunc);
+        in.seekg(0);
+        std::vector<char> buf(1 << 20);
+        bool ok = (bool)out.write((const char*)h, sizeof h);
+        while (ok && in)
+        {
+            in.read(buf.data(), buf.size());
+            if (in.gcount() > 0) ok = (bool)out.write(buf.data(), in.gcount());
+        }
+        static const char zero[0x200] = {};
+        if (ok && size % 0x200) ok = (bool)out.write(zero, 0x200 - size % 0x200);
+        ok = ok && (bool)out.flush();
+        if (!ok) { out.close(); std::filesystem::remove(std::filesystem::u8path(part), ec); why = "COULD NOT MAKE IT A .3DS (IS THE DRIVE FULL?)"; return false; }
+    }
+    std::filesystem::rename(std::filesystem::u8path(part), std::filesystem::u8path(to), ec);
+    if (ec) { std::filesystem::remove(std::filesystem::u8path(part), ec); why = "COULD NOT MAKE IT A .3DS (IS THE DRIVE FULL?)"; return false; }
+    fprintf(stderr, "[3ds] made %s from the .cxi\n", to.c_str());
+    path = to;
+    return true;
+}
 // (path: a .cci dump is renamed to .3ds first, and path is then its new name; not with rename false,
 // for a file FullDex was opened with, which a shortcut may name.)
 // (hack: where a ROM hack with a title id of its own plays (Windows and Linux), it is returned as its game's
@@ -410,6 +459,11 @@ inline const Title* Check(std::string& path, bool rename = true, Hack* hack = nu
     {
         std::string why;
         if (!rename || !UnpackZcci(path, why)) { if (!why.empty()) Skip(path, why, 2); return nullptr; }
+    }
+    if (EndsWith(path, ".cxi"))
+    {
+        std::string why;
+        if (!rename || !WrapCxi(path, why)) { if (!why.empty()) Skip(path, why, 2); return nullptr; }
     }
     if (EndsWith(path, ".cci") && !(rename && RenameCci(path))) { Skip(path, DumpCrypt(path) < 0 && LooksLikeCia(path) ? kCia : "RENAME IT TO .3DS", 2); return nullptr; }
     if (!EndsWith(path, ".3ds")) return nullptr;
@@ -743,7 +797,7 @@ inline void AddSwitchDumps(const std::vector<std::string>& dirs, std::vector<Lau
         if (!d) continue;
         while (dirent* e = readdir(d))
         {
-            if (e->d_name[0] == '.' || !(EndsWith(e->d_name, ".3ds") || EndsWith(e->d_name, ".cci"))) continue;
+            if (e->d_name[0] == '.' || !(EndsWith(e->d_name, ".3ds") || EndsWith(e->d_name, ".cci") || EndsWith(e->d_name, ".cxi") || EndsWith(e->d_name, ".zcci"))) continue;
             std::string path = dir + "/" + e->d_name;
             const Title* t = Check(path);
             if (!t) continue;
@@ -852,7 +906,7 @@ inline void AddAndroid(const std::vector<std::string>& romDirs, const std::strin
         {
             std::string path = dir + "/" + e->d_name;
             // (By name first: a stat for each of thousands of other files is slow on a phone, #232.)
-            if (!EndsWith(path, ".3ds") && !EndsWith(path, ".cci") && !EndsWith(path, ".cia")) continue;
+            if (!EndsWith(path, ".3ds") && !EndsWith(path, ".cci") && !EndsWith(path, ".cia") && !EndsWith(path, ".cxi") && !EndsWith(path, ".zcci")) continue;
             if (!IsFile(path)) continue;
             const Title* t = Check(path);
             if (!t || have(*t)) continue;
@@ -902,7 +956,7 @@ inline void AddPc(const std::vector<std::string>& romDirs, const std::string& ap
         while (dirent* e = readdir(d))
         {
             std::string path = dir + "/" + e->d_name;
-            if (!EndsWith(path, ".3ds") && !EndsWith(path, ".cci") && !EndsWith(path, ".cia")) continue;
+            if (!EndsWith(path, ".3ds") && !EndsWith(path, ".cci") && !EndsWith(path, ".cia") && !EndsWith(path, ".cxi") && !EndsWith(path, ".zcci")) continue;
             if (!IsFile(path)) continue;
             const Title* t = Check(path);
             if (!t) continue;

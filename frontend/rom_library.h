@@ -19,7 +19,7 @@ inline bool Wanted(std::string name)
     if (dot == std::string::npos) return false;
     const std::string ext = name.substr(dot);
     for (const char* e : { ".nds", ".gba", ".agb", ".gb", ".gbc", ".ips", ".ups", ".bps", ".xdelta", ".xdelta3", ".vcdiff", ".delta",
-                           ".3ds", ".cci", ".cia", ".zcci", ".zcia", ".so", ".zip" })
+                           ".3ds", ".cci", ".cxi", ".cia", ".zcci", ".zcia", ".so", ".zip" })
         if (ext == e) return true;
     return false;
 }
