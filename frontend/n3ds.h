@@ -670,6 +670,50 @@ inline void TellSave(const std::string& copy)
     setenv("FULLDEX_LANG", MenuLanguage(), 1);
 #endif
 }
+#ifdef __ANDROID__
+// Android: the game runs in a process of its own (the kit's activity, started from Java), which does not
+// get this process's environment, so OMEGA_NX_SAVE, FULLDEX_LANG and ZAKURO_HD_TEXTURES set above never
+// reached it: the game kept its copy in the app's old saves folder (files/saves) while FullDex showed and
+// synced the one in the saves folder, and a save deleted in Manage Saves came back from that old copy.
+// The engine reads data/env.txt in the game's folder as it starts (pocket-native android/src/lib.rs set_up),
+// so they are written there, the file's other lines (switches put there by hand) kept.
+inline void TellGame(const Launcher::Game& g, const std::string& copy)
+{
+    static const char* const kOurs[] = { "OMEGA_NX_SAVE", "FULLDEX_LANG", "ZAKURO_HD_TEXTURES" };
+    const std::string path = g.folder + "/data/env.txt";
+    std::string kept;
+    if (FILE* f = fopen(path.c_str(), "r"))
+    {
+        char line[4096];
+        while (fgets(line, sizeof line, f))
+        {
+            std::string l = line;
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            size_t s = 0;
+            while (s < l.size() && isspace((unsigned char)l[s])) s++;
+            const size_t eq = l.find('=', s);
+            std::string name = eq == std::string::npos ? std::string() : l.substr(s, eq - s);
+            while (!name.empty() && isspace((unsigned char)name.back())) name.pop_back();
+            bool ours = false;
+            for (const char* k : kOurs) ours |= name == k;
+            if (!ours && !l.empty()) kept += l + "\n";
+        }
+        fclose(f);
+    }
+    std::string text = kept + "OMEGA_NX_SAVE=" + copy + "\nFULLDEX_LANG=" + MenuLanguage() + "\n";
+    const auto tex = PhoneTextures().find(IdOf(g));
+    if (tex != PhoneTextures().end()) text += "ZAKURO_HD_TEXTURES=" + tex->second + "\n";
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(g.folder + "/data"), ec);
+    bool ok = false;
+    if (FILE* f = fopen(path.c_str(), "w"))
+    {
+        ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+        ok = fclose(f) == 0 && ok;
+    }
+    fprintf(stderr, "[3ds] %s: told the game its save %s%s\n", g.name.c_str(), copy.c_str(), ok ? "" : " (FAILED to write data/env.txt)");
+}
+#endif
 inline void SyncSave(const Launcher::Game& g, const std::string& copy, bool beforePlay = false)
 {
     namespace fs = std::filesystem;
@@ -682,6 +726,7 @@ inline void SyncSave(const Launcher::Game& g, const std::string& copy, bool befo
         const auto tex = PhoneTextures().find(IdOf(g));
         if (tex != PhoneTextures().end()) setenv("ZAKURO_HD_TEXTURES", tex->second.c_str(), 1);
         else unsetenv("ZAKURO_HD_TEXTURES");
+        TellGame(g, copy);
     }
 #endif
     const std::string game = GameSave(g);

@@ -5128,7 +5128,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     if (!autoPlay.empty() && !busy3ds && !takingCode)
                     {
                         for (const Launcher::Game& g : games)
-                            if (g.platform == Launcher::N3DS && g.folder == autoPlay && N3ds::Added(g)) { JavaStringArg("threeDsPlay", N3ds::IdOf(g)); note = "STARTING " + g.name; }
+                            if (g.platform == Launcher::N3DS && g.folder == autoPlay && N3ds::Added(g)) { N3ds::SyncSave(g, fo.saves + "/" + g.saveName, true); JavaStringArg("threeDsPlay", N3ds::IdOf(g)); note = "STARTING " + g.name; } // (as Play: the save, and where it is, told to the game first)
                         autoPlay.clear();
                     }
                 }
