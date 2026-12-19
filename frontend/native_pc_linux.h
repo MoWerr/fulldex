@@ -27,7 +27,7 @@ inline const char* kNativeLinuxToolsUrl = "https://github.com/mamesj/fulldex/rel
 inline const char* kNativeLinuxMobileKitUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-native-builder-1.9.3/FullDex-Native-MobileKit-1.9.3-linux.tar.xz";
 // (Put On My Switch: the Switch kit for Linux, downloaded the first time it is used; the tools folder's switch-kit)
 // (3DS games: the FullDex Builder for Linux, kinds 1, 2 and 3)
-inline const char* k3dsLinuxToolsUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-builder-1.9.1/FullDex-Builder-1.9.1-linux.tar.xz";
+inline const char* k3dsLinuxToolsUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-builder-1.9.4/FullDex-Builder-1.9.4-linux.tar.xz";
 inline bool SetupForSwitch(int kind) { return kind == 1 || kind == 4; }
 inline std::string SetupToolsDir(const std::string& appDir)
 {

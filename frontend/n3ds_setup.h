@@ -31,7 +31,7 @@
 #include "n3ds_ios_files.h" // (Put On My iPhone's headers and runtime, shared with Linux)
 #include "rom_txt.h"
 
-inline const char* kBuilderToolsUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-builder-1.9.1/FullDex-Builder-1.9.1.zip";
+inline const char* kBuilderToolsUrl = "https://github.com/mamesj/fulldex/releases/download/fulldex-builder-1.9.4/FullDex-Builder-1.9.4.zip";
 
 // Put On This PC (kind 6; 5 is HD Texture Pack): the native DS programs for this PC, built from the player's ROM with the Windows kit
 // (llvm-mingw, libntr built for Windows, SDL2 and SDL3, eidos's Windows host objects and the Windows builders),
