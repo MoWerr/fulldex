@@ -1514,3 +1514,4 @@ Making the 3D world	3D 세계 만드는 중
 This PC does it in 5 to 10 minutes.	이 PC에서는 5~10분 걸립니다.
 Until then it can play through the emulator, without widescreen or 60 fps.	그 전까지는 에뮬레이터로 플레이할 수 있습니다(와이드 화면과 60fps 없음).
 Get It Ready Now (5 To 10 Minutes)	지금 준비하기 (5~10분)
+AN HD TEXTURE PACK: CHOOSE ITS 3DS GAME IN THE LIST, THEN DROP IT AGAIN	HD 텍스처 팩입니다: 목록에서 해당 3DS 게임을 고른 뒤 다시 끌어다 놓으세요

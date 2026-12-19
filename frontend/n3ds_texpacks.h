@@ -101,6 +101,20 @@ inline void TexFolderScan(const std::string& dir, int& pictures, unsigned long l
         else if (IsTexArchive(p) && archives) archives->push_back(p);
     }
 }
+// A folder or an archive with a pack's pictures in it (stops at the first): dropped on the game list, it opens
+// the selected 3DS game's HD Texture Pack dialog with it, rather than being taken for a ROM ("not imported").
+inline bool LooksLikeTexPack(const std::string& path)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (fs::is_directory(W(path), ec))
+    {
+        for (fs::recursive_directory_iterator it(W(path), fs::directory_options::skip_permission_denied, ec), end; !ec && it != end; it.increment(ec))
+            if (IsTexPicture(it->path().filename().u8string())) return true;
+        return false;
+    }
+    return IsTexArchive(path) && TexArchivePictures(path) > 0;
+}
 inline void TexCheck(const std::shared_ptr<TexPack>& p)
 {
     namespace fs = std::filesystem;

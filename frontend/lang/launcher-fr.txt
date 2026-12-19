@@ -1514,3 +1514,4 @@ Making the 3D world	Création du monde 3D
 This PC does it in 5 to 10 minutes.	Ce PC le fait en 5 à 10 minutes.
 Until then it can play through the emulator, without widescreen or 60 fps.	En attendant, il peut tourner avec l'émulateur, sans écran large ni 60 FPS.
 Get It Ready Now (5 To 10 Minutes)	Le préparer maintenant (5 à 10 minutes)
+AN HD TEXTURE PACK: CHOOSE ITS 3DS GAME IN THE LIST, THEN DROP IT AGAIN	UN PACK DE TEXTURES HD : CHOISIS SON JEU 3DS DANS LA LISTE, PUIS DÉPOSE-LE À NOUVEAU

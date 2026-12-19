@@ -4040,6 +4040,23 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     // (an HD texture pack, a folder or a zip, for the 3DS game being put on a Switch or a
                     // phone: Put On My Switch's dialog takes it, n3ds_texpacks.h)
                     if (Launcher::Focus().dialog == 21 && N3ds::SetupDrop(e.drop.file)) { SDL_free(e.drop.file); break; }
+                    // (one dropped on the list: the selected 3DS game's HD Texture Pack dialog opens with it; it was
+                    // taken for a ROM, "FILE NOT IMPORTED", and nothing was installed)
+                    if (Launcher::Focus().dialog != 21 && N3ds::LooksLikeTexPack(e.drop.file))
+                    {
+                        if (selected >= 0 && selected < (int)games.size() && games[selected].platform == Launcher::N3DS && !games[selected].hack)
+                        {
+                            Launcher::GlassFocus& TF = Launcher::Focus();
+                            N3ds::SetupOpen(fo.dir, games[selected], 5);
+                            TF.dialog = 21; TF.drow = 0;
+                            N3ds::SetupFill(TF);
+                            N3ds::SetupDrop(e.drop.file);
+                            N3ds::SetupFill(TF);
+                        }
+                        else note = "AN HD TEXTURE PACK: CHOOSE ITS 3DS GAME IN THE LIST, THEN DROP IT AGAIN";
+                        SDL_free(e.drop.file);
+                        break;
+                    }
 #endif
 #ifdef SSR_IOS
                     // (fulldex://game/<code>: a Home Screen shortcut made with Add To Phone Home Screen: that game starts)
