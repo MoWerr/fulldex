@@ -7736,9 +7736,10 @@ inline int LookDo(int row, int dir)
         if (row == 0) { F.kbFor = 5; F.kbRom.clear(); F.text.clear(); F.dialog = 3; F.drow = 0; return 2; }
         if (row == 1)
         {
-#if defined(__SWITCH__) || defined(__ANDROID__)
+#if !defined(_WIN32) && !defined(SSR_IOS)
             ThemesRefresh();
-            // (No file picker here: zips dropped in the themes folder show in the Theme Library.)
+            // (No file picker here: zips dropped in the themes folder show in the Theme Library. Linux, the
+            // Steam Deck and the Mac too: they have no picker for it, and Import A Theme did nothing there.)
 #ifdef __SWITCH__
             Themes().msg = "PUT .ZIP THEMES IN /SWITCH/POKEMON-DS-WIDE/THEMES/ AND THEY SHOW HERE";
 #else

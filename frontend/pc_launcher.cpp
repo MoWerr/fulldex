@@ -1521,6 +1521,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #endif
     std::string pictureBrowse, pictureRom;
     int pictureFirst = 0, pictureStep = 1;
+    bool pictureLook = false; // (the browser opened for the Theme Editor's Picture, not a game's Change Picture)
     auto showPictureFolder = [&]() {
         auto& F = Launcher::Focus();
         F.dialog = 20; F.dTitle = "Choose A Picture"; F.dMsg = pictureBrowse;
@@ -2664,6 +2665,12 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef SSR_IOS
                         IosPick(IOS_PICK_LOOK); // (Photos: ios_import.mm)
 #endif
+#if !defined(_WIN32) && !defined(SSR_IOS)
+                        // (Linux, Steam Deck, Mac and Android have no picker of the system's here: the browser that a
+                        // game's Change Picture uses. Before, Picture did nothing on them, so a picture of your own
+                        // could not be put in at all.)
+                        pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom.clear(); pictureLook = true; pictureFirst = 0; showPictureFolder();
+#endif
                     }
                     return;
                 }
@@ -3316,7 +3323,12 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             {
                 std::error_code ec;
                 if (pick != "#parent" && !std::filesystem::is_directory(std::filesystem::u8path(pick), ec))
-                { importPicture(pictureRom, pick); return; }
+                {
+                    if (!pictureLook) { importPicture(pictureRom, pick); return; }
+                    if (Launcher::LookAddPicture(pick)) dialogClose();
+                    else { note = "COULD NOT USE THAT PICTURE"; F.dMsg = note; }
+                    return;
+                }
                 pictureBrowse = pick == "#parent" ? std::filesystem::u8path(pictureBrowse).parent_path().u8string() : pick;
                 if (pictureBrowse.empty()) pictureBrowse = "/";
                 pictureFirst = 0;
@@ -3506,10 +3518,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                 importPicture(rom, path);
 #elif defined(SSR_IOS)
                 iosArtRom = rom; // (Photos: the picture comes back as an IosPickEvent)
-                if (!IosPick(IOS_PICK_GAME_ART)) { pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom = rom; pictureFirst = 0; showPictureFolder(); }
+                if (!IosPick(IOS_PICK_GAME_ART)) { pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom = rom; pictureLook = false; pictureFirst = 0; showPictureFolder(); }
 #else
                 pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms;
-                pictureRom = rom; pictureFirst = 0; showPictureFolder();
+                pictureRom = rom; pictureLook = false; pictureFirst = 0; showPictureFolder();
 #endif
                 return;
             }
@@ -4403,6 +4415,9 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
 #ifdef SSR_IOS
                         if (lt == 3) IosPick(IOS_PICK_LOOK); // (Photos)
 #endif
+#if !defined(_WIN32) && !defined(SSR_IOS)
+                        if (lt == 3) { pictureBrowse = fo.roms.empty() ? fo.dir : fo.roms; pictureRom.clear(); pictureLook = true; pictureFirst = 0; showPictureFolder(); } // (the same browser as above)
+#endif
                         if (lt) break;
                     }
                     // (A page's list: a click chooses a row; on the chosen one, opens it.)
@@ -4938,7 +4953,7 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
             gridMotion.Advance(SDL_GetTicks(), std::max(0, v.height - (v.g.horiz ? v.g.panelW : v.g.bottom - v.g.top)), scroll);
         }
         if (testBrowseDialog == 19) { folderBrowse = fo.roms; folderFirst = 0; showRomFolder(); testBrowseDialog = 0; }
-        else if (testBrowseDialog == 20) { pictureBrowse = fo.roms; pictureRom = games.empty() ? "" : games[0].rom; pictureFirst = 0; showPictureFolder(); testBrowseDialog = 0; }
+        else if (testBrowseDialog == 20) { pictureBrowse = fo.roms; pictureRom = games.empty() ? "" : games[0].rom; pictureLook = false; pictureFirst = 0; showPictureFolder(); testBrowseDialog = 0; }
         // (SSR_LIST_ITEM: once the canvas has its size, so the glass launcher's menu is there to use.)
         if (testItem && selected >= 0)
         {
