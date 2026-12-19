@@ -22,5 +22,7 @@ void Finish();
 // iOS: the game ended with QUIT GAME: main runs again, the list in this same app (as Android's activity starts
 // again). Read once: true then false.
 bool BackToList();
+// iOS: whether this game is ending with QUIT GAME back to the list in the same app (Finish then sets BackToList).
+bool GoingBackToList();
 }
 #endif

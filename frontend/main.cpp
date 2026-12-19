@@ -2638,7 +2638,9 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    // (RETROACHIEVEMENTS from the settings file now: the console is made differently with it on.)
+    // (RETROACHIEVEMENTS from the settings file now: the console is made differently with it on. Read afresh for
+    // each game: on iOS the last game's stayed on after the setting was turned off.)
+    AchievementsOn = false;
     if (!opt.headless && !opt.lockstep && Achievements::Available())
     {
         std::ifstream f(opt.config);
@@ -2799,6 +2801,11 @@ int main(int argc, char** argv)
     g_touchLargeFuncs.clear();
     g_contestDressFunc = -1;
     g_musicalDressFunc = -1;
+    // (The Pokedex's swipe and button state, set by HeartGold and SoulSilver's or Platinum's Pokedex: kept, the
+    // next game's touch-screen swipes pressed A or B, and its controller taps worked a Pokedex that was not there.)
+    g_dexShown = 0;
+    g_ptDexBtns = false;
+    g_dexCoverKept = g_dexPagesKept = false;
     const bool funcWatchOn = !opt.funcs.empty() && funcWatch.Load(opt.funcs);
     // (A Black 2 hack whose screens' functions moved, as Boundless Black 2's Definitive
     // Edition's Options: frontend/bw2_relocate.h.)
@@ -7383,6 +7390,10 @@ int main(int argc, char** argv)
         // then, so no slot drops out and comes back on the HUD and the window.)
         {
             static std::vector<Companion::Mon> lastParty;
+            static unsigned lastPartyRun = 0;
+            // (A game started again in the same app (iOS): the last game's party never stands in for this one's,
+            // on the HUD or in the Nuzlocke and shiny hunt files.)
+            if (lastPartyRun != g_gameRuns) { lastPartyRun = g_gameRuns; lastParty.clear(); }
             auto& snap = companionSnapshot;
             if (snap.ready && snap.invalidSlots > 0 && lastParty.size() == snap.party.size() + (size_t)snap.invalidSlots)
             { snap.party = lastParty; snap.invalidSlots = 0; }
@@ -19281,6 +19292,9 @@ int main(int argc, char** argv)
             static const bool webTest = getenv("SSR_TEST_WEB") != nullptr;
             static bool webFailed = false;
             static unsigned webVersion = ~0u;
+            static unsigned webRun = 0;
+            // (A game started again in the same app (iOS): its page made afresh, and the port tried again.)
+            if (webRun != g_gameRuns) { webRun = g_gameRuns; webFailed = false; webVersion = ~0u; }
             const bool want = (cfg.webCompanion || webTest) && !opt.lockstep;
             if (want && !WebCompanion::On() && !webFailed) webFailed = !WebCompanion::Start(8765, webTest);
             if (!want && WebCompanion::On()) { WebCompanion::Stop(); webFailed = false; }
@@ -19359,6 +19373,8 @@ int main(int argc, char** argv)
                         const std::string key = freeFlight.supported && ffTrackField() && ffPlayerTile(apx, apz) ? std::to_string(apx) + "," + std::to_string(apz) : std::string();
                         if (key != areaKey) { areaKey = key; buildAreaMap(); }
                         static std::string mapSent;
+                        static unsigned mapRun = 0;
+                        if (mapRun != g_gameRuns) { mapRun = g_gameRuns; mapSent.clear(); }
                         const bool area = areaPic.Ready();
                         const std::vector<uint32_t>& px = area ? areaPic.px : v.map;
                         const int mw = area ? areaPic.w : v.mapW, mh = area ? areaPic.h : v.mapH;
@@ -19482,6 +19498,11 @@ int main(int argc, char** argv)
     exitDeadline = perfNow() + 5000;
 #endif
     exitStep("achievements");
+#if defined(SSR_IOS) && defined(SSR_PC_LAUNCHER)
+    // (Back to the list in this same app: the next game starts a client of its own, so this one is closed now.)
+    if (PcLauncher::GoingBackToList()) Achievements::Close();
+    else
+#endif
     Achievements::Stop();
     if (!opt.headless)
     {

@@ -6694,6 +6694,14 @@ bool CanChangeGame() { return g_canChange; }
 const char* GameName() { return g_name.c_str(); }
 void ChangeGame() { g_change = true; }
 bool BackToList() { const bool b = g_back; g_back = false; return b; }
+bool GoingBackToList()
+{
+#ifdef SSR_IOS
+    return g_change && !g_direct;
+#else
+    return false;
+#endif
+}
 
 void Finish()
 {

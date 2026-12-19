@@ -931,6 +931,13 @@ bool LoginForToken(const std::string& user, const std::string& password, const s
     return ok;
 }
 
+void Close()
+{
+    if (!g_client) return;
+    g_closeOnEnd = true;
+    EndSession();
+}
+
 void Stop()
 {
     if (!g_client) return;

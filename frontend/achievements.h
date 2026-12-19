@@ -126,5 +126,10 @@ struct Unlock
 bool PopUnlock(Unlock& unlock);
 
 void Stop();
+// iOS: the game has ended and the list comes back in the same app, where another game starts its own client.
+// Closes this one as EndSession does for a GBA game (an unlock on its way is sent first, for a few seconds at
+// most): kept, the next game's Start found it running and set up nothing (no worker thread, the last game's
+// settings and save function, both gone).
+void Close();
 
 }
