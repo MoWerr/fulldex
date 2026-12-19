@@ -2243,6 +2243,10 @@ struct App
             char made[64] = "";
             if (FILE* f = fopen((autoStatePath + ".rom").c_str(), "rb")) { const size_t r = fread(made, 1, sizeof made - 1, f); made[r] = 0; fclose(f); }
             if (made[0]) sessionMark = made;
+            // (A mark that matched says the state was made at this width, so the picture is not watched: a
+            // room narrower than the wide picture (Ruby's houses) has black sides too, and was taken for a
+            // state made without widescreen. Only a state from before the mark was kept is watched.)
+            if (made[0]) narrowCheckUntil = 0;
         }
         shiny.Reset();
         camera.Reset();
@@ -6932,8 +6936,20 @@ struct App
         // Retain the check for older save states created without the widescreen patch.
         if (wideExtra > 0 && !gb && narrowCheckUntil && gameFrames < narrowCheckUntil)
         {
+            // (Only where black sides can't be the game's own: on the field, on a map at least as wide as
+            // the picture, with no window darkening the edges (a dark cave before FLASH). A room narrower
+            // than the wide picture is black past its walls either way. A game without a FREE FLIGHT
+            // record says nothing of its map, so it is not judged.)
+            bool judged = false;
+            if (flightRec)
+            {
+                const bool field = core->busRead32(core, flightRec->words[PK_FLIGHT_MAIN] + 4) == flightRec->words[PK_FLIGHT_CB2_OVERWORLD];
+                const int mapW = (int)core->busRead32(core, flightRec->words[PK_FLIGHT_VMAP]) - 15; // (VMap: the map and 7 + 8 metatiles of padding)
+                const bool windows = (core->busRead16(core, 0x04000000) & 0x6000) != 0; // (DISPCNT: WIN0 / WIN1 on)
+                judged = field && !windows && mapW * 16 >= GbaW + 2 * wideExtra;
+            }
             // (Centred: the outer columns on both sides black, the 240 between them not.)
-            bool outerBlack = true, middleLit = false;
+            bool outerBlack = judged, middleLit = false;
             for (int y = 0; y < GbaH && outerBlack; y += 4)
                 for (int x = 0; x < wideExtra && outerBlack; x += 2)
                     if ((video[(size_t)y * MaxW + x] & 0xFFFFFF) || (video[(size_t)y * MaxW + GbaW + wideExtra + x] & 0xFFFFFF)) outerBlack = false;
@@ -6944,14 +6960,12 @@ struct App
             if (bothBlackFrames == 120)
             {
                 narrowCheckUntil = 0;
-                fprintf(stderr, "[gba] the state loaded draws 240 columns: made without widescreen; not kept as the automatic state\n");
-                if (autoStatePlayed && !autoStatePath.empty())
-                {
-                    autoStateBlocked = true;
-                    std::remove(autoStatePath.c_str());
-                    std::remove((autoStatePath + ".save").c_str());
-                    std::remove((autoStatePath + ".rom").c_str());
-                }
+                // (The state and its files are kept: a picture can't prove how a state was made, and deleting a
+                // good one lost the player's place. The automatic state is not saved over this run, so after
+                // saving in the game, as the hint says, the save's mark differs from the state's and the next
+                // start is from the save, wide; without that, the next start resumes the same state.)
+                if (autoStatePlayed && !autoStatePath.empty()) autoStateBlocked = true;
+                fprintf(stderr, "[gba] the state loaded draws 240 columns on a map wider than that: likely made without widescreen; state kept, not saved over this run\n");
                 Toast("THIS STATE WAS MADE WITHOUT WIDESCREEN. SAVE IN THE GAME, THEN START IT AGAIN FOR WIDESCREEN", 8000);
             }
         }
