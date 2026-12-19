@@ -1088,8 +1088,13 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
         const std::string romDir = rom.find_last_of('/') != std::string::npos ? rom.substr(0, rom.find_last_of('/')) : std::string(".");
         const std::string stemDsv = stemSave.substr(0, stemSave.size() - 4) + ".dsv";
         // (Not when the game's own folder already has its save: that one is played, the copy would only be left lying.)
-        const std::string chosenFolder = GameFolders::Chosen(folder, GameFolders::BaseName(rom));
-        const bool folderSave = g.platform == DS && stat((folder + "/" + (chosenFolder.empty() ? GameFolderName(g) : chosenFolder) + "/" + GameFolders::kSave).c_str(), &st) == 0;
+        // (Looked for where the saves really are, as UseGameFolder does: on the Switch the saves folder inside the
+        // game's folder, not the folder itself, where the game folders are never found.)
+        Game probe = g;
+        probe.saveName = GameFolders::kSave;
+        const std::string savesDir = GameFolders::DirName(PlatformSavePath() ? PlatformSavePath()(probe) : folder + "/" + probe.saveName);
+        const std::string chosenFolder = GameFolders::Chosen(savesDir, GameFolders::BaseName(rom));
+        const bool folderSave = g.platform == DS && stat((savesDir + "/" + (chosenFolder.empty() ? GameFolderName(g) : chosenFolder) + "/" + GameFolders::kSave).c_str(), &st) == 0;
         if (!taken && !folderSave && stat((folder + "/" + stemSave).c_str(), &st) != 0)
         {
             struct Src { std::string path; bool dsv; };
@@ -1117,7 +1122,10 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
                 }
             }
         }
-        if (!taken && stemSave != g.saveName && stat((folder + "/" + stemSave).c_str(), &st) == 0)
+        // (Nor once the game's folder has its save: a save named after the ROM left lying in the saves folder took
+        // over as the save to adopt, and its name was kept as the game's cloud name, cloud-name.txt, so an official
+        // game's cloud save (black2.sav) was no longer the one synced.)
+        if (!taken && !folderSave && stemSave != g.saveName && stat((folder + "/" + stemSave).c_str(), &st) == 0)
         {
             g.saveName = stemSave;
             g.hasSave = true;
