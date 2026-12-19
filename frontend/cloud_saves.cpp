@@ -119,7 +119,9 @@ static std::string BackUp(const std::string& savePath, const std::vector<uint8_t
     {
         char when[32];
         strftime(when, sizeof when, "%Y%m%d-%H%M%S", localtime(&now));
-        const fs::path out = dir / (fs::u8path(GameFolders::FileKey(savePath)).stem().u8string() + "-" + when + ".sav");
+        // (By the save's own name, save-....sav in a game folder: Restore A Backup (save_backups.h) and the game's own
+        // backups go by it, and a game folder's backups are its own, so the cloud's key is not needed to tell them apart.)
+        const fs::path out = dir / (p.stem().u8string() + "-" + when + ".sav");
         if (fs::exists(out, ec)) continue;
         std::string error;
         if (WriteAtomic(out.u8string(), data, error)) return out.u8string();
