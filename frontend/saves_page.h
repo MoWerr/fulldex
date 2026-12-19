@@ -1564,6 +1564,9 @@ inline void SavesPick(const std::string& pick)
         std::vector<unsigned char> d = SaveBackups::Read(f);
         const size_t want = s.ds ? s.dsBytes : 131072;
         if (s.ds && d.size() == want + 122) d.resize(want); // (DeSmuME's .dsv: the save, then its own footer)
+        // (A GBA save from My Boy!, VBA or a flash cart: the 128 KB, then the clock's few bytes or a header of the emulator's
+        // own; kept, it was a size the game took for no save, and a new game started)
+        if (!s.ds && d.size() > want && d.size() <= want + 0x200) d.resize(want);
         const SaveHealth ih = SaveHealthOfData(d, s.ds, true, SavesWant(s));
         if (ih.state != 1) { close(); SavesSay("Not imported: " + (SvFile(f) == "main" ? s.name : SvFile(f)) + ". " + (ih.why.empty() ? std::string("It cannot be read.") : ih.why)); return; }
         SavesDialog(18, "Import " + (SvFile(f) == "main" ? s.name : SvFile(f)) + "?", "It replaces " + s.name + "'s save. Yours is backed up first, so Restore A Backup can bring it back" +
@@ -1576,6 +1579,7 @@ inline void SavesPick(const std::string& pick)
         std::vector<unsigned char> d = SaveBackups::Read(f);
         const size_t want = s.ds ? s.dsBytes : 131072;
         if (s.ds && d.size() == want + 122) d.resize(want);
+        if (!s.ds && d.size() > want && d.size() <= want + 0x200) d.resize(want);
         std::string error;
         if (SvExists(s.save) && SavesBackUp(s.save).empty()) { close(); SavesSay("Not imported: your save could not be backed up first."); return; }
         if (!SaveBackups::Replace(s.save, d, error)) { close(); SavesSay("Not imported: " + error); return; }
