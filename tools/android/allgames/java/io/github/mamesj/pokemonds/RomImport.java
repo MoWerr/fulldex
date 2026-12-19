@@ -22,7 +22,14 @@ final class RomImport {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
 
-    static boolean isRom(String name) { return isDs(name) || (name != null && name.toLowerCase(Locale.ROOT).endsWith(".gba")); }
+    // (Game Boy and Game Boy Color too: a folder chosen without "All files access" is copied in through
+    // here, and with .gba only its Red/Gold/Crystal were never copied, so never listed.)
+    static boolean isRom(String name) {
+        if (isDs(name)) return true;
+        if (name == null) return false;
+        String low = name.toLowerCase(Locale.ROOT);
+        return low.endsWith(".gba") || low.endsWith(".gb") || low.endsWith(".gbc");
+    }
 
     static String name(String name) throws IOException {
         if (!isDs(name)) throw new IOException("Choose a Nintendo DS ROM (.nds)");

@@ -9,21 +9,22 @@ public class RomTreeImportTest {
         byte[] bytes=new byte[1024];Arrays.fill(bytes,(byte)9);
         Map<String,List<RomTreeImport.Entry>> nodes=new HashMap<>();
         nodes.put("root",Arrays.asList(new RomTreeImport.Entry("nested","folder",true),new RomTreeImport.Entry("save","Game.sav",false),new RomTreeImport.Entry("one","Game.nds",false)));
-        nodes.put("nested",Arrays.asList(new RomTreeImport.Entry("root","cycle",true),new RomTreeImport.Entry("two","Game.nds",false),new RomTreeImport.Entry("gba","Emerald.gba",false)));
+        nodes.put("nested",Arrays.asList(new RomTreeImport.Entry("root","cycle",true),new RomTreeImport.Entry("two","Game.nds",false),new RomTreeImport.Entry("gba","Emerald.gba",false),
+            new RomTreeImport.Entry("gb","Pokemon Red.GB",false),new RomTreeImport.Entry("gbc","Crystal.gbc",false),new RomTreeImport.Entry("gbs","Music.gbs",false)));
         RomTreeImport.Provider provider=new RomTreeImport.Provider(){
             public List<RomTreeImport.Entry> children(String id){return nodes.get(id);}
             public InputStream open(String id){check(!id.equals("save"));return new ByteArrayInputStream(bytes);}
         };
         RomTreeImport.Result result=RomTreeImport.copy(provider,"content://tree","root",root);
-        check(result.count==3);Set<String> paths=new HashSet<>();
+        check(result.count==5);Set<String> paths=new HashSet<>();
         for(File bucket:result.folder.listFiles())for(File file:bucket.listFiles()) {paths.add(file.getPath());check(Arrays.equals(Files.readAllBytes(file.toPath()),bytes));}
-        check(paths.size()==3);
-        check(RomTreeImport.copy(provider,"content://tree","root",root).count==3);
+        check(paths.size()==5);
+        check(RomTreeImport.copy(provider,"content://tree","root",root).count==5);
         nodes.put("root",Collections.emptyList());check(RomTreeImport.copy(provider,"empty","root",root).count==0);
         List<RomTreeImport.Entry> big=new ArrayList<>();for(int i=0;i<4097;i++)big.add(new RomTreeImport.Entry("x"+i,"note.txt",false));nodes.put("root",big);
         try{RomTreeImport.copy(provider,"huge","root",root);throw new AssertionError();}catch(IOException expected){}
         nodes.clear();for(int i=0;i<18;i++)nodes.put("d"+i,Arrays.asList(new RomTreeImport.Entry("d"+(i+1),"deep",true)));
         try{RomTreeImport.copy(provider,"deep","d0",root);throw new AssertionError();}catch(IOException expected){}
-        System.out.println("PASS: nested DS/GBA tree import, cycles, duplicate names, empty trees and depth/listing bounds; saves never opened");
+        System.out.println("PASS: nested DS/GBA/GB/GBC tree import, cycles, duplicate names, empty trees and depth/listing bounds; saves never opened");
     }
 }
