@@ -15448,6 +15448,9 @@ int main(int argc, char** argv)
                 if (dsZoomCycle && !paused)
                 {
                     if (!cfg.zoom) say("ZOOM AND LOOK AROUND IS OFF (DISPLAY)");
+                    // (ZOOM draws more of the world at the sides, so it needs the widescreen picture: with ASPECT RATIO at 4:3 it
+                    // said "works on the overworld" on the overworld itself, and seemed to do nothing until Auto was chosen)
+                    else if (!wantWidescreen) say("ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)");
                     else if (!onField) say("ZOOM WORKS ON THE OVERWORLD");
                     else
                     {

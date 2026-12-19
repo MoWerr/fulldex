@@ -1942,7 +1942,8 @@
       "GAMEPLAY": "JUEGO",
       "SAVED": "GUARDADO",
       "NOT SAVED": "NO SE GUARDÓ",
-      "NOT LOADED": "NO SE CARGÓ"
+      "NOT LOADED": "NO SE CARGÓ",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "EL ZOOM NECESITA UNA RELACIÓN DE ASPECTO PANORÁMICA (PANTALLA)"
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3886,7 +3887,8 @@
       "GAMEPLAY": "GIOCO",
       "SAVED": "SALVATO",
       "NOT SAVED": "NON SALVATO",
-      "NOT LOADED": "NON CARICATO"
+      "NOT LOADED": "NON CARICATO",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LO ZOOM RICHIEDE PROPORZIONI PANORAMICHE (SCHERMO)"
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5830,7 +5832,8 @@
       "GAMEPLAY": "JEU",
       "SAVED": "SAUVEGARDÉ",
       "NOT SAVED": "NON SAUVEGARDÉ",
-      "NOT LOADED": "NON CHARGÉ"
+      "NOT LOADED": "NON CHARGÉ",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LE ZOOM DEMANDE UN FORMAT D'IMAGE LARGE (AFFICHAGE)"
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7774,7 +7777,8 @@
       "GAMEPLAY": "SPIEL",
       "SAVED": "GESPEICHERT",
       "NOT SAVED": "NICHT GESPEICHERT",
-      "NOT LOADED": "NICHT GELADEN"
+      "NOT LOADED": "NICHT GELADEN",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ZOOM BRAUCHT EIN BREITBILD-SEITENVERHÄLTNIS (ANZEIGE)"
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9718,7 +9722,8 @@
       "GAMEPLAY": "ゲームプレイ",
       "SAVED": "セーブしました",
       "NOT SAVED": "セーブできませんでした",
-      "NOT LOADED": "読み込めませんでした"
+      "NOT LOADED": "読み込めませんでした",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ズームにはワイドのアスペクト比が必要です（画面）"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11662,7 +11667,8 @@
       "GAMEPLAY": "게임플레이",
       "SAVED": "저장했습니다",
       "NOT SAVED": "저장하지 못했습니다",
-      "NOT LOADED": "불러오지 못했습니다"
+      "NOT LOADED": "불러오지 못했습니다",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "줌은 와이드 화면 비율이 필요합니다 (화면)"
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -13606,7 +13612,8 @@
       "GAMEPLAY": "游戏",
       "SAVED": "已保存",
       "NOT SAVED": "未能保存",
-      "NOT LOADED": "未能读取"
+      "NOT LOADED": "未能读取",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "缩放需要宽屏画面比例(显示)"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -15550,7 +15557,8 @@
       "GAMEPLAY": "JOGABILIDADE",
       "SAVED": "SALVO",
       "NOT SAVED": "NÃO SALVO",
-      "NOT LOADED": "NÃO CARREGADO"
+      "NOT LOADED": "NÃO CARREGADO",
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "O ZOOM PRECISA DE UMA PROPORÇÃO DE TELA WIDESCREEN (TELA)"
     }
   }
 }
