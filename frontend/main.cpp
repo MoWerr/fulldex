@@ -2459,6 +2459,7 @@ static void ApplyWfcSetting(const Settings& s)
 // (How many times main's game has started in this process: more than once on iOS, FullDexMain below. What a
 // frame keeps in a static of its own is started again when this changes.)
 static unsigned g_gameRuns = 0;
+#define SSR_GAME_RUNS 1 // (main's own build: code of main's that the native DS pause menu also compiles (fdx_pause) has no g_gameRuns)
 #if defined(SSR_IOS) && defined(SSR_PC_LAUNCHER)
 // iOS: QUIT GAME goes back to the list in this same app (PcLauncher::BackToList): FullDex's main runs again,
 // with no arguments, everything it started having been ended by then.
@@ -7393,7 +7394,11 @@ int main(int argc, char** argv)
             static unsigned lastPartyRun = 0;
             // (A game started again in the same app (iOS): the last game's party never stands in for this one's,
             // on the HUD or in the Nuzlocke and shiny hunt files.)
+#ifdef SSR_GAME_RUNS
             if (lastPartyRun != g_gameRuns) { lastPartyRun = g_gameRuns; lastParty.clear(); }
+#else
+            (void)lastPartyRun;
+#endif
             auto& snap = companionSnapshot;
             if (snap.ready && snap.invalidSlots > 0 && lastParty.size() == snap.party.size() + (size_t)snap.invalidSlots)
             { snap.party = lastParty; snap.invalidSlots = 0; }
