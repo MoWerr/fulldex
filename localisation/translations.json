@@ -1943,7 +1943,9 @@
       "SAVED": "GUARDADO",
       "NOT SAVED": "NO SE GUARDÓ",
       "NOT LOADED": "NO SE CARGÓ",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "EL ZOOM NECESITA UNA RELACIÓN DE ASPECTO PANORÁMICA (PANTALLA)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "EL ZOOM NECESITA UNA RELACIÓN DE ASPECTO PANORÁMICA (PANTALLA)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "Hechos para el juego oficial: en un ROM hack un código puede romper el juego o su partida. Guarda antes.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Incluidos en Fulldex. Todos desactivados hasta que actives uno. Guarda antes."
     },
     "it": {
       " (NEXT START)": " (AL RIAVVIO)",
@@ -3888,7 +3890,9 @@
       "SAVED": "SALVATO",
       "NOT SAVED": "NON SALVATO",
       "NOT LOADED": "NON CARICATO",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LO ZOOM RICHIEDE PROPORZIONI PANORAMICHE (SCHERMO)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LO ZOOM RICHIEDE PROPORZIONI PANORAMICHE (SCHERMO)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "Fatti per il gioco ufficiale: in una ROM hack un codice può rovinare il gioco o il salvataggio. Salva prima.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Inclusi in Fulldex. Tutti disattivati finché non ne attivi uno. Salva prima."
     },
     "fr": {
       " (NEXT START)": " (PROCHAIN DÉBUT)",
@@ -5833,7 +5837,9 @@
       "SAVED": "SAUVEGARDÉ",
       "NOT SAVED": "NON SAUVEGARDÉ",
       "NOT LOADED": "NON CHARGÉ",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LE ZOOM DEMANDE UN FORMAT D'IMAGE LARGE (AFFICHAGE)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "LE ZOOM DEMANDE UN FORMAT D'IMAGE LARGE (AFFICHAGE)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "Faits pour le jeu officiel : dans un ROM hack, un code peut casser le jeu ou sa sauvegarde. Sauvegarde avant.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Intégrés à Fulldex. Tous désactivés jusqu'à ce que tu en actives un. Sauvegarde avant."
     },
     "de": {
       " (NEXT START)": " (NÄCHSTER START)",
@@ -7778,7 +7784,9 @@
       "SAVED": "GESPEICHERT",
       "NOT SAVED": "NICHT GESPEICHERT",
       "NOT LOADED": "NICHT GELADEN",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ZOOM BRAUCHT EIN BREITBILD-SEITENVERHÄLTNIS (ANZEIGE)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ZOOM BRAUCHT EIN BREITBILD-SEITENVERHÄLTNIS (ANZEIGE)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "Für das offizielle Spiel gemacht: In einem ROM-Hack kann ein Code das Spiel oder den Spielstand beschädigen. Vorher speichern.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "In Fulldex eingebaut. Alle aus, bis du einen einschaltest. Vorher speichern."
     },
     "ja": {
       " (NEXT START)": " (次のスタート)",
@@ -9723,7 +9731,9 @@
       "SAVED": "セーブしました",
       "NOT SAVED": "セーブできませんでした",
       "NOT LOADED": "読み込めませんでした",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ズームにはワイドのアスペクト比が必要です（画面）"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "ズームにはワイドのアスペクト比が必要です（画面）",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "公式版のためのコードです。改造ROMではゲームやセーブデータが壊れることがあります。先にセーブしてください。",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Fulldex に内蔵。オンにするまですべてオフです。先にセーブしてください。"
     },
     "ko": {
       " (NEXT START)": " (다음 시작)",
@@ -11668,7 +11678,9 @@
       "SAVED": "저장했습니다",
       "NOT SAVED": "저장하지 못했습니다",
       "NOT LOADED": "불러오지 못했습니다",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "줌은 와이드 화면 비율이 필요합니다 (화면)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "줌은 와이드 화면 비율이 필요합니다 (화면)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "공식 게임용 코드입니다. 롬 핵에서는 게임이나 세이브가 망가질 수 있습니다. 먼저 저장하세요.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Fulldex 내장. 켜기 전까지 모두 꺼져 있습니다. 먼저 저장하세요."
     },
     "zh": {
       " (NEXT START)": " (下次启动)",
@@ -13613,7 +13625,9 @@
       "SAVED": "已保存",
       "NOT SAVED": "未能保存",
       "NOT LOADED": "未能读取",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "缩放需要宽屏画面比例(显示)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "缩放需要宽屏画面比例(显示)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "为官方游戏制作：在改版 ROM 中，代码可能损坏游戏或存档。请先存档。",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Fulldex 内置。在你开启之前全部关闭。请先存档。"
     },
     "pt": {
       " (NEXT START)": " (PRÓXIMA INICIALIZAÇÃO)",
@@ -15558,7 +15572,9 @@
       "SAVED": "SALVO",
       "NOT SAVED": "NÃO SALVO",
       "NOT LOADED": "NÃO CARREGADO",
-      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "O ZOOM PRECISA DE UMA PROPORÇÃO DE TELA WIDESCREEN (TELA)"
+      "ZOOM NEEDS A WIDESCREEN ASPECT RATIO (DISPLAY)": "O ZOOM PRECISA DE UMA PROPORÇÃO DE TELA WIDESCREEN (TELA)",
+      "Made for the official game: in a ROM hack a code can break the game or its save. Save first.": "Feitos para o jogo oficial: num ROM hack um código pode estragar o jogo ou o save. Salve antes.",
+      "Built into Fulldex. All off until you turn one on. Save first.": "Incluídos no Fulldex. Todos desligados até você ligar um. Salve antes."
     }
   }
 }

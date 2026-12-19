@@ -10236,7 +10236,7 @@ int main(int argc, char** argv)
                     MenuItem& it = menu.items.back();
                     it.kind = Menu::K_FOLDER;
                     it.choice = cheatOpen[f] ? 1 : 0;
-                    it.desc = cheats.folders[f].note.empty() ? UiLang::F("{0} codes in this folder.", { std::to_string(total) }) : cheats.folders[f].note;
+                    it.desc = cheats.folders[f].note.empty() ? UiLang::F("{0} codes in this folder.", { std::to_string(total) }) : UiLang::Tr(cheats.folders[f].note);
                     it.tip = cheatOpen[f] ? "A: close the folder." : "A: open the folder.";
                     if (cheatOpen[f])
                         for (size_t i = 0; i < cheats.items.size(); i++)

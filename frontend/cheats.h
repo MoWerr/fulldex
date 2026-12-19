@@ -248,7 +248,8 @@ struct List
                     p = e ? e + 1 : p + l.size();
                 }
                 Add(g->codes[i].name, std::string("fulldex:") + g->codes[i].name, lines, -1, g->codes[i].note,
-                    "POPULAR CHEATS", "Built into Fulldex. All off until you turn one on. Save first.");
+                    "POPULAR CHEATS", romHack ? "Made for the official game: in a ROM hack a code can break the game or its save. Save first." // (Boundless Black 2's save was lost to one)
+                                              : "Built into Fulldex. All off until you turn one on. Save first.");
             }
             sources.push_back("built in (" + std::to_string(g->count) + " codes)");
         }
