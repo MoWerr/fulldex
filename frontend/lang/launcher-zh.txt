@@ -1008,6 +1008,7 @@ Tap Picture to choose one of your photos.	轻点“图片”选择你的一张�
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	代码已复制,Google 页面已打开:在那里粘贴代码,允许 Fulldex,然后回来。
 Save Folder	存档文件夹
 No Other Game Folders	没有其他游戏文件夹
+Not For This Game	不适用于此游戏
 Save Folder Changed	已更改存档文件夹
 Bank	银行
 Boxes	盒子

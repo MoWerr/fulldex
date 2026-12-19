@@ -1011,6 +1011,7 @@ Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos 
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Der Code ist kopiert und Googles Seite ist offen: füge den Code dort ein, erlaube Fulldex und komm dann zurück.
 Save Folder	Spielstand-Ordner
 No Other Game Folders	Keine anderen Spielordner
+Not For This Game	Nicht für dieses Spiel
 Save Folder Changed	Spielstand-Ordner geändert
 Bank	Bank
 Boxes	Boxen
@@ -2529,6 +2530,7 @@ Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fot
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.
 Save Folder	Carpeta de partida
 No Other Game Folders	No hay otras carpetas de juego
+Not For This Game	No para este juego
 Save Folder Changed	Carpeta de partida cambiada
 Bank	Banco
 Boxes	Cajas
@@ -4047,6 +4049,7 @@ Tap Picture to choose one of your photos.	Touchez Image pour choisir une de vos 
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Le code est copié et la page de Google est ouverte : collez-y le code, autorisez Fulldex, puis revenez.
 Save Folder	Dossier de sauvegarde
 No Other Game Folders	Aucun autre dossier de jeu
+Not For This Game	Pas pour ce jeu
 Save Folder Changed	Dossier de sauvegarde changé
 Bank	Banque
 Boxes	Boîtes
@@ -5565,6 +5568,7 @@ Tap Picture to choose one of your photos.	Tocca Immagine per scegliere una delle
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Il codice è copiato e la pagina di Google è aperta: incolla lì il codice, consenti Fulldex, poi torna qui.
 Save Folder	Cartella salvataggio
 No Other Game Folders	Nessun'altra cartella di gioco
+Not For This Game	Non per questo gioco
 Save Folder Changed	Cartella salvataggio cambiata
 Bank	Banca
 Boxes	Box
@@ -7083,6 +7087,7 @@ Tap Picture to choose one of your photos.	「画像」をタップして写真�
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	コードをコピーし、Googleのページを開きました。そこにコードを貼り付けてFulldexを許可し、戻ってきてください。
 Save Folder	セーブフォルダ
 No Other Game Folders	ほかのゲームフォルダがありません
+Not For This Game	このゲームには使えません
 Save Folder Changed	セーブフォルダを変更しました
 Bank	バンク
 Boxes	ボックス
@@ -8601,6 +8606,7 @@ Tap Picture to choose one of your photos.	사진을 고르려면 이미지를 �
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	코드를 복사하고 Google 페이지를 열었어요. 그곳에 코드를 붙여 넣고 Fulldex를 허용한 다음 돌아오세요.
 Save Folder	세이브 폴더
 No Other Game Folders	다른 게임 폴더가 없습니다
+Not For This Game	이 게임에는 사용할 수 없습니다
 Save Folder Changed	세이브 폴더를 바꿨습니다
 Bank	뱅크
 Boxes	박스
@@ -10104,6 +10110,7 @@ Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das 
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	O código foi copiado e a página do Google está aberta: cole o código lá, permita o Fulldex e volte.
 Save Folder	Pasta do save
 No Other Game Folders	Nenhuma outra pasta de jogo
+Not For This Game	Não para este jogo
 Save Folder Changed	Pasta do save alterada
 Bank	Banco
 Boxes	Caixas
@@ -11622,6 +11629,7 @@ Tap Picture to choose one of your photos.	轻点“图片”选择你的一张�
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	代码已复制,Google 页面已打开:在那里粘贴代码,允许 Fulldex,然后回来。
 Save Folder	存档文件夹
 No Other Game Folders	没有其他游戏文件夹
+Not For This Game	不适用于此游戏
 Save Folder Changed	已更改存档文件夹
 Bank	银行
 Boxes	盒子

@@ -1008,6 +1008,7 @@ Tap Picture to choose one of your photos.	Toca Imagen para elegir una de tus fot
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	El código está copiado y la página de Google está abierta: pega el código allí, permite Fulldex y vuelve.
 Save Folder	Carpeta de partida
 No Other Game Folders	No hay otras carpetas de juego
+Not For This Game	No para este juego
 Save Folder Changed	Carpeta de partida cambiada
 Bank	Banco
 Boxes	Cajas

@@ -993,6 +993,7 @@ Tap Picture to choose one of your photos.	Toque em Imagem para escolher uma das 
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	O código foi copiado e a página do Google está aberta: cole o código lá, permita o Fulldex e volte.
 Save Folder	Pasta do save
 No Other Game Folders	Nenhuma outra pasta de jogo
+Not For This Game	Não para este jogo
 Save Folder Changed	Pasta do save alterada
 Bank	Banco
 Boxes	Caixas

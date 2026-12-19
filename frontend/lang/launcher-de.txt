@@ -1008,6 +1008,7 @@ Tap Picture to choose one of your photos.	Tippe auf Bild, um eines deiner Fotos 
 The code is copied and Google's page is open: paste the code there, allow Fulldex, then come back.	Der Code ist kopiert und Googles Seite ist offen: füge den Code dort ein, erlaube Fulldex und komm dann zurück.
 Save Folder	Spielstand-Ordner
 No Other Game Folders	Keine anderen Spielordner
+Not For This Game	Nicht für dieses Spiel
 Save Folder Changed	Spielstand-Ordner geändert
 Bank	Bank
 Boxes	Boxen
