@@ -5673,9 +5673,10 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
         if (const char* ld = getenv("SSR_LIST_DROP"))
         {
             static bool ldDone = false;
-            if (!ldDone && keysAge >= 1)
+            if (!ldDone)
             {
                 ldDone = true;
+                keysAge = 0; // (the picture a few frames after it)
                 SDL_Event de {};
                 de.type = SDL_DROPFILE;
                 de.drop.file = SDL_strdup(ld);
