@@ -362,7 +362,11 @@ struct List
     std::string Pick(const std::string& name) const
     {
         const std::string own = folder + "/" + name;
-        if (shared.empty() || Exists(own)) return own;
+        // (An empty file in the game's folder is the one a failed copy left there (1.9.4's test builds on the Switch,
+        // which copied the shared cheats in): the shared one is read past it, or that game had no cheats.)
+        struct stat st;
+        const bool ownEmpty = stat(own.c_str(), &st) == 0 && st.st_size == 0;
+        if (shared.empty() || (Exists(own) && !ownEmpty)) return own;
         const std::string other = shared + "/" + name;
         return Exists(other) ? other : own;
     }
