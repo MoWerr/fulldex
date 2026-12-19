@@ -9,7 +9,7 @@
 # TABLES, ART and ICON as for tools/mac/build_all.sh (SoulSilver and HeartGold's tables, made
 # without a ROM here; the game list's pictures; the app's icon). SSR_IOS_TARGET=simulator builds
 # for the iOS Simulator instead (build-ios-dist/Pokemon Fulldex.app, for a first-start test:
-# .github/workflows/ios.yml).
+# .github/workflows/ios.yml), with the 3DS games too when SSR_IOS_3DS_KIT is given on Apple silicon.
 #
 # The app keeps the ROMs, saves, settings and game.log in its Documents folder, which the Files
 # app shows as On My iPhone > Pokémon Fulldex. GBA games too when the inputs include them
@@ -31,15 +31,26 @@ fi
 ART="${2:-}"; [ -n "$ART" ] && ART="$(cd "$ART" && pwd)"
 ICON="${3:-}"
 TARGET="${SSR_IOS_TARGET:-device}"
-# The 3DS games: SSR_IOS_3DS_KIT names oras-apple's ios-engine-kit.tar.xz (the engine as a library, for
-# iPhones and iPads only: no Simulator build of it).
+# The 3DS games: SSR_IOS_3DS_KIT names oras-apple's ios-engine-kit.tar.xz (the engine as a library, built for
+# iPhones and iPads only). For an arm64 Simulator build (a test on an Apple silicon Mac) the same kit is used:
+# its library's objects are marked as the Simulator's (tools/ios/retag_for_simulator.py; the code is the same),
+# and the Simulator's slice of its MoltenVK is taken. The Simulator plays the game's code interpreted, as an
+# iPhone with no Put On My iPhone framework does (#343). An Intel Simulator build has no 3DS games.
 KIT3DS=""
-if [ -n "${SSR_IOS_3DS_KIT:-}" ] && [ "$TARGET" = device ]; then
+if [ -n "${SSR_IOS_3DS_KIT:-}" ] && { [ "$TARGET" = device ] || [ "${SSR_IOS_ARCH:-$(uname -m)}" = arm64 ]; }; then
     [ -f "$SSR_IOS_3DS_KIT" ] || { printf '\n== FAILED: SSR_IOS_3DS_KIT: no %s\n' "$SSR_IOS_3DS_KIT" >&2; exit 1; }
     KIT3DS="$HERE/build-ios-3ds-kit"
     rm -rf "$KIT3DS"; mkdir -p "$KIT3DS"
     tar -xJf "$SSR_IOS_3DS_KIT" -C "$KIT3DS"
     { python3 tools/3ds/check_engine.py "$KIT3DS" || { [ "${FULLDEX_RELEASE:-}" = 1 ] && { printf '\n== FAILED: the iOS 3DS kit is not from the engine pinned in tools/3ds/engine.txt\n' >&2; exit 1; }; echo "warning: the 3DS engine kit is not the one pinned in tools/3ds/engine.txt (fine for a test build, not for a release)"; }; }
+    if [ "$TARGET" = simulator ]; then
+        LIB3DS="$KIT3DS/lib/libomega_ios.a"
+        if [ "$(lipo -archs "$LIB3DS" 2>/dev/null)" != arm64 ]; then lipo -thin arm64 "$LIB3DS" -output "$LIB3DS.arm64" && mv "$LIB3DS.arm64" "$LIB3DS"; fi
+        python3 tools/ios/retag_for_simulator.py "$LIB3DS" "$LIB3DS.sim" && mv "$LIB3DS.sim" "$LIB3DS" ||
+            { printf '\n== FAILED: the iOS 3DS kit could not be made the Simulator'"'"'s\n' >&2; exit 1; }
+    fi
+elif [ -n "${SSR_IOS_3DS_KIT:-}" ]; then
+    echo "note: no 3DS games in an Intel Simulator build (the iOS engine kit is arm64)"
 fi
 # The DS games played natively: SSR_IOS_DS_KIT names ios-native-ds-kit.tar.xz (eidos's host for Black and White;
 # each game's own code comes from the player's PC: Put On My iPhone). Simulator builds too.
@@ -152,8 +163,14 @@ cp -r "$DATA/funcs" "$APP/data/funcs"
 cp LICENSE "$APP/LICENSE.txt"
 if [ -n "$KIT3DS" ]; then
     # (the engine's MoltenVK, the iPhone and iPad slice of its framework, and the titles' settings)
-    MVK=$(find "$KIT3DS/Frameworks/MoltenVK.xcframework" -type d -name MoltenVK.framework -path '*ios-arm64/*' -not -path '*simulator*' | head -1)
-    [ -n "$MVK" ] || fail "the 3DS kit has no iPhone MoltenVK.framework"
+    if [ "$TARGET" = simulator ]; then
+        # (the xcframework's Simulator slice, ios-arm64_x86_64-simulator or ios-arm64-simulator)
+        MVK=$(find "$KIT3DS/Frameworks/MoltenVK.xcframework" -type d -name MoltenVK.framework -path '*simulator*' | head -1)
+        [ -n "$MVK" ] || fail "the 3DS kit's MoltenVK.xcframework has no Simulator slice (the Vulkan SDK's MoltenVK.xcframework has one: put it in the kit's Frameworks)"
+    else
+        MVK=$(find "$KIT3DS/Frameworks/MoltenVK.xcframework" -type d -name MoltenVK.framework -path '*ios-arm64/*' -not -path '*simulator*' | head -1)
+        [ -n "$MVK" ] || fail "the 3DS kit has no iPhone MoltenVK.framework"
+    fi
     mkdir -p "$APP/Frameworks" "$APP/3ds"
     cp -R "$MVK" "$APP/Frameworks/"
     cp -R "$KIT3DS/titles" "$APP/3ds/titles"

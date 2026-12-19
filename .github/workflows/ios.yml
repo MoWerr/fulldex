@@ -20,6 +20,10 @@ on:
         type: choice
         options: [none, arm64, both]
         default: none
+      simulator_3ds:
+        description: "The arm64 Simulator build with the 3DS games too (the iOS engine kit made the Simulator's: a test of the interpreted 3DS games on a Mac, #343)"
+        type: boolean
+        default: false
       runner:
         description: "The device build's Mac: xcode-27 (a download), or macos-26 / macos-15-intel when GitHub's arm64 Macs are not to be had (their newest Xcode; a test build if that is older than 27)"
         type: choice
@@ -75,7 +79,8 @@ jobs:
           gh release download mac-build-inputs -R "${{ github.repository }}" -p mac-inputs.tar.gz -D inputs
           tar -xzf inputs/mac-inputs.tar.gz -C inputs
           # (the iOS engine kit, when the inputs have it: the 3DS games in the iPhone and iPad download)
-          if [ "${{ matrix.target }}" = device ]; then
+          # (and in the arm64 Simulator build when simulator_3ds asks for it: tools/ios/build_all.sh makes it the Simulator's)
+          if [ "${{ matrix.target }}" = device ] || { [ "${{ matrix.arch }}" = arm64 ] && [ "${{ inputs.simulator_3ds }}" = true ]; }; then
             gh release download "${ENGINE_KIT_TAG:-mac-build-inputs}" -R "${{ github.repository }}" -p ios-engine-kit.tar.xz -D inputs || { [ -z "$ENGINE_KIT_TAG" ] || [ "$ENGINE_KIT_TAG" = mac-build-inputs ]; }
             if [ -f inputs/ios-engine-kit.tar.xz ]; then echo "SSR_IOS_3DS_KIT=$PWD/inputs/ios-engine-kit.tar.xz" >> "$GITHUB_ENV"; fi
           fi
