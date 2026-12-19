@@ -89,3 +89,8 @@ bool rc_portable_needed();
 // ROM has no such overlay) for a ROM with game code `code`. Returns the game's name, or null if the
 // tables do not know that game (then nothing is watched). Before rc_watch_attach and probes.
 const char* rc_portable_load(const char code[4], const unsigned char* (*overlay)(void* user, int id, unsigned* size, unsigned* ram), void* user);
+
+// The game has ended and another may start in the same program (iOS: QUIT GAME, then another game): everything set
+// up for this one (the watch on its console, probes and hooks, the tables' overlays read from its ROM) is let go,
+// as at the program's start, so that the next game's rc_portable_load and rc_watch_attach set up its own.
+void rc_end_game();

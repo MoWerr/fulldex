@@ -2476,6 +2476,10 @@ int main(int argc, char** argv)
         saveWriter.Wait();
         Host::SaveData.clear();
         Host::SaveIsDirty = false;
+        // (The recompiler runtime's watch, probes and tables were the last game's, on its console, now gone: the
+        // next game set up none of its own (rc_watch_attach found the watch taken) and its watch read the freed
+        // console.)
+        rc_end_game();
         fprintf(stderr, "[launcher] back to the list\n");
     }
 }

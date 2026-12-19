@@ -153,6 +153,7 @@ namespace
 const RcPortable* portable = nullptr;
 const RcPortableGame* portableGame = nullptr;
 bool portableLoaded = false;
+std::vector<RcSection> sectionsAtStart; // (as the program started: rc_portable_load moves and fills them for one game)
 std::vector<std::vector<u8>> portableImages;
 std::vector<u32> portableImageBase; // where the ROM's overlay loads (another language's can be elsewhere)
 std::vector<u32> chunkStart, chunkEnd;
@@ -205,6 +206,7 @@ const char* rc_portable_load(const char code[4], const unsigned char* (*overlay)
     if (!portable) return nullptr;
     portableLoaded = true;
     portableGame = nullptr;
+    if (sectionsAtStart.empty()) sectionsAtStart.assign(rc_sections, rc_sections + rc_num_sections);
     for (unsigned g = 0; g < portable->numGames; g++)
         if (!memcmp(portable->games[g].code, code, 4)) portableGame = &portable->games[g];
     if (!portableGame)
@@ -380,6 +382,32 @@ void rc_reset()
     rc_stats = RcStats();
     stamps = evictions = 0;
     memset(noChunk, 0, sizeof(noChunk));
+}
+
+void rc_end_game()
+{
+    // (Everything one game set up: the next game in the same program (iOS: QUIT GAME, then another game) sets up
+    // its own. Kept, the watch still read the last game's console, which is gone, and rc_watch_attach found the
+    // watch taken and left it so; the tables kept the last game's overlays and shifts (rc_portable_needed said
+    // no more), and its probes and hooks stayed among the new game's.)
+    SsrWatch = SsrWatchState(); // (this watch's, or a function table's (frontend/funcwatch.h): both the last game's)
+    watchNds = nullptr;
+    watchBitmap.clear();
+    watchFirst.clear();
+    watchList.clear();
+    sectionShared.clear();
+    probes.clear();
+    probeHead.clear();
+    chunkHasProbe.clear();
+    for (size_t s = 0; s < sectionsAtStart.size(); s++) rc_sections[s] = sectionsAtStart[s];
+    portableLoaded = false;
+    portableGame = nullptr;
+    portableImages.clear();
+    portableImageBase.clear();
+    chunkStart.clear();
+    chunkEnd.clear();
+    memset(rc_section_last_frame, 0, sizeof(rc_section_last_frame));
+    rc_reset();
 }
 
 void rc_print_stats()
