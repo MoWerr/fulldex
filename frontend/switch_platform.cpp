@@ -1894,6 +1894,14 @@ bool Start(int& argc, char**& argv)
         }
         fprintf(stderr, "[switch] --game %s: %s\n", direct.c_str(), games[chosen].rom.c_str());
         g_canChange = true;
+        // (A DS game with its native program put on this Switch plays that, as from the list: its HOME Menu icon
+        // played the emulated game (Discord: Obby).)
+        if (games[chosen].platform == Launcher::DS)
+        {
+            Launcher::ConfirmHack(games, (size_t)chosen, dir + "/saves", SavePathFor);
+            const std::string nat = games[chosen].hack ? std::string() : NativeDsProgram(games[chosen]);
+            if (!nat.empty() && !StartNativeDs(games[chosen], nat)) return false;
+        }
     }
     else // (One game too: with a single ROM the list was skipped and that game started at once, and QUIT GAME
          // left FullDex, as the one-game programs do (Discord: KitoJin, Obby, zigenstern).)
