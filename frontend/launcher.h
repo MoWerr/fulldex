@@ -1082,24 +1082,38 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
         bool taken = stemSave == "game.sav";
         for (const KnownGame& k : KnownGames()) taken = taken || stemSave == k.save;
         // (DeSmuME's save, "<ROM name>.dsv": the save with DeSmuME's own 122 bytes after it. Made a .sav of the
-        // same name once, the .dsv kept: Boundless Black 2's from a PC was not found until renamed by hand.)
+        // same name once, the .dsv kept: Boundless Black 2's from a PC was not found until renamed by hand.
+        // Looked for in the saves folder and beside the ROM, where DeSmuME users and flashcarts keep it;
+        // one beside the ROM is copied into the saves folder, the original left where it was.)
+        const std::string romDir = rom.find_last_of('/') != std::string::npos ? rom.substr(0, rom.find_last_of('/')) : std::string(".");
         const std::string stemDsv = stemSave.substr(0, stemSave.size() - 4) + ".dsv";
-        if (!taken && stat((folder + "/" + stemSave).c_str(), &st) != 0 && stat((folder + "/" + stemDsv).c_str(), &st) == 0 && st.st_size > 122)
+        // (Not when the game's own folder already has its save: that one is played, the copy would only be left lying.)
+        const std::string chosenFolder = GameFolders::Chosen(folder, GameFolders::BaseName(rom));
+        const bool folderSave = g.platform == DS && stat((folder + "/" + (chosenFolder.empty() ? GameFolderName(g) : chosenFolder) + "/" + GameFolders::kSave).c_str(), &st) == 0;
+        if (!taken && !folderSave && stat((folder + "/" + stemSave).c_str(), &st) != 0)
         {
-            std::vector<unsigned char> d((size_t)st.st_size);
-            FILE* in = fopen((folder + "/" + stemDsv).c_str(), "rb");
-            const bool read = in && fread(d.data(), 1, d.size(), in) == d.size();
-            if (in) fclose(in);
-            if (read)
+            struct Src { std::string path; bool dsv; };
+            const Src srcs[] = { { folder + "/" + stemDsv, true }, { romDir + "/" + stemSave, false }, { romDir + "/" + stemDsv, true } };
+            for (const Src& s : srcs)
             {
+                if (s.path == folder + "/" + stemSave || stat(s.path.c_str(), &st) != 0 || st.st_size <= (s.dsv ? 122 : 0)) continue;
+                std::vector<unsigned char> d((size_t)st.st_size);
+                FILE* in = fopen(s.path.c_str(), "rb");
+                const bool read = in && fread(d.data(), 1, d.size(), in) == d.size();
+                if (in) fclose(in);
+                if (!read) continue;
                 static const char kFoot[] = "|-DESMUME SAVE-|";
-                if (d.size() >= 16 && memcmp(d.data() + d.size() - 16, kFoot, 16) == 0) d.resize(d.size() - 122);
+                if (s.dsv && d.size() >= 16 && memcmp(d.data() + d.size() - 16, kFoot, 16) == 0) d.resize(d.size() - 122);
                 if (FILE* f = fopen((folder + "/" + stemSave).c_str(), "wb"))
                 {
                     const bool ok = fwrite(d.data(), 1, d.size(), f) == d.size();
                     fclose(f);
                     if (!ok) remove((folder + "/" + stemSave).c_str());
-                    else fprintf(stderr, "[launcher] %s: made %s from DeSmuME's %s\n", g.name.c_str(), stemSave.c_str(), stemDsv.c_str());
+                    else
+                    {
+                        fprintf(stderr, "[launcher] %s: made %s from %s\n", g.name.c_str(), stemSave.c_str(), s.path.c_str());
+                        break;
+                    }
                 }
             }
         }
