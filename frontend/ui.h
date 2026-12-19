@@ -241,6 +241,7 @@ struct MenuItem
     std::vector<uint32_t> thumb; int thumbW = 0, thumbH = 0; // (K_SLOT: the state's picture, ARGB)
     bool noArt = false; // (a row of a page about one Pokemon or item: its icon not drawn in the row again)
     int keyRow = -1, keyCol = 0, keySpan = 2; // (K_KEY: its row of the keyboard, where it starts and how wide, in half keys)
+    bool choose = false; // (a K_PLAIN row that A chooses as a tap does: CONTROLS' keys and buttons)
 
     std::string previewName; // (the preview's heading in place of the label: on a Pokemon's own page, its name)
 };

@@ -7942,6 +7942,7 @@ int main(int argc, char** argv)
                 row(a, Controls::ActionName(a), v, Menu::K_PLAIN, icon, desc, how);
                 // (The preview: the controller with this action's button lit, or the key.)
                 MenuItem& it = menu.items.back();
+                it.choose = true;
                 it.preview = ctlKeyboard ? Menu::P_KEY : Menu::P_PAD;
                 it.choices = { v };
                 it.choice = 0;
@@ -13834,6 +13835,8 @@ int main(int argc, char** argv)
                 capturePending = -1;
                 captureUntil = SDL_GetTicks() + 5000;
                 captureReleased = false;
+                buildMenu(); // (the row says PRESS A BUTTON at once)
+                fprintf(stderr, "[controls] waiting for a %s for %s\n", ctlKeyboard ? "key" : "button", Controls::ActionName(role));
             }
             else if (role == KR_RESET && !wasAsking) ctlResetAsk = true;
             else if (role == KR_RESET)

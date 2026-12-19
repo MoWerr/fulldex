@@ -1162,7 +1162,9 @@ inline int Menu::UpdateSettings(const MenuInput& in, int& dir)
     if (in.down) step(1);
     const MenuItem& it = items[selected];
     if (it.disabled || it.kind == K_SECTION) return -1;
-    if (in.accept) return it.kind == K_PLAIN ? -1 : selected; // (A turns a toggle over and steps a picker on, as before #210; a link or Back opens)
+    // (A plain row marked choose too: CONTROLS' keys and buttons, which only a tap could start rebinding, so a
+    // controller or Enter seemed to do nothing there: the Switch (Discord: zigenstern), Fedora's Enter (#398).)
+    if (in.accept) return it.kind == K_PLAIN && !it.choose ? -1 : selected; // (A turns a toggle over and steps a picker on, as before #210; a link or Back opens)
     if (in.left || in.right)
     {
         const int d = in.left ? -1 : 1;
