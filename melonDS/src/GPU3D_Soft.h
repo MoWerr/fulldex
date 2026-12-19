@@ -530,6 +530,15 @@ private:
     bool ThreadCopy = false;
     bool HandListToThread(const GPU3D& gpu3d);
 
+    // ssrecomp: the list the render thread draws. It is a copy, because the 60 fps mod swaps
+    // the GPU's list for one call of RenderFrame and puts it back before the thread is done.
+    // (This renderer's own, empty until its first RenderFrame: EnableRenderThread has the thread
+    // draw it at once. It was one list for the whole program, and on iOS, where QUIT GAME starts
+    // the next game in the same app, the next game's render thread drew the last game's list,
+    // pointers into a console that was gone: the crash starting a second DS game.)
+    Polygon* ThreadPolygons[2048];
+    int ThreadNumPolygons = 0;
+
     // Used by the main thread to tell the render thread to start rendering a frame
     Platform::Semaphore* Sema_RenderStart;
 

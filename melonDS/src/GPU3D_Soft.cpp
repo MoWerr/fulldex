@@ -1831,11 +1831,6 @@ void SoftRenderer::VCount144(GPU& gpu)
     }
 }
 
-// ssrecomp: the list the render thread draws. It is a copy, because the 60 fps mod swaps
-// the GPU's list for one call of RenderFrame and puts it back before the thread is done.
-static Polygon* ThreadPolygons[2048];
-static int ThreadNumPolygons = 0;
-
 // ssrecomp: which slot of the renderer's vertex copy a vertex of the list belongs to, or -1 for
 // one that is not in an array a list is built in. The two banks GPU3D::VertexRAM holds and the
 // in-between frame's list (GPU3D::InterpVertexRAM) are the only places a polygon's vertices point,
