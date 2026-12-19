@@ -1069,7 +1069,7 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
     for (char& c : g.name) c = (char)toupper((unsigned char)c);
     struct stat st;
     g.hasSave = stat((folder + "/" + g.saveName).c_str(), &st) == 0;
-    if (!g.hasSave && g.known)
+    if (!g.hasSave && (g.known || g.hack))
     {
         // A save brought from another emulator or a flashcart is usually named after the ROM
         // (Pokemon - Edicion Negra 2.sav): used when this game's own save is not there yet. Not
@@ -1081,6 +1081,28 @@ inline bool ReadGame(const std::string& rom, const std::string& folder, Game& g)
         const std::string stemSave = (dot != std::string::npos ? romBase.substr(0, dot) : romBase) + ".sav";
         bool taken = stemSave == "game.sav";
         for (const KnownGame& k : KnownGames()) taken = taken || stemSave == k.save;
+        // (DeSmuME's save, "<ROM name>.dsv": the save with DeSmuME's own 122 bytes after it. Made a .sav of the
+        // same name once, the .dsv kept: Boundless Black 2's from a PC was not found until renamed by hand.)
+        const std::string stemDsv = stemSave.substr(0, stemSave.size() - 4) + ".dsv";
+        if (!taken && stat((folder + "/" + stemSave).c_str(), &st) != 0 && stat((folder + "/" + stemDsv).c_str(), &st) == 0 && st.st_size > 122)
+        {
+            std::vector<unsigned char> d((size_t)st.st_size);
+            FILE* in = fopen((folder + "/" + stemDsv).c_str(), "rb");
+            const bool read = in && fread(d.data(), 1, d.size(), in) == d.size();
+            if (in) fclose(in);
+            if (read)
+            {
+                static const char kFoot[] = "|-DESMUME SAVE-|";
+                if (d.size() >= 16 && memcmp(d.data() + d.size() - 16, kFoot, 16) == 0) d.resize(d.size() - 122);
+                if (FILE* f = fopen((folder + "/" + stemSave).c_str(), "wb"))
+                {
+                    const bool ok = fwrite(d.data(), 1, d.size(), f) == d.size();
+                    fclose(f);
+                    if (!ok) remove((folder + "/" + stemSave).c_str());
+                    else fprintf(stderr, "[launcher] %s: made %s from DeSmuME's %s\n", g.name.c_str(), stemSave.c_str(), stemDsv.c_str());
+                }
+            }
+        }
         if (!taken && stemSave != g.saveName && stat((folder + "/" + stemSave).c_str(), &st) == 0)
         {
             g.saveName = stemSave;
