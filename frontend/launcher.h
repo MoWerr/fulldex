@@ -3348,6 +3348,21 @@ inline std::string RomSaveFolder(const Game& g)
     return g.platform != N3DS && GameFolders::InFolder(g.saveName) ? g.saveName.substr(0, g.saveName.size() - strlen(GameFolders::kSave) - 1) : std::string();
 }
 inline std::function<std::string(const Game&)>& PlatformSavePath();
+// Whether a game folder's save.sav can be this ROM's, by its size (a folder records nothing else of its console): a
+// DS game's is more than 128 KB, up to 1 MB (DeSmuME's footer allowed); a GBA game's 64 or 128 KB; a Game Boy game's
+// up to 32 KB (the clock's few bytes after it allowed). Any other size, a 32 KB one for a GBA game too, can't be
+// told apart and is left out. (A DS ROM pointed at Emerald's folder read its 128 KB as a DS save, and the game's
+// first save wrote a DS save over Emerald's.)
+inline bool SaveFolderSuits(const Game& g, const std::string& save)
+{
+    struct stat st;
+    if (stat(save.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return false;
+    const long long n = (long long)st.st_size;
+    if (g.platform == DS) return n > 0x20000 + 0x200 && n <= 0x100000 + 122;
+    if (g.platform != GBA) return false;
+    if (IsGameBoy(g) || g.code.rfind("GBH-", 0) == 0) return n > 0 && n <= 0x8000 + 0x40;
+    return (n >= 0x10000 && n <= 0x10000 + 0x200) || (n >= 0x20000 && n <= 0x20000 + 0x200);
+}
 inline std::string RomSaveFolderNext(const Game& g)
 {
     const std::string now = RomSaveFolder(g);
@@ -3355,7 +3370,11 @@ inline std::string RomSaveFolderNext(const Game& g)
     const std::string save = PlatformSavePath() ? PlatformSavePath()(g) : g.folder + "/" + g.saveName;
     const std::string savesDir = GameFolders::DirName(GameFolders::DirName(save));
     const std::string romFile = GameFolders::BaseName(g.rom);
-    const std::vector<std::string> all = GameFolders::Existing(savesDir);
+    // (Only the folders whose save suits this ROM's console (Existing lists only folders with a save.sav), and the
+    // one in use now, so that A moves on from it even if it was chosen before this check.)
+    std::vector<std::string> all;
+    for (const std::string& f : GameFolders::Existing(savesDir))
+        if (f == now || SaveFolderSuits(g, savesDir + "/" + f + "/" + GameFolders::kSave)) all.push_back(f);
     std::string next;
     if (GameFolders::Chosen(savesDir, romFile).empty())
     {
