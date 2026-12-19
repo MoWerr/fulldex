@@ -895,6 +895,8 @@ static void NativeSimConfig(const std::string& exe, const std::string& cfg)
     std::vector<std::string> out;
     {
         std::ifstream in(ini);
+        // (Not read (another copy of the program has it open): left as it is, not emptied of the program's own settings.)
+        if (!in) { fprintf(stderr, "[native] %s could not be read: left as it is\n", ini.u8string().c_str()); return; }
         for (std::string l; std::getline(in, l);)
         {
             if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -907,6 +909,7 @@ static void NativeSimConfig(const std::string& exe, const std::string& cfg)
             out.push_back(l);
         }
     }
+    if (out.empty()) return;
     std::ofstream o(ini, std::ios::trunc);
     for (const std::string& l : out) o << l << "\n";
     fprintf(stderr, "[native] %s: keys, buttons and window from FullDex's settings (%s, %s)\n", ini.u8string().c_str(),
