@@ -5669,6 +5669,20 @@ int PickGame(Folders& fo, std::vector<Launcher::Game>& games, int selected, bool
                     }
             }
         }
+        // (SSR_LIST_DROP=path: that dropped on the game list once, as a player drags a folder or zip onto the window)
+        if (const char* ld = getenv("SSR_LIST_DROP"))
+        {
+            static bool ldDone = false;
+            if (!ldDone && keysAge >= 1)
+            {
+                ldDone = true;
+                SDL_Event de {};
+                de.type = SDL_DROPFILE;
+                de.drop.file = SDL_strdup(ld);
+                SDL_PushEvent(&de);
+                fprintf(stderr, "[launcher] test: dropped on the list: %s\n", ld);
+            }
+        }
         if (const char* sd = getenv("SSR_SETUP_DROP"))
         {
             static bool sdDone = false;
