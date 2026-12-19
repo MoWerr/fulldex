@@ -2456,6 +2456,9 @@ static void ApplyWfcSetting(const Settings& s)
 #endif
 }
 
+// (How many times main's game has started in this process: more than once on iOS, FullDexMain below. What a
+// frame keeps in a static of its own is started again when this changes.)
+static unsigned g_gameRuns = 0;
 #if defined(SSR_IOS) && defined(SSR_PC_LAUNCHER)
 // iOS: QUIT GAME goes back to the list in this same app (PcLauncher::BackToList): FullDex's main runs again,
 // with no arguments, everything it started having been ended by then.
@@ -2468,6 +2471,11 @@ int main(int argc, char** argv)
         r = FullDexMain(argc, argv);
         if (!PcLauncher::BackToList()) return r;
         argc = 1; // (the list, not the game it was started with)
+        // (The last game's save, if it could not be written as it ended, is not the next game's: the next one's
+        // first flush wrote it over that game's own save.)
+        saveWriter.Wait();
+        Host::SaveData.clear();
+        Host::SaveIsDirty = false;
         fprintf(stderr, "[launcher] back to the list\n");
     }
 }
@@ -2476,6 +2484,7 @@ static int FullDexMain(int argc, char** argv)
 int main(int argc, char** argv)
 #endif
 {
+    g_gameRuns++;
 #if defined(__linux__) && !defined(__ANDROID__)
     // (#250: Linux at 120 Hz or more holds each picture for 2 or 4 refreshes (the swap interval); on a
     // variable refresh screen (G-Sync, FreeSync) a refresh lasts as long as the screen waits, about 100 ms
@@ -2774,6 +2783,11 @@ int main(int argc, char** argv)
     // A game that is not recompiled: which of its functions run comes from a table and a hook
     // on the interpreter instead of recompiled-code probes.
     static FuncWatch funcWatch;
+    // (Each of these kept from one game to the next is made new first: on iOS, QUIT GAME runs main again in the
+    // same app (FullDexMain), and the last game's functions, callbacks and pointers into its console, now gone,
+    // were still there: the function table added to (names found at the last game's addresses), and callbacks
+    // and memory reads on the freed console.)
+    funcWatch = FuncWatch();
     const bool funcWatchOn = !opt.funcs.empty() && funcWatch.Load(opt.funcs);
     // (A Black 2 hack whose screens' functions moved, as Boundless Black 2's Definitive
     // Edition's Options: frontend/bw2_relocate.h.)
@@ -2832,20 +2846,26 @@ int main(int argc, char** argv)
     // OTHER VERSION POKEMON: both versions' wild Pokemon tables, from this ROM (exclusives.h).
     static GameMusic gameMusic;
     static unsigned gameMusicLoads = 0; // g_snapshotLoads when MUSIC last read the songs playing
+    gameMusic = GameMusic(); gameMusicLoads = 0;
     gameMusic.Attach(*nds);
     static VersionExclusives exclusives;
+    exclusives = VersionExclusives();
     // HMS WITHOUT TEACHING (hm_anywhere.h): the gen 4 games' party move check. Not for a ROM hack (its code may differ).
     static HmAnywhere hmAnywhere;
+    hmAnywhere = HmAnywhere();
     hmAnywhere.Init(opt.romHack ? std::string() : gameCode);
     // EXP. ALL (exp_all.h): the battle's Exp. Points code, found in the ROM by its instructions (a hack's too,
     // where its code is the same; only written where memory holds those instructions).
     static ExpAll expAll;
+    expAll = ExpAll();
     expAll.Init(opt.rom, gameCode);
     // Boundless Black 2's Mega Evolution in a double or triple battle: the camera on the Pokemon before its sphere
     // is placed, and kept there until its new form has been shown (bb2_mega_camera.h).
     static NdsBb2Memory bb2Memory;
+    bb2Memory = NdsBb2Memory();
     bb2Memory.nds = nds.get();
     static Bb2MegaCamera bb2MegaCamera;
+    bb2MegaCamera = Bb2MegaCamera();
     bb2MegaCamera.Init(gameCode, &bb2Memory);
     if (soulSilverRom && !opt.lockstep && !opt.romHack && rc_num_chunks) exclusives.Init(opt.rom, gameCode, *nds);
     // (Attached once the layouts' functions are known, below.)
@@ -11787,13 +11807,16 @@ int main(int argc, char** argv)
                 static OverlayWatch battleOv;
                 static bool ovTried = false, ovFallback = false;
                 static int ovFrames = 0;
+                static bool wasLoaded = false;
+                static unsigned ovRun = 0;
+                // (A game started again in the same app (iOS): its own ROM's overlay read, not the last game's.)
+                if (ovRun != g_gameRuns) { ovRun = g_gameRuns; battleOv = OverlayWatch(); ovTried = ovFallback = wasLoaded = false; ovFrames = 0; }
                 const int bf = OverlayWatch::BattleOverlay(gameCode) == 16 ? (pt.on ? pt.battle : -1) : bw2.battle;
                                 static const bool ovTest = getenv("SSR_TEST_OVERLAY") != nullptr; // (test runs: watched without the function tables, to see it found)
                 if (!ovTried && (bf >= 0 || ovTest)) { ovTried = true; fprintf(stderr, "[battle overlay] overlay %d: %s\n", OverlayWatch::BattleOverlay(gameCode), battleOv.Init(opt.rom, OverlayWatch::BattleOverlay(gameCode)) ? "watched" : "not read"); }
                 if ((bf >= 0 || ovTest) && battleOv.Ready())
                 {
                     const bool loaded = battleOv.Loaded(*nds);
-                    static bool wasLoaded = false;
                     if (loaded != wasLoaded) { wasLoaded = loaded; fprintf(stderr, "[battle overlay] %s at frame %u (battle function %s)\n", loaded ? "in memory" : "gone", funcWatch.CurrentFrame(), bf >= 0 && funcWatch.Ran(bf, 8) ? "running" : "not running"); }
                     if (!ovFallback && loaded)
                     {

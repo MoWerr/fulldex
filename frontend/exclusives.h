@@ -214,7 +214,7 @@ private:
     std::vector<Unit> Units;
     // (Seeded from the clock: std::random_device is not on every system this runs on.)
     std::minstd_rand Rng { (unsigned)std::chrono::steady_clock::now().time_since_epoch().count() };
-    const bool Log = getenv("SSR_EXCLUSIVES_LOG") != nullptr;
+    bool Log = getenv("SSR_EXCLUSIVES_LOG") != nullptr; // (not const: main.cpp makes the object new for each game)
 
     // The Pokemon in a table. SoulSilver and HeartGold: the land slots' species (morning, day and
     // night: their levels are shared), the radio's Hoenn and Sinnoh sounds, then the surfing, Rock
