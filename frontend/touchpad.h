@@ -44,6 +44,7 @@ struct TouchPad
 
     std::map<SDL_FingerID, int> fingerOn;          // what each finger went down on
     std::map<SDL_FingerID, SDL_FPoint> fingerAt;   // where each finger is, in output pixels
+    mutable std::map<SDL_FingerID, int> dpadDir;    // the direction each finger on the d-pad holds (Apply)
     std::map<SDL_FingerID, int> lifted;            // up, frames left to count as held (see Up)
 
     // A portrait phone's controls fit its width and occupy a separate lower panel.
@@ -128,7 +129,7 @@ struct TouchPad
     {
         const bool saved = TouchLayout::Edit<Canvas>(renderer, profile, path, Defaults);
         w = h = 0;
-        fingerOn.clear(); fingerAt.clear(); lifted.clear();
+        fingerOn.clear(); fingerAt.clear(); lifted.clear(); dpadDir.clear();
         return saved;
     }
 
@@ -211,6 +212,7 @@ struct TouchPad
             }
             fingerOn.erase(it->first);
             fingerAt.erase(it->first);
+            dpadDir.erase(it->first);
             it = lifted.erase(it);
         }
     }
@@ -240,12 +242,24 @@ struct TouchPad
             const SDL_FPoint& p = fingerAt.at(f.first);
             if (on == DPAD)
             {
-                // Eight directions; the centre is a dead zone.
+                // Eight directions; the centre is a dead zone. The four straight ones are wider than the
+                // diagonals (60 degrees to 30), and a finger moves to the next direction only once it is 8 degrees
+                // past the line between them: with eight even ones, a thumb a little off down held down and right,
+                // and one resting on a line flicked between two, and a shop's number or the PC's boxes raced
+                // past what was wanted (#315).
                 float dx = p.x - dpadX, dy = p.y - dpadY;
-                if (dx * dx + dy * dy < dpadR * dpadR * 0.06f) continue;
-                float a = atan2f(dy, dx);
-                const float pi = 3.14159265f;
-                int sector = (int)lroundf(a / (pi / 4)) & 7;   // 0 = right, 2 = down, 4 = left, 6 = up
+                if (dx * dx + dy * dy < dpadR * dpadR * 0.06f) { dpadDir.erase(f.first); continue; }
+                const float pi = 3.14159265f, deg = pi / 180;
+                float a = atan2f(dy, dx);                            // 0 = right, pi/2 = down
+                if (a < 0) a += 2 * pi;
+                // (each direction's middle: 0 right, 1 down-right, ... 7 up-right, 45 degrees apart; its half-width)
+                const auto half = [&](int d) { return (d % 2 ? 15.0f : 30.0f) * deg; };
+                const auto off = [&](int d) { float x = fabsf(a - d * pi / 4); return x > pi ? 2 * pi - x : x; };
+                int sector = 0;
+                for (int d = 0; d < 8; d++) if (off(d) <= half(d)) { sector = d; break; }
+                const auto was = dpadDir.find(f.first);
+                if (was != dpadDir.end() && was->second != sector && off(was->second) <= half(was->second) + 8 * deg) sector = was->second;
+                dpadDir[f.first] = sector;
                 if (sector == 7 || sector == 0 || sector == 1) btn[PAD_RIGHT] = true;
                 if (sector >= 1 && sector <= 3) btn[PAD_DOWN] = true;
                 if (sector >= 3 && sector <= 5) btn[PAD_LEFT] = true;
