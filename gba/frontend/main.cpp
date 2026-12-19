@@ -7714,7 +7714,27 @@ struct App
             case SDL_FINGERUP:
                 Finger(e.tfinger, in);
                 break;
+#ifdef GBAW_EMBEDDED
+            // (The pause menu with a mouse: held and moved, its settings list scrolls as a finger's drag does, and
+            // the wheel moves it; a click is still a tap. Only a finger could scroll it: Emerald's settings on a PC.)
+            case SDL_MOUSEMOTION:
+                if ((e.motion.state & SDL_BUTTON_LMASK) && e.motion.which != SDL_TOUCH_MOUSEID && screen == PLAY && paused) MouseGlass(GbaGlass::TOUCH_MOVE, e.motion.x, e.motion.y, in);
+                break;
+            case SDL_MOUSEBUTTONUP:
+                if (e.button.button == SDL_BUTTON_LEFT && e.button.which != SDL_TOUCH_MOUSEID && screen == PLAY && paused) MouseGlass(GbaGlass::TOUCH_UP, e.button.x, e.button.y, in);
+                break;
+            case SDL_MOUSEWHEEL:
+                if (e.wheel.which != SDL_TOUCH_MOUSEID && screen == PLAY && paused && e.wheel.y != 0) (e.wheel.y > 0 ? in.up : in.down) = true;
+                break;
+#endif
             case SDL_MOUSEBUTTONDOWN:
+#ifdef GBAW_EMBEDDED
+                if (e.button.button == SDL_BUTTON_LEFT && e.button.which != SDL_TOUCH_MOUSEID && screen == PLAY && paused)
+                {
+                    MouseGlass(GbaGlass::TOUCH_DOWN, e.button.x, e.button.y, in);
+                    break;
+                }
+#endif
                 if (e.button.button == SDL_BUTTON_LEFT && e.button.which != SDL_TOUCH_MOUSEID &&
                     (screen != PLAY || paused))
                 {
@@ -7848,6 +7868,20 @@ struct App
     }
 
     // A finger on the screen: the on-screen controls while playing, taps in the menus.
+#ifdef GBAW_EMBEDDED
+    // A mouse on the pause menu, as one finger (Finger's glass path): x and y in the window's points.
+    void MouseGlass(GbaGlass::TouchPhase phase, int x, int y, MenuIn& in)
+    {
+        int ww = 0, wh = 0, ow = 0, oh = 0;
+        SDL_GetWindowSize(win, &ww, &wh);
+        SDL_GetRendererOutputSize(ren, &ow, &oh);
+        if (ww <= 0 || wh <= 0) return;
+        GbaGlass::Input gi;
+        GbaGlass::Touch(glass, phase, -77, x * ow / ww, y * oh / wh, gi, glassSlider, glassPick);
+        glassSel = glass.selected;
+        in.left |= gi.left; in.right |= gi.right; in.accept |= gi.accept; in.back |= gi.back;
+    }
+#endif
     void Finger(const SDL_TouchFingerEvent& f, MenuIn& in, bool fromFinger = true)
     {
         int ow, oh;
