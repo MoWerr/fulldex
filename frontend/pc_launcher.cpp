@@ -13,6 +13,7 @@
 #include <cstring>
 #include <atomic>
 #include <map>
+#include <fstream>
 #include <set>
 #include <filesystem>
 #include <memory>
@@ -35,6 +36,7 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
+
 #ifdef __ANDROID__
 #include <jni.h>
 #endif
@@ -831,6 +833,86 @@ void OpenFolder(const std::string& path)
     if (SDL_OpenURL(url.c_str()) != 0) fprintf(stderr, "[launcher] could not open %s: %s\n", url.c_str(), SDL_GetError());
 #endif
 }
+
+#if defined(SSR_N3DS_PC) && (defined(_WIN32) || defined(FULLDEX_NATIVE_PC_LINUX) || defined(FULLDEX_NATIVE_PC_MAC))
+// A native DS program (Put On This PC) keeps its own settings in sim_config.ini beside it: the keys, the controller's
+// buttons, full screen and the window's size are written there from FullDex's own before it starts, so it plays as
+// the emulator does (#378: the program's own defaults read a controller's d-pad as a hat, which a PlayStation
+// controller has not got, and it opened in a small window whatever FullDex's settings said). The rest of the file
+// (its own options, the DS's settings) is kept as it is.
+static void NativeSimConfig(const std::string& exe, const std::string& cfg)
+{
+    namespace fs = std::filesystem;
+    const fs::path ini = fs::u8path(exe).parent_path() / "sim_config.ini";
+    std::error_code ec;
+    if (!fs::is_regular_file(ini, ec)) return;
+    Controls::Bindings b;
+    b.Load(cfg);
+    bool fullscreen = false;
+    int winW = 0, winH = 0;
+    std::vector<std::string> lines;
+    if (ConfigLines::Read(cfg, lines))
+        for (const std::string& l : lines)
+        {
+            if (l == "fullscreen=1") fullscreen = true;
+            else if (!l.compare(0, 7, "window="))
+            {
+                const size_t x = l.find('x');
+                if (x != std::string::npos) { winW = atoi(l.c_str() + 7); winH = atoi(l.c_str() + x + 1); }
+            }
+        }
+    // (each DS button's keyboard key, as an SDL key code, and its controller input as the program reads a joystick:
+    // a button's number, 0x10000 and a hat's direction, or 0x20000 / 0x40000 and an axis, its plus or minus side)
+    static const struct { int action; const char* key; const char* joy; } kMap[] = {
+        { Controls::A, "AKey", "AJoyKey" }, { Controls::B, "BKey", "BJoyKey" }, { Controls::X, "XKey", "XJoyKey" }, { Controls::Y, "YKey", "YJoyKey" },
+        { Controls::UP, "UpKey", "UpJoyKey" }, { Controls::DOWN, "DownKey", "DownJoyKey" }, { Controls::LEFT, "LeftKey", "LeftJoyKey" },
+        { Controls::RIGHT, "RightKey", "RightJoyKey" }, { Controls::L, "LKey", "LJoyKey" }, { Controls::R, "RKey", "RJoyKey" },
+        { Controls::START, "StartKey", "StartJoyKey" }, { Controls::SELECT, "SelectKey", "SelectJoyKey" }, { Controls::FAST, "FrameCapKey", nullptr },
+    };
+    std::map<std::string, std::string> set;
+    set["FullScreen"] = fullscreen ? "true" : "false";
+    if (winW >= 256 && winH >= 192) { set["WindowWidth"] = std::to_string(winW); set["WindowHeight"] = std::to_string(winH); }
+    SDL_GameController* pad = nullptr;
+    for (int i = 0; i < SDL_NumJoysticks() && !pad; i++)
+        if (i == 0 && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); // (the program reads the first joystick)
+    for (const auto& m : kMap)
+    {
+        const int sc = b.Key(m.action);
+        if (sc > 0) set[m.key] = std::to_string((int)SDL_GetKeyFromScancode((SDL_Scancode)sc));
+        if (!m.joy || !pad) continue;
+        const int in = b.Pad(m.action, b.byLabel);
+        SDL_GameControllerButtonBind bind {};
+        if (in >= 0 && in < Controls::IN_LT) bind = SDL_GameControllerGetBindForButton(pad, (SDL_GameControllerButton)in);
+        else if (in == Controls::IN_LT || in == Controls::IN_RT)
+            bind = SDL_GameControllerGetBindForAxis(pad, in == Controls::IN_LT ? SDL_CONTROLLER_AXIS_TRIGGERLEFT : SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+        int v = -1;
+        if (bind.bindType == SDL_CONTROLLER_BINDTYPE_BUTTON) v = bind.value.button;
+        else if (bind.bindType == SDL_CONTROLLER_BINDTYPE_HAT) v = 0x10000 | bind.value.hat.hat_mask;
+        else if (bind.bindType == SDL_CONTROLLER_BINDTYPE_AXIS) v = 0x20000 | bind.value.axis;
+        if (v >= 0) set[m.joy] = std::to_string(v);
+    }
+    if (pad) SDL_GameControllerClose(pad);
+    std::vector<std::string> out;
+    {
+        std::ifstream in(ini);
+        for (std::string l; std::getline(in, l);)
+        {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            const size_t eq = l.find('=');
+            if (eq != std::string::npos)
+            {
+                const auto it = set.find(l.substr(0, eq));
+                if (it != set.end()) l = it->first + "=" + it->second;
+            }
+            out.push_back(l);
+        }
+    }
+    std::ofstream o(ini, std::ios::trunc);
+    for (const std::string& l : out) o << l << "\n";
+    fprintf(stderr, "[native] %s: keys, buttons and window from FullDex's settings (%s, %s)\n", ini.u8string().c_str(),
+            fullscreen ? "full screen" : "window", pad ? "controller" : "no controller");
+}
+#endif
 
 // The list in its own window until a game is chosen: its index in games (which is updated as
 // ROMs come and go), or -1 when the window is closed.
@@ -6393,6 +6475,7 @@ bool Start(int& argc, char**& argv)
                 const auto start = std::chrono::steady_clock::now();
                 const std::string save = games[chosen].platform == Launcher::GBA && !games[chosen].folder.empty()
                                        ? games[chosen].folder + "/" + games[chosen].saveName : fo.saves + "/" + games[chosen].saveName;
+                NativeSimConfig(exe, fo.cfg);
                 if (N3ds::NativePcPlay(exe, games[chosen], save, N3ds::MenuLanguage(), Launcher::TitleCase(games[chosen].name)))
                 {
                     PlayTime::Add(fo.settings, (long long)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count(), rom);
