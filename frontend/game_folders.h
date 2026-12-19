@@ -69,7 +69,14 @@ inline std::string Clean(const std::string& s0)
     }
     while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
     while (!s.empty() && s.front() == ' ') s.erase(0, 1);
-    if (s.size() > 64) s = Trim(s.substr(0, 64));
+    if (s.size() > 64)
+    {
+        // (Cut where a letter starts: a Japanese or Korean name cut inside a letter is not UTF-8, and on Windows a
+        // path made from it (std::filesystem::u8path) throws, closing FullDex as the list is read.)
+        size_t cut = 64;
+        while (cut > 0 && ((unsigned char)s[cut] & 0xC0) == 0x80) cut--;
+        s = Trim(s.substr(0, cut));
+    }
     return s;
 }
 
