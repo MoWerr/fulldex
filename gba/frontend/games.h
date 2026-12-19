@@ -548,6 +548,19 @@ inline bool IsHackFileName(const std::string& file)
         if (n.find(w) != std::string::npos) return true;
     return false;
 }
+// A Game Boy hack told apart only by the words added in 1.9.4 (legacy, clear, polished...): up to 1.9.3 it was
+// taken for the game whose header it keeps, and played on that game's save (crystal.sav). That save's key
+// (crystal) and name, from its header; false for any other ROM (FullDex's launcher carries the save over once,
+// frontend/gba_games.h).
+inline bool HackSaveBefore194(const std::string& file, const std::vector<uint8_t>& rom, std::string& key, std::string& name)
+{
+    if (!IsHackFileName(file) || !LooksLikeGb(rom)) return false;
+    const std::string n = Lower(file);
+    for (const char* w : { "hack", "kaizo", "plus", "+", "remaster", "redux", "chaos", "brown", "prism", "maize", "orange" })
+        if (n.find(w) != std::string::npos) return false; // (a hack to 1.9.3 too: it always had its own save)
+    uint32_t colour = 0;
+    return KnownGb(rom, key, name, colour);
+}
 inline std::string KeyFromFile(const std::string& file)
 {
     std::string k;

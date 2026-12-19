@@ -59,6 +59,55 @@ inline std::string CodeOf(const std::string& key)
     return "GBA-" + key;
 }
 
+// A Game Boy hack told apart in 1.9.4 by its file name (Crystal Legacy, Polished Crystal: GbaWide::ListGame::
+// keyBefore194) played up to 1.9.3 on the save of the game whose header it keeps (crystal.sav). That save is COPIED
+// (never moved: it may be the official game's too) to the hack's own save, once: only when the hack has no save
+// of its own (saves/<key>.sav, its game folder's save.sav, a .sav beside the ROM), and never again for that ROM
+// file (saves/gb-hack-saves-1.9.3.txt). The copy is saves/<key>.sav, which ONE FOLDER PER GAME then moves into the
+// hack's folder as it does any save from before. True when it was copied.
+inline bool CarrySave194(const std::string& saves, const GbaWide::ListGame& l)
+{
+    struct stat st;
+    auto there = [&](const std::string& p) { return stat(p.c_str(), &st) == 0; };
+    const size_t slash = l.file.find_last_of("/\\");
+    const std::string file = slash == std::string::npos ? l.file : l.file.substr(slash + 1);
+    const std::string done = saves + "/gb-hack-saves-1.9.3.txt";
+    if (FILE* f = fopen(done.c_str(), "r"))
+    {
+        char line[1024];
+        bool seen = false;
+        while (!seen && fgets(line, sizeof line, f))
+        {
+            std::string s = line;
+            while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+            seen = s == file;
+        }
+        fclose(f);
+        if (seen) return false;
+    }
+    const std::string mine = saves + "/" + l.key + ".sav";
+    const size_t dot = l.file.rfind('.');
+    if (there(mine) || there(l.file.substr(0, dot) + ".sav")) return false;
+    if (!getenv("SSR_NO_GAME_FOLDERS") &&
+        there(saves + "/" + GameFolders::GbaFolderFor(saves, l.key, l.name, l.file) + "/" + GameFolders::kSave)) return false;
+    // (The game's save as 1.9.3 left it, or in the game's folder where 1.9.4 has moved it.)
+    std::string from = saves + "/" + l.keyBefore194 + ".sav";
+    if (!there(from)) from = saves + "/" + GameFolders::GbaFolder(l.keyBefore194, l.nameBefore194) + "/" + GameFolders::kSave;
+    if (!there(from)) return false;
+    namespace fs = std::filesystem;
+    const fs::path a = fs::u8path(from), b = fs::u8path(mine);
+    if (!GameFolders::CopyBytes(a, b) || !GameFolders::SameBytes(a, b))
+    {
+        std::error_code e;
+        fs::remove(b, e);
+        fprintf(stderr, "[gba] %s: its 1.9.3 save could not be copied from %s\n", l.name.c_str(), from.c_str());
+        return false;
+    }
+    if (FILE* f = fopen(done.c_str(), "a")) { fprintf(f, "%s\n", file.c_str()); fclose(f); }
+    fprintf(stderr, "[gba] %s: its 1.9.3 save carried over from %s\n", l.name.c_str(), from.c_str());
+    return true;
+}
+
 // Adds the GBA games in roms (saves in saves) to games; their pictures read once (artCache, by
 // the ROM's path).
 inline void Add(const std::string& roms, const std::string& saves, std::vector<Launcher::Game>& games,
@@ -83,6 +132,7 @@ inline void Add(const std::string& roms, const std::string& saves, std::vector<L
         g.saveName = l.key + ".sav";
         g.known = true; // (any GBA game plays: with widescreen when it is one of these)
         g.hasSave = l.hasSave;
+        if (!l.keyBefore194.empty() && CarrySave194(saves, l)) g.hasSave = true;
         // (ONE FOLDER PER GAME: saves/<game>/save.sav, its save from before moved there; game_folders.h.)
         if (!getenv("SSR_NO_GAME_FOLDERS"))
         {

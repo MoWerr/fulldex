@@ -18,6 +18,9 @@ struct ListGame
     bool hasSave = false;
     bool widescreen = false; // false: it plays, without widescreen
     bool hack = false;       // not one of the games as sold: a hack (or another game)
+    // A Game Boy hack that up to 1.9.3 played on the save of the game whose header it keeps (Crystal Legacy on
+    // crystal.sav: games.h HackSaveBefore194): that save's key and the game's name; empty for any other.
+    std::string keyBefore194, nameBefore194;
 };
 
 // The GBA games in the roms folder (Ultra Violet also as its .ips with a FireRed 1.0 ROM), with

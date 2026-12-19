@@ -8636,6 +8636,11 @@ std::vector<ListGame> Find(const std::string& roms, const std::string& saves)
         l.hasSave = g.hasSave;
         l.widescreen = !g.patch.empty();
         l.hack = !g.known;
+        if (!g.known && g.ips.empty() && Games::IsGbFileName(g.fileName) && g.key.rfind("hack-", 0) == 0)
+        {
+            std::vector<uint8_t> rom;
+            if (Games::ReadFile(g.rom, rom, 8u << 20)) Games::HackSaveBefore194(g.fileName, rom, l.keyBefore194, l.nameBefore194);
+        }
         out.push_back(l);
     }
     return out;
