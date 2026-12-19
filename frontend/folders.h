@@ -47,8 +47,9 @@ inline bool CopyPlain(const fs::path& from, const fs::path& to, std::error_code&
     {
         std::ifstream in(from, std::ios::binary);
         std::ofstream out(to, std::ios::binary | std::ios::trunc);
-        if (in && out) out << in.rdbuf();
-        if (in && out && out.flush())
+        // (An empty file has nothing to put: << of it marks the stream failed, and the folder's move stopped at it.)
+        if (in && out && in.peek() != std::ifstream::traits_type::eof()) out << in.rdbuf();
+        if (in.is_open() && !in.bad() && out && out.flush())
         {
             fprintf(stderr, "[folders] %s copied byte by byte (%s)\n", from.filename().u8string().c_str(), first.message().c_str());
             ec.clear();
