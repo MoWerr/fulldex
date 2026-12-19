@@ -30,6 +30,8 @@ import android.provider.Settings;
 import android.util.Log;
 
 import org.libsdl.app.SDLActivity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 
 public class GameActivity extends SDLActivity {
     private static final String TAG = "PokemonDS";
@@ -81,6 +83,25 @@ public class GameActivity extends SDLActivity {
     private static final java.util.concurrent.atomic.AtomicBoolean openingRom = new java.util.concurrent.atomic.AtomicBoolean();
     private static volatile String pendingRom = "";
     private static final java.util.concurrent.atomic.AtomicInteger openRequest = new java.util.concurrent.atomic.AtomicInteger();
+
+    // Handhelds with a Back button of their own beside Select (Retroid Pocket 5): SDL makes the system's
+    // Back key from a controller and its SELECT the same button, so either press was both. Once a
+    // controller has sent a SELECT of its own, its Back key is the system's Back (the phone's back
+    // gesture: closes menus, opens the pause menu) and SELECT stays SELECT. A controller that sends its
+    // SELECT as the Back key (Ayn Thor, #276) never sends a SELECT, so its Back stays SELECT as before.
+    private final java.util.HashSet<Integer> mPadsWithSelect = new java.util.HashSet<>();
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        final int code = event.getKeyCode();
+        final boolean pad = (event.getSource() & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK | InputDevice.SOURCE_DPAD)) != 0;
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT && pad) mPadsWithSelect.add(event.getDeviceId());
+        if (code == KeyEvent.KEYCODE_BACK && pad && mPadsWithSelect.contains(event.getDeviceId()) && !SDLActivity.mBrokenLibraries) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) { if (event.getRepeatCount() == 0) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK); }
+            else if (event.getAction() == KeyEvent.ACTION_UP) SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     @Override
     protected void onCreate(Bundle state) {
