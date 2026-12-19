@@ -1735,7 +1735,10 @@ static bool StartNativeDs(const Launcher::Game& g, const std::string& nro)
 {
     if (!envHasNextLoad()) return true; // (no homebrew loader: played here)
     NativeFirmware::Ensure(nro.substr(0, nro.rfind('/'))); // (a game built and started for the first time: native_firmware.h)
-    const std::string args = "\"" + nro + "\" \"FULLDEX_ROM=" + g.rom + "\" \"FULLDEX_SAVE=" + SavePath(g) + "\"" +
+    // (One folder per game: a game not saved yet has no saves/<game>/ yet, and the native program could not write its save.)
+    const std::string save = SavePath(g);
+    if (save.rfind('/') != std::string::npos) mkdir(save.substr(0, save.rfind('/')).c_str(), 0777);
+    const std::string args = "\"" + nro + "\" \"FULLDEX_ROM=" + g.rom + "\" \"FULLDEX_SAVE=" + save + "\"" +
         (g_self.empty() ? std::string() : " \"FULLDEX_RETURN=" + g_self + "\"") +
         " \"FULLDEX_LANG=" + N3ds::MenuLanguage() + "\""; // (the pause menu in FullDex's language)
     const Result rc = envSetNextLoad(nro.c_str(), args.c_str());

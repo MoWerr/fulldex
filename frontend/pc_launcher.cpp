@@ -6522,6 +6522,9 @@ bool Start(int& argc, char**& argv)
                 const auto start = std::chrono::steady_clock::now();
                 const std::string save = games[chosen].platform == Launcher::GBA && !games[chosen].folder.empty()
                                        ? games[chosen].folder + "/" + games[chosen].saveName : fo.saves + "/" + games[chosen].saveName;
+                // (One folder per game: a game not saved yet has no saves/<game>/ until something makes it, and the
+                // native program could not write its save there; PrepareLaunch makes it for the emulator.)
+                { std::error_code mk; std::filesystem::create_directories(std::filesystem::u8path(save).parent_path(), mk); }
                 NativeSimConfig(exe, fo.cfg);
                 if (N3ds::NativePcPlay(exe, games[chosen], save, N3ds::MenuLanguage(), Launcher::TitleCase(games[chosen].name)))
                 {
@@ -6558,6 +6561,8 @@ bool Start(int& argc, char**& argv)
                 MobileOrientation::Game(false); // (sideways, as the 3DS games and the DS games' wide view)
 #endif
                 const char* lang = UiLang::lang >= 0 && UiLang::lang < UiLang::CodeCount ? UiLang::Codes[UiLang::lang] : "en";
+                // (A game not saved yet: its saves/<game>/ made first, or the native code could not write its save there.)
+                { std::error_code mk; std::filesystem::create_directories(std::filesystem::u8path(fo.saves + "/" + games[chosen].saveName).parent_path(), mk); }
                 if (NativeIos::Play(fo.dir, lib, games[chosen], fo.saves + "/" + games[chosen].saveName, lang))
                 {
                     PlayTime::Add(fo.settings, (long long)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count(), rom);
