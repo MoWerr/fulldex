@@ -310,7 +310,9 @@ struct List
             {
                 melonDS::ARDatabaseEntryList entries = db.GetEntriesByGameCode(gc);
                 const melonDS::u32 sum = ~melonDS::CRC32(romHeader, 0x200, 0);
-                const melonDS::ARDatabaseEntry* pick = entries.empty() ? nullptr : &entries[0];
+                // (A ROM hack only takes an entry made for its own header: the first entry is the official
+                // game's, whose codes can break a hack or its save.)
+                const melonDS::ARDatabaseEntry* pick = entries.empty() || romHack ? nullptr : &entries[0];
                 for (const auto& e : entries)
                     if (e.Checksum == sum) pick = &e;
                 if (pick)
