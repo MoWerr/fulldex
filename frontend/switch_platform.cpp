@@ -1940,8 +1940,18 @@ bool Start(int& argc, char**& argv)
             if (alreadyChosen) remove(chosenMarker.c_str());
             else
             {
-                // Each game's picture, if the player has one (Launcher::FindArt).
-                for (Launcher::Game& g : games) Launcher::FindArt(g, dir);
+                // Each game's picture, if the player has one (Launcher::FindArt). A 3DS game's one-game program's icon
+                // is taken only after the box art built in: the Builder's Sun and Moon programs carry Omega Ruby's
+                // icon, and Sun's tile showed Omega Ruby.
+                for (Launcher::Game& g : games)
+                {
+                    bool builtIn = false;
+#ifdef SSR_PC_ART
+                    size_t size = 0;
+                    builtIn = g.platform == Launcher::N3DS && PcLauncher::BuiltInArt(g.code.c_str(), size) != nullptr;
+#endif
+                    Launcher::FindArt(g, dir, !builtIn);
+                }
                 // A game with no picture of its own takes one another copy of it has (the icon of
                 // its one-game program, say).
 #ifdef SSR_PC_ART

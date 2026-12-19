@@ -1339,7 +1339,9 @@ inline std::string ArtStem(const std::string& rom)
     return rom;
 }
 
-inline void FindArt(Game& g, const std::string& listFolder)
+// nroIcons: a game in a folder of its own (a 3DS game's one-game program on the Switch) takes that program's
+// icon when nothing else is found; off where the box art built into FullDex is to come first.
+inline void FindArt(Game& g, const std::string& listFolder, bool nroIcons = true)
 {
     std::vector<unsigned char> data;
     const std::string base = ArtStem(g.rom);
@@ -1347,7 +1349,7 @@ inline void FindArt(Game& g, const std::string& listFolder)
                                      listFolder + "/icons/" + g.code + ".png",
                                      base + ".jpg", base + ".jpeg", base + ".png", g.folder + "/icon.jpg" })
         if (ReadFile(path, data) && LoadArt(data.data(), data.size(), g.art)) return;
-    if (g.folder == listFolder) return;
+    if (g.folder == listFolder || !nroIcons) return;
     if (DIR* d = opendir(g.folder.c_str()))
     {
         std::vector<std::string> nros;
